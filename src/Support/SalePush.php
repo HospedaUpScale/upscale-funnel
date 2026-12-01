@@ -58,7 +58,7 @@ final class SalePush
         return false;
     }
 
-    public static function send(PDO $pdo, int $orderId, int $workspaceId, float $amount): void
+    public static function send(PDO $pdo, int $orderId, int $workspaceId, float $amount, bool $simulated = false): void
     {
         $public = self::publicKey();
         if (!$public) {
@@ -98,7 +98,7 @@ final class SalePush
             ]], ['TTL' => 3600], $client, $factory, $factory, new AsyncClient($client));
             $hasAdminWorkspace = (bool) $admins->adminWorkspaceId();
             $recipients = [];
-            $sale = ['type' => 'upsell-paid', 'orderId' => $orderId];
+            $sale = ['type' => 'upsell-paid', 'orderId' => $orderId, 'simulated' => $simulated];
             $payload = json_encode($sale, JSON_THROW_ON_ERROR);
             $masterPayload = json_encode($sale + ['workspace' => $saleWorkspace, 'amount' => $amount], JSON_THROW_ON_ERROR);
             foreach ($pdo->query('SELECT user_id, subscription FROM sale_push_subscriptions WHERE user_id IN (SELECT DISTINCT user_id FROM workspace_memberships)')->fetchAll() as $device) {

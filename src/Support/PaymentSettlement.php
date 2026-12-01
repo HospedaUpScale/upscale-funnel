@@ -67,6 +67,15 @@ class PaymentSettlement
         } catch (\Throwable $e) {
         }
 
+        $simulated = in_array($source, ['pix_test', 'manual_test'], true);
+        register_shutdown_function(static function () use ($pdo, $order, $workspaceId, $transaction, $simulated) {
+            if (function_exists('fastcgi_finish_request')) {
+                ignore_user_abort(true);
+                fastcgi_finish_request();
+            }
+            SalePush::send($pdo, (int) $order['id'], $workspaceId, (float) $transaction['amount'], $simulated);
+        });
+
         return [
             'quotas_awarded'    => $payload['quotas_awarded'],
             'customer'          => ['name' => $customer['name'] ?? null, 'phone' => $customer['phone'] ?? null],
