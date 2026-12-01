@@ -4,6 +4,7 @@ require_once __DIR__ . '/../bootstrap.php';
 
 use App\Auth\AdminAuth;
 use App\Http\JsonResponse;
+use App\Repositories\UserRepository;
 
 $token = AdminAuth::extractBearerToken();
 $adminAuth = new AdminAuth($wsRepo, $config['super_admin_token'] ?? '');
@@ -15,7 +16,11 @@ if (!$auth && ($config['app_env'] ?? 'production') !== 'local') {
 
 $targetWsId = (int)($request->get('workspace_id') ?? $workspace->id);
 
-$isGlobal = ($targetWsId === 0 && $auth && $auth['role'] === 'super_admin');
+$campaignId = (int) ($request->get('campaign_id') ?? 0);
+$isGlobal = ($auth['role'] ?? '') === 'super_admin' && (
+    $targetWsId === 0 ||
+    ($campaignId <= 0 && $targetWsId === (new UserRepository($pdo))->adminWorkspaceId())
+);
 
 if (!$isGlobal && $auth && $auth['role'] !== 'super_admin') {
     if ($auth['workspace']->id !== $targetWsId) {
@@ -129,7 +134,6 @@ $wsFilter = $isGlobal ? '' : 'workspace_id = ? AND ';
 $params = $isGlobal ? [$prevStart->format('Y-m-d 00:00:00')] : [$targetWsId, $prevStart->format('Y-m-d 00:00:00')];
 
 // Recorte por campanha: pedidos das ofertas da campanha e eventos marcados com ela.
-$campaignId = (int)($request->get('campaign_id') ?? 0);
 $orderCampaignFilter = '';
 $eventCampaignFilter = '';
 $campaignParams = [];

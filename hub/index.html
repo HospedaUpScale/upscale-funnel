@@ -6307,7 +6307,7 @@
       var valFmt = val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       var split = `R$ ${(val*0.10).toFixed(2)} / R$ ${(val*0.05).toFixed(2)} / R$ ${(val*0.85).toFixed(2)}`;
 
-      var wsLine = (currentWsId === 0 && o.workspace_name) ? `<div style="font-size:11px; color:var(--text-muted);">${escapeHtml(o.workspace_name)}</div>` : '';
+      var wsLine = (currentRole === 'super_admin' && o.workspace_name) ? `<div style="font-size:11px; color:var(--text-muted);">${escapeHtml(o.workspace_name)}</div>` : '';
       var srcLine = o.source ? `<div style="font-size:11px; color:var(--primary);">${escapeHtml(rotuloOrigem(o.source))}</div>` : '';
 
       return `<tr>
@@ -6914,7 +6914,7 @@
       raffle_webhook: 'Webhook da rifa',
       direct: 'Acesso direto'
     };
-    apiFetch('../api/admin/metrics.php?workspace_id=' + (currentWsId || 1))
+    apiFetch('../api/admin/metrics.php?workspace_id=' + wsParam())
     .then(function(data) {
       var rows = (data && data.sales_by_source) || [];
       if (!rows.length) {
