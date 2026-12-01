@@ -447,12 +447,13 @@
             <p id="page-subtitle">Acompanhe os resultados da sua operação.</p>
           </div>
           <div class="page-header-actions">
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
               <select class="form-select" id="dash-period-select" style="min-width:180px; height:36px; font-weight:500;" onchange="carregarMetricas()">
                 <option value="7">Últimos 7 dias</option>
                 <option value="30" selected>Últimos 30 dias</option>
                 <option value="month">Este mês</option>
               </select>
+              <button type="button" class="btn-secondary" onclick="carregarMetricas(this)">Atualizar</button>
             </div>
           </div>
         </div>
@@ -5982,12 +5983,16 @@
     return m[src] || src;
   }
 
-  function carregarMetricas() {
+  function carregarMetricas(button) {
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Atualizando…';
+    }
     var periodoSel = document.getElementById('dash-period-select');
     var periodo = periodoSel ? periodoSel.value : '30';
     apiFetch('../api/admin/metrics.php?workspace_id=' + wsParam() + '&period=' + encodeURIComponent(periodo))
     .then(function(data) {
-      if (data.status !== 'success') return;
+      if (data.status !== 'success') throw new Error(data.message || 'Falha ao atualizar os dados.');
       var m = data.metrics;
       allOrdersData = data.recent_orders || [];
       ultimoPeriodoMetricas = data.period || null;
@@ -6023,7 +6028,13 @@
       renderizarTabelaDash(allOrdersData);
       renderizarTabelaFull(allOrdersData);
     })
-    .catch(function(e) { console.error('Erro ao carregar métricas:', e); });
+    .catch(function(e) { console.error('Erro ao carregar métricas:', e); if (button) showToast('Não foi possível atualizar o dashboard.', 'error'); })
+    .finally(function() {
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Atualizar';
+      }
+    });
   }
 
   /* ═══ GRÁFICOS DO PAINEL (cartões, receita e funil) ═══ */
