@@ -17,11 +17,6 @@ if php /var/www/html/scripts/migrate.php; then
     touch /var/www/html/storage/.migrated
     echo "Migrations completed!"
 
-    # Admin global só faz sentido se as tabelas existem.
-    if [ -n "$ADMIN_EMAIL" ] && [ -n "$ADMIN_PASSWORD" ]; then
-        echo "Garantindo administrador global..."
-        php /var/www/html/scripts/create_admin.php || echo "Aviso: falha ao configurar admin (seguindo)."
-    fi
 else
     echo "ERRO: migrations falharam. Verifique DB_HOST/DB_DATABASE/DB_USERNAME/DB_PASSWORD no Ambiente."
     echo "O container vai subir mesmo assim, mas o site não funcionará ate as migrations rodarem."

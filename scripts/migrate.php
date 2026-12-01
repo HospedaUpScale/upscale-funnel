@@ -45,10 +45,11 @@ if (empty($applied)) {
 // Seed inicial (idempotente: pula se já tiver workspace cadastrado)
 require_once dirname(__DIR__) . '/migrations/seed_legacy_workspace.php';
 
-// Cria/atualiza o administrador global se as credenciais estiverem no ambiente (.env).
+// Cria o administrador global inicial se as credenciais estiverem no ambiente (.env).
 // Idempotente: roda a cada deploy sem duplicar. Mantém a senha fora do código.
 if (getenv('ADMIN_EMAIL') && getenv('ADMIN_PASSWORD')) {
     echo "Configurando administrador global a partir do ambiente...\n";
+    $bootstrapAdmin = true;
     require dirname(__DIR__) . '/scripts/create_admin.php';
 }
 

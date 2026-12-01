@@ -6,6 +6,8 @@
 require_once __DIR__ . '/../bootstrap.php';
 
 use App\Auth\AdminAuth;
+use App\Auth\PasswordLinks;
+use App\Security\RateLimiter;
 use App\Auth\AuthSessionRepository;
 use App\Http\JsonResponse;
 use App\Repositories\UserRepository;
@@ -93,9 +95,13 @@ if ($action === 'create_user' || $action === 'create_global') {
 
     try {
         $created = $users->createGlobalUser($name, $email, $password ?: null, $phone, $memberships);
+        $sent = (new PasswordLinks($pdo))->issue($email, true);
+        if ($sent) {
+            unset($created['password']);
+        }
         JsonResponse::send([
             'status' => 'success',
-            'message' => 'Usuário cadastrado com sucesso no sistema.',
+            'message' => $sent ? 'Usuário cadastrado. Convite enviado.' : 'Usuário cadastrado. Convite por e-mail indisponível.',
             'user' => $created,
         ], 201);
     } catch (\Throwable $e) {
@@ -157,6 +163,10 @@ if ($action === 'delete_user' || $action === 'delete_global') {
     ]);
 }
 
+if ($action === 'send_password_link' && $isMaster && !$targetWsId) {
+    sendPasswordLink($pdo, (int) ($input['user_id'] ?? 0));
+}
+
 // 3. Ações no escopo de um Workspace específico
 if ($targetWsId <= 0) {
     JsonResponse::error('Informe o workspace do acesso.', 400);
@@ -175,6 +185,16 @@ if ($auth && $auth['role'] === 'partner_admin') {
     if (!in_array($targetWsId, $allowed, true)) {
         JsonResponse::error('Acesso negado para este workspace.', 403);
     }
+}
+
+if ($action === 'send_password_link') {
+    $userId = (int) ($input['user_id'] ?? 0);
+    $memberships = $users->membershipWorkspaceIds($userId);
+    if (!in_array($targetWsId, $memberships, true) ||
+        (!$isMaster && array_diff($memberships, $allowed))) {
+        JsonResponse::error('Acesso negado para este usuário.', 403);
+    }
+    sendPasswordLink($pdo, $userId);
 }
 
 if ($action === 'revoke' || $action === 'delete') {
@@ -208,17 +228,38 @@ if ($auth && $auth['role'] === 'partner_admin') {
 $role = $target->type === 'partner_whitelabel' ? 'partner_admin' : 'merchant_admin';
 $result = $users->upsertForWorkspace($targetWsId, $role, $email, $password, $name ?: $target->name);
 
+$sent = $result['created'] && (new PasswordLinks($pdo))->issue($email, true);
 if (!$result['created']) {
     (new AuthSessionRepository($pdo))->revokeForUserWorkspace($result['user_id'], $targetWsId);
 }
 
 JsonResponse::send([
     'status' => 'success',
-    'message' => $result['created'] ? 'Acesso criado com sucesso.' : 'Senha do acesso redefinida.',
+    'message' => $result['created'] ? ($sent ? 'Acesso criado. Convite enviado.' : 'Acesso criado. Convite por e-mail indisponível.') : 'Senha do acesso redefinida.',
     'access' => [
         'email' => $result['email'],
-        'password' => $result['password'],
+        'password' => $sent ? null : $result['password'],
         'created' => $result['created'],
         'workspace' => ['id' => $target->id, 'name' => $target->name],
     ],
 ]);
+
+function sendPasswordLink(PDO $pdo, int $userId): void
+{
+    $stmt = $pdo->prepare('SELECT email FROM users WHERE id = ?');
+    $stmt->execute([$userId]);
+    $email = $stmt->fetchColumn();
+    if (!$email) {
+        JsonResponse::error('Usuário não encontrado.', 404);
+    }
+    $limiter = new RateLimiter();
+    $key = 'admin_password_email_' . $userId;
+    if ($limiter->isTooManyAttempts($key, 5, 3600)) {
+        JsonResponse::error('Limite de envios atingido. Tente novamente mais tarde.', 429);
+    }
+    $limiter->hit($key);
+    if (!(new PasswordLinks($pdo))->issue($email)) {
+        JsonResponse::error('Não foi possível enviar o link. Verifique o envio de e-mails.', 503);
+    }
+    JsonResponse::send(['status' => 'success', 'message' => 'Link de redefinição enviado.']);
+}

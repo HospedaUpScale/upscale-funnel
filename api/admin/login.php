@@ -116,7 +116,7 @@ if ($rateLimiter->isTooManyAttempts($accountKey, 10, 900)) {
 }
 
 // 2. Login MASTER (administração global da upScale)
-// Credenciais vêm somente das variáveis ADMIN_USER / ADMIN_EMAIL / ADMIN_PASSWORD.
+// Credenciais do ambiente servem para instalações sem o administrador persistido.
 // Sem ADMIN_PASSWORD configurado, o login master por senha fica desativado.
 if ($type === '' || $type === 'master') {
     $masterPass = (string) ($config['admin_password'] ?? '');
@@ -125,7 +125,13 @@ if ($type === '' || $type === 'master') {
         [$config['admin_user'] ?? '', $config['admin_email'] ?? '']
     )));
 
-    $isMaster = $masterPass !== ''
+    $configuredEmail = trim((string) ($config['admin_email'] ?? ''));
+    $storedMaster = $configuredEmail !== '' && (new UserRepository($pdo))->findByEmail($configuredEmail);
+    if ($storedMaster && in_array(strtolower($username), $masterIds, true)) {
+        $username = $configuredEmail;
+    }
+
+    $isMaster = !$storedMaster && $masterPass !== ''
         && in_array(strtolower($username), $masterIds, true)
         && hash_equals($masterPass, $password);
 

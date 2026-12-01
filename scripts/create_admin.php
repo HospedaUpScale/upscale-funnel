@@ -54,10 +54,11 @@ $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
 $stmt->execute([$email]);
 $userId = (int) ($stmt->fetchColumn() ?: 0);
 
-if ($userId > 0) {
-    $pdo->prepare("UPDATE users SET password_hash = ?, name = ? WHERE id = ?")->execute([$hash, $name, $userId]);
+$createdAdmin = $userId === 0;
+if (!$createdAdmin && empty($bootstrapAdmin)) {
+    $pdo->prepare("UPDATE users SET password_hash = ?, password_link_hash = NULL, password_link_expires = NULL, name = ? WHERE id = ?")->execute([$hash, $name, $userId]);
     echo "Usuário administrador atualizado (ID {$userId}, {$email}).\n";
-} else {
+} elseif ($createdAdmin) {
     $pdo->prepare("INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)")->execute([$name, $email, $hash]);
     $userId = (int) $pdo->lastInsertId();
     echo "Usuário administrador criado (ID {$userId}, {$email}).\n";
@@ -74,4 +75,7 @@ if ($stmt->fetchColumn()) {
         ->execute([$wsId, $userId]);
 }
 
+if ($createdAdmin && (new \App\Auth\PasswordLinks($pdo))->issue($email, true)) {
+    echo "Convite enviado para {$email}.\n";
+}
 echo "Pronto. Acesse o painel com {$email} e a senha definida. Ele gerencia todos os workspaces.\n";

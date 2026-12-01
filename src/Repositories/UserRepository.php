@@ -138,7 +138,7 @@ class UserRepository
         if ($user) {
             $userId = (int) $user['id'];
             $newName = ($name !== null && trim($name) !== '') ? trim($name) : $user['name'];
-            $this->pdo->prepare('UPDATE users SET password_hash = ?, name = ? WHERE id = ?')->execute([$hash, $newName, $userId]);
+            $this->pdo->prepare('UPDATE users SET password_hash = ?, password_link_hash = NULL, password_link_expires = NULL, name = ? WHERE id = ?')->execute([$hash, $newName, $userId]);
             $created = false;
         } else {
             $this->pdo->prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)')
@@ -279,6 +279,8 @@ class UserRepository
         }
         if (!empty($data['password'])) {
             $fields[] = 'password_hash = ?';
+            $fields[] = 'password_link_hash = NULL';
+            $fields[] = 'password_link_expires = NULL';
             $params[] = password_hash((string) $data['password'], PASSWORD_DEFAULT);
         }
 

@@ -416,6 +416,14 @@ if ($request->method() === 'POST') {
         throw $e;
     }
 
+    if (!empty($r['created'])) {
+        $sent = (new \App\Auth\PasswordLinks($pdo))->issue($r['email'], true);
+        $access['invite_sent'] = $sent;
+        if ($sent) {
+            $access['password'] = null;
+        }
+    }
+
     JsonResponse::send([
         'status'    => 'success',
         'message'   => $type === 'partner_whitelabel' ? 'Empresa Parceira criada com sucesso!' : 'Subconta de cliente criada com sucesso!',

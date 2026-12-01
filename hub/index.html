@@ -45,6 +45,17 @@
   <script src="editor-workspace.js?v=6" defer></script>
 </head>
 <body>
+        <dialog id="password-dialog" aria-labelledby="password-dialog-title">
+          <form onsubmit="enviarFormularioSenha(event)" style="min-width:min(70vw,300px)">
+            <h2 id="password-dialog-title"></h2>
+            <label>E-mail <input class="form-input" id="password-email" type="email" autocomplete="email" maxlength="190"></label>
+            <label>Nova senha <input class="form-input" id="password-new" type="password" autocomplete="new-password" minlength="8" maxlength="72"></label>
+            <p id="password-feedback" role="status"></p>
+            <button type="submit" class="btn-primary" id="password-submit">Continuar</button>
+            <button type="button" class="btn-secondary" onclick="document.getElementById('password-dialog').close()">Fechar</button>
+          </form>
+        </dialog>
+
 
 <!-- ══════════════════════════════════════════════════════════════════
      TELA DE LOGIN OVERLAY (REDESENHADA CONFORME REFERÊNCIA)
@@ -105,7 +116,7 @@
               <input type="checkbox" id="login-remember" checked style="accent-color:var(--primary); width:15px; height:15px;">
               <span>Lembrar de mim</span>
             </label>
-            <a href="javascript:void(0)" class="login-forgot-link" onclick="showToast('Entre em contato com o suporte para redefinir sua senha.', 'success')">Esqueci minha senha</a>
+            <a href="javascript:void(0)" class="login-forgot-link" onclick="abrirRecuperacao()">Esqueci minha senha</a>
           </div>
 
           <button type="submit" class="btn-login-submit" id="btn-login-submit">Entrar</button>
@@ -3937,6 +3948,75 @@
     user.placeholder = isClient ? 'voce@empresa.com' : 'admin';
   }
 
+  const passwordDialog = document.getElementById('password-dialog');
+  let passwordLinkToken = '';
+  function abrirRecuperacao() {
+    passwordLinkToken = '';
+    mostrarDialogoSenha(false);
+  }
+  function mostrarDialogoSenha(redeem) {
+    document.getElementById('password-dialog-title').textContent = redeem ? 'Definir nova senha' : 'Recuperar senha';
+    const email = document.getElementById('password-email');
+    const password = document.getElementById('password-new');
+    email.parentElement.hidden = redeem;
+    email.required = !redeem;
+    password.parentElement.hidden = !redeem;
+    password.required = redeem;
+    email.value = document.getElementById('login-username').value;
+    password.value = '';
+    document.getElementById('password-feedback').textContent = '';
+    passwordDialog.showModal();
+  }
+  async function enviarFormularioSenha(event) {
+    event.preventDefault();
+    const submit = document.getElementById('password-submit');
+    const feedback = document.getElementById('password-feedback');
+    const redeem = Boolean(passwordLinkToken);
+    submit.disabled = true;
+    feedback.textContent = '';
+    try {
+      const data = await apiFetch('../api/admin/password.php', {
+        method: 'POST', noAuth: true,
+        body: JSON.stringify(redeem ?
+          {action: 'redeem', token: passwordLinkToken, password: document.getElementById('password-new').value} :
+          {action: 'request', email: document.getElementById('password-email').value})
+      });
+      feedback.textContent = data.message;
+      if (redeem && data.status === 'success') {
+        passwordLinkToken = '';
+        document.getElementById('password-new').value = '';
+        passwordDialog.close();
+        showToast(data.message, 'success');
+      }
+    } catch (error) {
+      feedback.textContent = 'Não foi possível concluir. Tente novamente.';
+    } finally {
+      submit.disabled = false;
+    }
+  }
+  async function enviarLinkUsuario(button, userId, workspaceId) {
+    button.disabled = true;
+    try {
+      const data = await apiFetch('../api/admin/users.php', {
+        method: 'POST',
+        body: JSON.stringify({action: 'send_password_link', user_id: userId, workspace_id: workspaceId})
+      });
+      showToast(data.message, data.status === 'success' ? 'success' : 'error');
+    } catch (error) {
+      showToast('Não foi possível enviar o link.', 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    const match = /^#definir-senha=([a-f0-9]{64})$/.exec(location.hash);
+    if (match) {
+      history.replaceState(null, '', location.pathname + location.search);
+      passwordLinkToken = match[1];
+      mostrarDialogoSenha(true);
+    }
+  });
+
   function fazerLogin(ev) {
     if (ev) ev.preventDefault();
     var u = document.getElementById('login-username').value.trim();
@@ -5479,6 +5559,7 @@
         <td style="font-size:12px; color:var(--text-muted);">${dataCad}</td>
         <td style="text-align:right;">
           <div style="display:flex; justify-content:flex-end; gap:6px;">
+            <button type="button" class="btn-secondary" style="min-height:28px; font-size:11.5px; padding:0 8px;" onclick="enviarLinkUsuario(this, ${Number(u.id)})">Enviar link</button>
             <button type="button" class="btn-secondary" style="min-height:28px; font-size:11.5px; padding:0 8px;" onclick="abrirModalEditarUsuario(${u.id})">
               Editar
             </button>
@@ -5575,7 +5656,9 @@
       if (btn) btn.disabled = false;
       if (data.status === 'success') {
         fecharModalNovoWorkspace();
-        showToast('Novo workspace criado com sucesso!', 'success');
+        var notice = !data.access || data.access.invite_sent === undefined ? 'Novo workspace criado com sucesso!' :
+          (data.access.invite_sent ? 'Workspace criado. Convite enviado.' : 'Workspace criado. Convite por e-mail indisponível.');
+        showToast(notice, 'success');
         createdWorkspaceData = data.workspace;
 
         // Atualiza tabelas
@@ -5583,7 +5666,7 @@
         carregarTodosUsuarios();
 
         // Abre modal de tokens com as credenciais geradas
-        abrirModalTokensSucesso(data.workspace, userEmail, userPassword);
+        abrirModalTokensSucesso(data.workspace, userEmail, data.access?.invite_sent ? null : (data.access?.password || userPassword));
       } else {
         showToast(data.message || 'Erro ao criar workspace.', 'error');
       }
@@ -5784,7 +5867,7 @@
       if (btn) btn.disabled = false;
       if (data.status === 'success') {
         fecharModalNovoUsuario();
-        showToast(userId ? 'Usuário atualizado com sucesso!' : 'Usuário cadastrado com sucesso!', 'success');
+        showToast(data.message || 'Usuário salvo.', 'success');
         carregarTodosUsuarios();
       } else {
         showToast(data.message || 'Erro ao salvar usuário.', 'error');
@@ -6800,6 +6883,7 @@
       box.innerHTML = users.map(function(u) {
         return `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px; background:var(--bg-subtle); border-radius:6px; margin-bottom:6px;">
           <div><strong>${escapeHtml(u.email)}</strong> <span style="font-size:11px; color:var(--text-muted);">${escapeHtml(u.name || '')}</span></div>
+          <button type="button" class="btn-danger-ghost" style="min-height:24px; padding:0 8px; font-size:11px;" onclick="enviarLinkUsuario(this, ${Number(u.id)}, ${Number(wsId)})">Enviar link</button>
           <button type="button" class="btn-danger-ghost" style="min-height:24px; padding:0 8px; font-size:11px;" onclick="removerAcesso(${u.id})">Remover</button>
         </div>`;
       }).join('');
@@ -6816,7 +6900,7 @@
     })
     .then(function(data) {
       if (data.status === 'success') {
-        showToast('Acesso de login criado!', 'success');
+        showToast(data.message || 'Acesso salvo.', 'success');
         document.getElementById('access-email').value = '';
         document.getElementById('access-password').value = '';
         carregarAcessos();
