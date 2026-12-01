@@ -3727,10 +3727,10 @@
       <div>
         <label class="form-label" for="user-global-password" id="label-user-password">Senha de Acesso</label>
         <div style="display:flex; gap:8px;">
-          <input type="text" class="form-input" id="user-global-password" placeholder="Defina ou gere uma senha">
+          <input type="text" class="form-input" id="user-global-password" minlength="8" placeholder="Defina ou gere uma senha">
           <button type="button" class="btn-secondary" style="min-height:36px; padding:0 12px; font-size:12px;" onclick="gerarSenhaAleatoria('user-global-password')">Gerar</button>
         </div>
-        <span style="font-size:11px; color:var(--text-muted); display:block; margin-top:4px;" id="help-user-password">Mínimo de 6 caracteres.</span>
+        <span style="font-size:11px; color:var(--text-muted); display:block; margin-top:4px;" id="help-user-password">Use pelo menos 8 caracteres ou deixe em branco para enviar um convite.</span>
       </div>
 
       <div style="border-top:1px solid var(--border-light); padding-top:14px;">
@@ -3751,6 +3751,7 @@
       </div>
     </div>
 
+    <p id="user-global-feedback" role="alert" hidden></p>
     <div style="display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--border-light); padding-top:14px;">
       <button type="button" class="btn-secondary" onclick="fecharModalNovoUsuario()">Cancelar</button>
       <button type="submit" class="btn-primary" id="btn-submit-usuario-global">Salvar Usuário</button>
@@ -5775,11 +5776,12 @@
   }
 
   function abrirModalNovoUsuario() {
+    document.getElementById('user-global-feedback').hidden = true;
     document.getElementById('form-usuario-global').reset();
     document.getElementById('user-global-id').value = '';
     document.getElementById('modal-usuario-global-title').textContent = 'Cadastrar Novo Usuário';
     document.getElementById('label-user-password').innerHTML = 'Senha de Acesso <span style="color:var(--red-500);">*</span>';
-    document.getElementById('help-user-password').textContent = 'Mínimo de 6 caracteres.';
+    document.getElementById('help-user-password').textContent = 'Use pelo menos 8 caracteres ou deixe em branco para enviar um convite.';
     document.getElementById('user-global-password').required = true;
     document.getElementById('user-global-superadmin').checked = false;
     toggleSuperAdminOptions(false);
@@ -5791,6 +5793,7 @@
   }
 
   function abrirModalEditarUsuario(userId) {
+    document.getElementById('user-global-feedback').hidden = true;
     var u = allSystemUsers.find(function(user) { return user.id === userId; });
     if (!u) return;
 
@@ -5823,6 +5826,14 @@
   function salvarUsuarioGlobal(ev) {
     ev.preventDefault();
     var btn = document.getElementById('btn-submit-usuario-global');
+    var feedback = document.getElementById('user-global-feedback');
+    feedback.hidden = true;
+    feedback.textContent = '';
+    function showSaveError(message) {
+      feedback.textContent = message;
+      feedback.hidden = false;
+      feedback.scrollIntoView({block: 'nearest'});
+    }
     if (btn) btn.disabled = true;
 
     var userId = document.getElementById('user-global-id').value;
@@ -5870,12 +5881,12 @@
         showToast(data.message || 'Usuário salvo.', 'success');
         carregarTodosUsuarios();
       } else {
-        showToast(data.message || 'Erro ao salvar usuário.', 'error');
+        showSaveError(data.message || 'Erro ao salvar usuário.');
       }
     })
     .catch(function(err) {
       if (btn) btn.disabled = false;
-      showToast('Erro de conexão: ' + err.message, 'error');
+      showSaveError('Erro de conexão: ' + err.message);
     });
   }
 
