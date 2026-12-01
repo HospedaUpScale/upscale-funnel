@@ -58,7 +58,7 @@ final class SalePush
         return false;
     }
 
-    public static function send(PDO $pdo, int $orderId, int $workspaceId): void
+    public static function send(PDO $pdo, int $orderId, int $workspaceId, float $amount): void
     {
         $public = self::publicKey();
         if (!$public) {
@@ -78,6 +78,7 @@ final class SalePush
             $workspaces = new WorkspaceRepository($pdo);
             $ancestors = [];
             $workspace = $workspaces->findById($workspaceId);
+            $saleWorkspace = $workspace?->name ?? "Workspace #{$workspaceId}";
             while ($workspace && $workspace->parentId && !in_array($workspace->parentId, $ancestors, true)) {
                 $ancestors[] = $workspace->parentId;
                 $workspace = $workspaces->findById($workspace->parentId);
@@ -97,15 +98,23 @@ final class SalePush
             ]], ['TTL' => 3600], $client, $factory, $factory, new AsyncClient($client));
             $hasAdminWorkspace = (bool) $admins->adminWorkspaceId();
             $recipients = [];
-            $payload = json_encode(['type' => 'upsell-paid', 'orderId' => $orderId], JSON_THROW_ON_ERROR);
+            $sale = ['type' => 'upsell-paid', 'orderId' => $orderId];
+            $payload = json_encode($sale, JSON_THROW_ON_ERROR);
+            $masterPayload = json_encode($sale + ['workspace' => $saleWorkspace, 'amount' => $amount], JSON_THROW_ON_ERROR);
             foreach ($pdo->query('SELECT user_id, subscription FROM sale_push_subscriptions WHERE user_id IN (SELECT DISTINCT user_id FROM workspace_memberships)')->fetchAll() as $device) {
                 $userId = (int) $device['user_id'];
-                $recipients[$userId] ??= self::eligible($admins->activeMemberships($userId), $workspaceId, $ancestors, $hasAdminWorkspace);
+                if (!array_key_exists($userId, $recipients)) {
+                    $memberships = $admins->activeMemberships($userId);
+                    $global = array_filter($memberships, static fn ($m) => $m['membership_role'] === 'super_admin'
+                        && ($m['workspace_type'] === 'super_admin' || !$hasAdminWorkspace));
+                    $recipients[$userId] = $global ? $masterPayload :
+                        (self::eligible($memberships, $workspaceId, $ancestors, $hasAdminWorkspace) ? $payload : null);
+                }
                 $details = json_decode($device['subscription'], true);
                 if (!$recipients[$userId] || !self::allowedEndpoint($details['endpoint'] ?? '')) {
                     continue;
                 }
-                $sender->queueNotification(Subscription::create($details), $payload);
+                $sender->queueNotification(Subscription::create($details), $recipients[$userId]);
             }
             $sender->flushPooled(static function ($report) use ($pdo) {
                 if ($report->isSubscriptionExpired()) {

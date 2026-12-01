@@ -239,7 +239,7 @@ if ($isPaid) {
         ignore_user_abort(true);
         fastcgi_finish_request();
     }
-    \App\Support\SalePush::send($pdo, (int) $order['id'], $workspaceId);
+    \App\Support\SalePush::send($pdo, (int) $order['id'], $workspaceId, (float) $transaction['amount']);
     exit;
 }
 

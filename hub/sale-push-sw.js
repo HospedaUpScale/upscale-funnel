@@ -3,7 +3,9 @@ self.addEventListener('push', event => {
   try { sale = event.data?.json(); } catch { return; }
   if (sale?.type !== 'upsell-paid' || !Number.isInteger(sale.orderId)) return;
   event.waitUntil(self.registration.showNotification('Nova venda de upsell', {
-    body: 'Um pagamento foi confirmado. Confira a venda no Hub.',
+    body: sale.workspace && Number.isFinite(sale.amount)
+      ? sale.workspace + ' · ' + sale.amount.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'}) + ' · Pedido #' + sale.orderId
+      : 'Um pagamento foi confirmado. Confira a venda no Hub.',
     tag: 'upsell-paid-' + sale.orderId,
     data: {url: new URL('./', self.registration.scope).href}
   }));
