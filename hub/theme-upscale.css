@@ -628,3 +628,9 @@ html[data-ui="novo"] .history-repeat { background: rgba(2, 41, 196, 0.35); color
     white-space: normal;
   }
 }
+
+.top-header .global-refresh { width: auto; gap: 6px; padding-inline: 8px; }
+@media (max-width: 768px) {
+  .top-header .global-refresh { min-height: 44px; min-width: 44px; padding: 0; }
+  .global-refresh span { display: none; }
+}

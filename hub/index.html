@@ -30,7 +30,7 @@
   <!-- Novo Design System Oficial -->
   <link rel="stylesheet" href="hub-redesign.css?v=2.10">
   <link rel="stylesheet" href="elementor-builder.css?v=4.3">
-  <link rel="stylesheet" href="theme-upscale.css?v=1.7">
+  <link rel="stylesheet" href="theme-upscale.css?v=1.8">
 
   <!-- CodeMirror para o Editor de Código do Funil -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -382,6 +382,10 @@
       </div>
 
       <div class="header-right">
+        <button type="button" class="header-icon-btn global-refresh" onclick="atualizarTudo()" title="Atualizar dados" aria-label="Atualizar dados">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Atualizar</span>
+        </button>
         <!-- Alternar entre o visual novo e o clássico -->
         <button type="button" class="header-icon-btn ui-toggle-btn" onclick="alternarVisualPainel()" title="Alternar entre o visual novo e o clássico">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/></svg>
@@ -412,10 +416,7 @@
           <svg class="header-user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
         </div>
 
-        <!-- Botão Atualizar Dados -->
-        <button type="button" class="btn-secondary header-extra" style="min-height:36px; padding:0 12px;" onclick="atualizarTudo()" title="Atualizar dados em tempo real">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-        </button>
+
       </div>
     </header>
 
@@ -453,7 +454,6 @@
                 <option value="30" selected>Últimos 30 dias</option>
                 <option value="month">Este mês</option>
               </select>
-              <button type="button" class="btn-secondary" onclick="carregarMetricas(this)">Atualizar</button>
             </div>
           </div>
         </div>
