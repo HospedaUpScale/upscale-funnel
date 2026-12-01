@@ -3278,6 +3278,7 @@
             <p class="card-subtitle-clean">Receba um aviso neste dispositivo quando o Pix de uma venda de upsell for confirmado.</p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
               <button type="button" class="btn-primary" onclick="configurarPushVenda(this, true)">Ativar neste dispositivo</button>
+              <button type="button" class="btn-secondary" onclick="testarPushVenda(this)">Testar notificação</button>
               <button type="button" class="btn-secondary" onclick="configurarPushVenda(this, false)">Desativar neste dispositivo</button>
             </div>
             <p id="sale-push-feedback" role="status" style="margin-top:10px;"></p>
@@ -4088,6 +4089,25 @@
     showToast('Login realizado com sucesso! Bem-vindo.', 'success');
     navigate('dash');
     atualizarTudo();
+  }
+
+  async function testarPushVenda(button) {
+    const status = document.getElementById('sale-push-feedback');
+    button.disabled = true;
+    status.textContent = 'Enviando teste…';
+    try {
+      const registro = await navigator.serviceWorker?.getRegistration('./');
+      const dispositivo = await registro?.pushManager?.getSubscription();
+      if (!dispositivo) throw new Error('Ative as notificações neste dispositivo primeiro.');
+      const resposta = await apiFetch('../api/admin/sale-push.php', {
+        method: 'POST', body: JSON.stringify({action: 'test', endpoint: dispositivo.endpoint})
+      });
+      status.textContent = resposta.message || 'Não foi possível confirmar o envio.';
+    } catch (erro) {
+      status.textContent = erro.message || 'Falha ao enviar o teste.';
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function configurarPushVenda(button, activate) {

@@ -58,6 +58,31 @@ final class SalePush
         return false;
     }
 
+    private static function sender(string $public): WebPush
+    {
+        require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
+        $factory = new HttpFactory();
+        $handler = HandlerStack::create();
+        $handler->push(Middleware::retry(
+            static fn ($retries, $request, $response, $error) => $retries === 0 &&
+                ($error instanceof ConnectException || ($response && $response->getStatusCode() >= 500))
+        ));
+        $client = new Client(['handler' => $handler, 'allow_redirects' => false, 'connect_timeout' => 3, 'timeout' => 6]);
+        return new WebPush(['VAPID' => [
+            'subject' => 'mailto:admin@upscalefunnel.site',
+            'publicKey' => $public,
+            'privateKey' => getenv('PUSH_VAPID_PRIVATE_KEY'),
+        ]], ['TTL' => 3600], $client, $factory, $factory, new AsyncClient($client));
+    }
+
+    public static function testDevice(array $subscription): bool
+    {
+        $payload = json_encode(['type' => 'upsell-paid', 'orderId' => 0, 'simulated' => true,
+            'deviceTest' => true, 'amount' => 49.90], JSON_THROW_ON_ERROR);
+        $sender = self::sender(self::publicKey());
+        return $sender->sendOneNotification(Subscription::create($subscription), $payload)->isSuccess();
+    }
+
     public static function send(PDO $pdo, int $orderId, int $workspaceId, float $amount, bool $simulated = false): void
     {
         $public = self::publicKey();
@@ -65,7 +90,6 @@ final class SalePush
             return;
         }
         try {
-            require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
             $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
             $insert = $driver === 'mysql' ? 'INSERT IGNORE' : 'INSERT OR IGNORE';
             $event = $pdo->prepare("$insert INTO sale_push_events (order_id, created_at) VALUES (?, ?)");
@@ -84,23 +108,12 @@ final class SalePush
                 $workspace = $workspaces->findById($workspace->parentId);
             }
 
-            $factory = new HttpFactory();
-            $handler = HandlerStack::create();
-            $handler->push(Middleware::retry(
-                static fn ($retries, $request, $response, $error) => $retries === 0 &&
-                    ($error instanceof ConnectException || ($response && $response->getStatusCode() >= 500))
-            ));
-            $client = new Client(['handler' => $handler, 'allow_redirects' => false, 'connect_timeout' => 3, 'timeout' => 6]);
-            $sender = new WebPush(['VAPID' => [
-                'subject' => 'mailto:admin@upscalefunnel.site',
-                'publicKey' => $public,
-                'privateKey' => getenv('PUSH_VAPID_PRIVATE_KEY'),
-            ]], ['TTL' => 3600], $client, $factory, $factory, new AsyncClient($client));
+            $sender = self::sender($public);
             $hasAdminWorkspace = (bool) $admins->adminWorkspaceId();
             $recipients = [];
-            $sale = ['type' => 'upsell-paid', 'orderId' => $orderId, 'simulated' => $simulated];
+            $sale = ['type' => 'upsell-paid', 'orderId' => $orderId, 'simulated' => $simulated, 'amount' => $amount];
             $payload = json_encode($sale, JSON_THROW_ON_ERROR);
-            $masterPayload = json_encode($sale + ['workspace' => $saleWorkspace, 'amount' => $amount], JSON_THROW_ON_ERROR);
+            $masterPayload = json_encode($sale + ['workspace' => $saleWorkspace], JSON_THROW_ON_ERROR);
             foreach ($pdo->query('SELECT user_id, subscription FROM sale_push_subscriptions WHERE user_id IN (SELECT DISTINCT user_id FROM workspace_memberships)')->fetchAll() as $device) {
                 $userId = (int) $device['user_id'];
                 if (!array_key_exists($userId, $recipients)) {

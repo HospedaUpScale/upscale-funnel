@@ -36,6 +36,23 @@ if ($method === 'DELETE') {
 if (!SalePush::publicKey()) {
     JsonResponse::error('O servidor ainda não configurou o envio de notificações.', 503);
 }
+if (($data['action'] ?? '') === 'test') {
+    $stmt = $pdo->prepare('SELECT subscription FROM sale_push_subscriptions WHERE endpoint_hash = ? AND user_id = ?');
+    $stmt->execute([$hash, $userId]);
+    $stored = $stmt->fetchColumn();
+    if (!$stored) JsonResponse::error('Ative as notificações neste dispositivo primeiro.', 404);
+    $limiter = new \App\Security\RateLimiter();
+    $key = 'push_test_' . $userId;
+    if ($limiter->isTooManyAttempts($key, 5, 60)) JsonResponse::error('Aguarde um minuto antes de testar novamente.', 429);
+    $limiter->hit($key);
+    try {
+        $accepted = SalePush::testDevice(json_decode($stored, true, 512, JSON_THROW_ON_ERROR));
+    } catch (Throwable $e) {
+        $accepted = false;
+    }
+    if (!$accepted) JsonResponse::error('Falha no envio. Confira a permissão de notificações e reative este dispositivo.', 503);
+    JsonResponse::send(['status' => 'success', 'message' => 'Teste enviado para este dispositivo.']);
+}
 $public = $data['keys']['p256dh'] ?? '';
 $secret = $data['keys']['auth'] ?? '';
 if (!is_string($public) || !is_string($secret) ||

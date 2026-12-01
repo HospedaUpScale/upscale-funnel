@@ -2,11 +2,15 @@ self.addEventListener('push', event => {
   let sale;
   try { sale = event.data?.json(); } catch { return; }
   if (sale?.type !== 'upsell-paid' || !Number.isInteger(sale.orderId)) return;
-  event.waitUntil(self.registration.showNotification(sale.simulated ? 'Teste: venda de upsell simulada' : 'Nova venda de upsell', {
-    body: sale.workspace && Number.isFinite(sale.amount)
-      ? sale.workspace + ' · ' + sale.amount.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'}) + ' · Pedido #' + sale.orderId
-      : 'Um pagamento foi confirmado. Confira a venda no Hub.',
-    tag: 'upsell-paid-' + sale.orderId,
+  const value = Number.isFinite(sale.amount)
+    ? sale.amount.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'}) : '';
+  const title = (sale.simulated ? 'Teste · Venda aprovada' : 'Venda aprovada') + (value ? ' · ' + value : '');
+  const detail = sale.deviceTest ? 'Exemplo de pagamento Pix de upsell.' :
+    [sale.workspace, 'Pix de upsell', 'Pedido #' + sale.orderId].filter(Boolean).join(' · ');
+  event.waitUntil(self.registration.showNotification(title, {
+    body: detail,
+    icon: new URL('upscale-blue-192.png', self.registration.scope).href,
+    tag: sale.deviceTest ? 'teste-notificacao' : 'upsell-paid-' + sale.orderId,
     data: {url: new URL('./', self.registration.scope).href}
   }));
 });
