@@ -575,3 +575,56 @@ html[data-ui="novo"] .history-repeat { background: rgba(2, 41, 196, 0.35); color
     min-width: 0;
   }
 }
+
+/* As abas acompanham a largura do painel, inclusive com o menu lateral aberto. */
+.subtabs-nav,
+.editor-tabs-bar {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .view-pane .subtabs-nav,
+  .view-pane .editor-tabs-bar,
+  html[data-ui="novo"] #view-campaign-details .subtabs-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    align-items: stretch;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
+
+  .view-pane .subtab-btn,
+  .view-pane .editor-tab-item,
+  html[data-ui="novo"] #view-campaign-details .subtab-btn {
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .view-pane .subtab-btn.active,
+  .view-pane .editor-tab-item.active,
+  html[data-ui="novo"] #view-campaign-details .subtab-btn.active {
+    color: var(--text-main);
+    background: var(--bg-surface);
+    box-shadow: inset 0 -2px var(--primary);
+  }
+
+  #config-subtab-notificacoes button {
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+  }
+}
