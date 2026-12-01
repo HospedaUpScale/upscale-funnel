@@ -634,3 +634,25 @@ html[data-ui="novo"] .history-repeat { background: rgba(2, 41, 196, 0.35); color
   .top-header .global-refresh { min-height: 44px; min-width: 44px; padding: 0; }
   .global-refresh span { display: none; }
 }
+
+.top-header #header-search[hidden] { display: none; }
+.top-header #header-search {
+  position: absolute; top: calc(100% + 4px); left: 12px; right: 12px;
+  width: auto; max-width: 360px; height: auto; display: flex; align-items: center;
+  padding: 6px 8px; background: var(--bg-surface); border: 1px solid var(--border-light);
+  border-radius: 10px; box-shadow: var(--shadow-dropdown); z-index: 10;
+}
+.top-header #header-search-input { flex: 1; min-width: 0; font-size: 16px; color: var(--text-main); background: transparent; border: 0; padding: 8px; }
+.top-header #header-search-results:not([hidden]) {
+  display: grid; position: absolute; inset: 100% 0 auto; width: auto;
+  max-height: min(50dvh, 360px); overflow: auto; background: var(--bg-surface);
+  border: 1px solid var(--border-light); border-radius: 8px; padding: 4px;
+}
+.top-header .header-search-item { text-align: left; display: flex; justify-content: space-between; gap: 8px; padding: 8px; }
+.top-header .header-user-badge { display: block; object-fit: contain; }
+@media (max-width: 900px) {
+  .top-header .header-extra, .top-header .ui-toggle-label, .top-header .header-user-name, .top-header .header-breadcrumbs { display: none !important; }
+  .top-header { padding-inline: 8px; gap: 4px; }
+  .top-header .header-left, .top-header .header-right { gap: 4px; min-width: 0; }
+  .top-header .header-icon-btn, .top-header .header-user-pill { min-width: 40px; min-height: 44px; }
+}

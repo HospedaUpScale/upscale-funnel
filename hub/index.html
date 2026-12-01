@@ -30,7 +30,7 @@
   <!-- Novo Design System Oficial -->
   <link rel="stylesheet" href="hub-redesign.css?v=2.10">
   <link rel="stylesheet" href="elementor-builder.css?v=4.3">
-  <link rel="stylesheet" href="theme-upscale.css?v=1.8">
+  <link rel="stylesheet" href="theme-upscale.css?v=1.9">
 
   <!-- CodeMirror para o Editor de Código do Funil -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -372,11 +372,12 @@
           <span class="breadcrumb-sep">&gt;</span>
           <span class="breadcrumb-active" id="breadcrumb-current">Visão geral</span>
         </div>
-        <!-- Busca rápida (visual novo): páginas do painel e campanhas -->
-        <div class="header-search" id="header-search">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="search" id="header-search-input" placeholder="Buscar..." autocomplete="off" aria-label="Buscar no painel" oninput="buscarNoPainel(this.value)" onkeydown="teclaBuscaPainel(event)" onfocus="buscarNoPainel(this.value)">
-          <span class="header-search-kbd"><kbd>⌘</kbd><kbd>K</kbd></span>
+        <button type="button" class="header-icon-btn" id="search-toggle" aria-label="Buscar no painel" title="Buscar no painel" aria-controls="header-search" aria-expanded="false" onclick="alternarBuscaPainel()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+        </button>
+        <div class="header-search" id="header-search" hidden>
+          <input type="search" id="header-search-input" placeholder="Buscar páginas e campanhas" autocomplete="off" aria-label="Buscar no painel" oninput="buscarNoPainel(this.value)" onkeydown="teclaBuscaPainel(event)" onfocus="buscarNoPainel(this.value)">
+          <button class="header-icon-btn" type="button" aria-label="Fechar busca" onclick="fecharBuscaPainel(true)">×</button>
           <div class="header-search-results" id="header-search-results" hidden></div>
         </div>
       </div>
@@ -410,11 +411,10 @@
         </button>
 
         <!-- Badge de Perfil do Topbar -->
-        <div class="header-user-pill" onclick="abrirModalAuth()" title="Configurações de Conta e Sessão">
-          <div class="header-user-badge">VS</div>
+        <button type="button" class="header-user-pill" onclick="abrirModalAuth()" aria-label="Abrir perfil" title="Configurações de Conta e Sessão">
+          <img src="./upscale-blue-192.png" class="header-user-badge" width="34" height="34" alt="">
           <span class="header-user-name" id="topbar-user-name">Vendedor Sincero</span>
-          <svg class="header-user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-        </div>
+        </button>
 
 
       </div>
@@ -7203,7 +7203,7 @@
     indiceBusca = 0;
     if (!resultadosBusca.length) { box.innerHTML = '<div class="header-search-empty">Nada encontrado.</div>'; box.hidden = false; return; }
     box.innerHTML = resultadosBusca.map(function(r, i) {
-      return '<button type="button" class="header-search-item' + (i === 0 ? ' active' : '') + '" onmousedown="event.preventDefault(); abrirResultadoBusca(' + i + ')">' +
+      return '<button type="button" class="header-search-item' + (i === 0 ? ' active' : '') + '" onclick="abrirResultadoBusca(' + i + ')">' +
         '<span>' + escapeHtml(r.t) + '</span><small>' + escapeHtml(r.sub) + '</small></button>';
     }).join('');
     box.hidden = false;
@@ -7216,7 +7216,20 @@
     if (inp) { inp.value = ''; inp.blur(); }
     if (r.camp) abrirDetalhesCampanha(r.camp); else navigate(r.v);
   }
-  function fecharBuscaPainel() { var box = document.getElementById('header-search-results'); if (box) box.hidden = true; }
+  function alternarBuscaPainel() {
+    var panel = document.getElementById('header-search');
+    if (!panel.hidden) return fecharBuscaPainel(true);
+    panel.hidden = false;
+    document.getElementById('search-toggle').setAttribute('aria-expanded', 'true');
+    document.getElementById('header-search-input').focus();
+  }
+  function fecharBuscaPainel(voltarAoBotao) {
+    document.getElementById('header-search-results').hidden = true;
+    document.getElementById('header-search').hidden = true;
+    var button = document.getElementById('search-toggle');
+    button.setAttribute('aria-expanded', 'false');
+    if (voltarAoBotao) button.focus();
+  }
   function teclaBuscaPainel(e) {
     var itens = document.querySelectorAll('#header-search-results .header-search-item');
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -7225,17 +7238,17 @@
       indiceBusca = (indiceBusca + (e.key === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length;
       itens.forEach(function(el, i) { el.classList.toggle('active', i === indiceBusca); });
     } else if (e.key === 'Enter') { e.preventDefault(); abrirResultadoBusca(indiceBusca); }
-    else if (e.key === 'Escape') { fecharBuscaPainel(); e.target.blur(); }
+    else if (e.key === 'Escape') { fecharBuscaPainel(true); }
   }
   document.addEventListener('keydown', function(e) {
     if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
       var inp = document.getElementById('header-search-input');
-      if (inp && inp.offsetParent) { e.preventDefault(); inp.focus(); inp.select(); }
+      if (document.getElementById('search-toggle').offsetParent) { e.preventDefault(); if (document.getElementById('header-search').hidden) alternarBuscaPainel(); inp.focus(); inp.select(); }
     }
   });
   document.addEventListener('click', function(e) {
     var wrap = document.getElementById('header-search');
-    if (wrap && !wrap.contains(e.target)) fecharBuscaPainel();
+    if (wrap && !wrap.hidden && !wrap.contains(e.target) && !document.getElementById('search-toggle').contains(e.target)) fecharBuscaPainel();
   });
 
   function atualizarTudo() {
