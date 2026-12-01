@@ -549,3 +549,29 @@ html[data-ui="novo"] .camp-funnel-card .funnel-flow { margin-top: 4px; }
 html[data-ui="novo"] .history-details pre { background: rgba(2, 8, 30, 0.55); border-color: rgba(255, 255, 255, 0.10); color: #DCE2FD; }
 html[data-ui="novo"] .history-item { border-bottom-color: rgba(255, 255, 255, 0.07); }
 html[data-ui="novo"] .history-repeat { background: rgba(2, 41, 196, 0.35); color: #AFC0FF; }
+
+/* O Safari do iPhone amplia os campos com fonte menor que 16px ao receberem foco. */
+@media (pointer: coarse) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  html body :is(input:not([type]), input[type="text"], input[type="email"],
+    input[type="password"], input[type="url"], input[type="search"], input[type="tel"],
+    input[type="number"], input[type="date"], textarea, select),
+  html .login-input-with-icon .form-input,
+  html[data-ui="novo"] .header-search input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .login-split-container {
+    min-height: 100dvh;
+  }
+
+  .login-left-pane {
+    min-width: 0;
+  }
+}

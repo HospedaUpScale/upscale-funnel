@@ -29,6 +29,11 @@ RUN echo "pm = dynamic" > /usr/local/etc/php-fpm.d/zz-performance.conf \
 # Copia configuração do Nginx
 COPY deploy/nginx.conf /etc/nginx/http.d/default.conf
 
+# Instala as dependências de envio de notificações usando a versão travada.
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+COPY composer.json composer.lock /var/www/html/
+RUN cd /var/www/html && composer install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist --optimize-autoloader
+
 # Copia código do projeto
 COPY . /var/www/html
 WORKDIR /var/www/html

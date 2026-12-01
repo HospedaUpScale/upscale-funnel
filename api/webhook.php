@@ -235,6 +235,11 @@ if ($isPaid) {
         ],
         'postback_delivery'  => $postbackResult
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    if (function_exists('fastcgi_finish_request')) {
+        ignore_user_abort(true);
+        fastcgi_finish_request();
+    }
+    \App\Support\SalePush::send($pdo, (int) $order['id'], $workspaceId);
     exit;
 }
 

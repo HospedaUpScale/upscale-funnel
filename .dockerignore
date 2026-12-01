@@ -1,5 +1,6 @@
 # Não enviar para o container
 .git
+vendor
 .env
 _design_backup_*
 teste

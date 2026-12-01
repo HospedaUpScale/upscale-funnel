@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>upScale — Painel Administrativo</title>
+  <link rel="manifest" href="./manifest.webmanifest">
   <!-- Visual do painel: "novo" (design system upScale) ou "classico" (anterior). ?ui=classico|novo troca e memoriza. -->
   <script>
     (function () {
@@ -27,7 +28,7 @@
   <!-- Novo Design System Oficial -->
   <link rel="stylesheet" href="hub-redesign.css?v=2.10">
   <link rel="stylesheet" href="elementor-builder.css?v=4.3">
-  <link rel="stylesheet" href="theme-upscale.css?v=1.5">
+  <link rel="stylesheet" href="theme-upscale.css?v=1.6">
 
   <!-- CodeMirror para o Editor de Código do Funil -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -3138,6 +3139,7 @@
           <button type="button" class="subtab-btn" onclick="selecionarSubabaConfig('simulador', this)">Simulador Mobile</button>
           <button type="button" class="subtab-btn" onclick="selecionarSubabaConfig('logs', this)">Auditoria de Logs</button>
           <button type="button" class="subtab-btn" onclick="selecionarSubabaConfig('conta', this)">Sessão & Conta</button>
+          <button type="button" class="subtab-btn" onclick="selecionarSubabaConfig('notificacoes', this)">Notificações</button>
         </div>
 
         <!-- Sub-aba 1: Credenciais & API (antiga view-gateway) -->
@@ -3266,6 +3268,18 @@
             </div>
           </div>
         </div>
+
+        <section id="config-subtab-notificacoes" class="subtab-pane" aria-labelledby="sale-push-title">
+          <div class="card">
+            <h2 class="card-title-clean" id="sale-push-title">Notificações de vendas de upsell</h2>
+            <p class="card-subtitle-clean">Receba um aviso neste dispositivo quando o Pix de uma venda de upsell for confirmado.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
+              <button type="button" class="btn-primary" onclick="configurarPushVenda(this, true)">Ativar neste dispositivo</button>
+              <button type="button" class="btn-secondary" onclick="configurarPushVenda(this, false)">Desativar neste dispositivo</button>
+            </div>
+            <p id="sale-push-feedback" role="status" style="margin-top:10px;"></p>
+          </div>
+        </section>
       </div>
     </main>
   </div>
@@ -4071,6 +4085,50 @@
     showToast('Login realizado com sucesso! Bem-vindo.', 'success');
     navigate('dash');
     atualizarTudo();
+  }
+
+  async function configurarPushVenda(button, activate) {
+    const feedback = document.getElementById('sale-push-feedback');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      feedback.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone
+        ? 'No Safari, adicione o Hub à Tela de Início e abra pelo ícone para ativar os avisos.'
+        : 'Este navegador não oferece notificações Push para o Hub.';
+      return;
+    }
+    button.disabled = true;
+    feedback.textContent = 'Salvando…';
+    try {
+      if (activate && await Notification.requestPermission() !== 'granted') {
+        feedback.textContent = 'Permita notificações do Hub nas configurações do navegador.';
+        return;
+      }
+      const registration = await navigator.serviceWorker.register('./sale-push-sw.js', {scope: './'});
+      let subscription = await registration.pushManager.getSubscription();
+      if (activate) {
+        const config = await apiFetch('../api/admin/sale-push.php');
+        if (config.status !== 'success' || !config.public_key) {
+          throw new Error(config.message || 'O servidor ainda precisa configurar as chaves de notificações.');
+        }
+        await navigator.serviceWorker.ready;
+        if (!subscription) {
+          const key = config.public_key.replace(/-/g, '+').replace(/_/g, '/');
+          const applicationServerKey = Uint8Array.from(atob(key), c => c.charCodeAt(0));
+          subscription = await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey});
+        }
+      }
+      if (subscription) {
+        const result = await apiFetch('../api/admin/sale-push.php', {
+          method: activate ? 'POST' : 'DELETE', body: JSON.stringify(subscription.toJSON())
+        });
+        if (result.status !== 'success') throw new Error(result.message || 'Falha ao salvar notificações.');
+        if (!activate) await subscription.unsubscribe();
+      }
+      feedback.textContent = activate ? 'Notificações ativadas neste dispositivo.' : 'Notificações desativadas neste dispositivo.';
+    } catch (error) {
+      feedback.textContent = error.message || 'Não foi possível configurar notificações.';
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function fazerLogout(silencioso) {

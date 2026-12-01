@@ -1,0 +1,9 @@
+{
+  "id": "./",
+  "name": "Upscale Funnel",
+  "short_name": "Upscale",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone"
+}
