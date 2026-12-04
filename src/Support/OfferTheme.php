@@ -4,6 +4,14 @@ namespace App\Support;
 
 class OfferTheme
 {
+    /** Modelos visuais aceitos em theme.layout. */
+    public const LAYOUTS = ['classico', 'recado', 'comparativo', 'palco', 'segunda-chance', 'roleta', 'raspadinha'];
+
+    /** Textos curtos dos modelos: sem HTML e com limite de tamanho. */
+    public const LAYOUT_TEXT_KEYS = ['kicker_label', 'eyebrow_template', 'intro_chip', 'urgency_label', 'wheel_note',
+        'compare_left_label', 'compare_left_value', 'compare_right_tag', 'compare_right_label', 'compare_right_note',
+        'compare_right_value', 'banner_kicker', 'banner_title', 'banner_pill'];
+
     /** Cores editáveis no Hub. */
     public const COLOR_KEYS = [
         'page_bg', 'card_bg', 'card_bg_alt', 'primary_color', 'accent_color',
@@ -131,6 +139,23 @@ class OfferTheme
             'vturb_script_url'      => '',
             'vturb_aspect_ratio'    => 56.25,
 
+            // Modelo visual da página da oferta (assets/experience-layouts.css)
+            'layout'                => 'classico', // classico | recado | comparativo | palco | segunda-chance | roleta | raspadinha
+            'kicker_label'          => 'Recado pra você',
+            'eyebrow_template'      => '',
+            'intro_chip'            => 'Compra confirmada',
+            'urgency_label'         => 'Condição temporária',
+            'wheel_note'            => 'Giro promocional. Não vale prêmio em dinheiro.',
+            'compare_left_label'    => 'No site você leva só a',
+            'compare_left_value'    => '',
+            'compare_right_tag'     => 'Só por aqui',
+            'compare_right_label'   => 'Por esta página',
+            'compare_right_note'    => '',
+            'compare_right_value'   => '',
+            'banner_kicker'         => 'mas você não sai daqui sem uma',
+            'banner_title'          => 'Segunda chance',
+            'banner_pill'           => 'Saiu desta tela, perdeu',
+
             // Animações
             'reveal_animation'      => 'confetti_glow', // confetti_glow | zoom | fade
             'animation_duration'    => 0.8,
@@ -215,6 +240,12 @@ class OfferTheme
         }
 
         $out['sound_volume'] = max(0.0, min(1.0, (float)$out['sound_volume']));
+        if (!in_array($out['layout'], self::LAYOUTS, true)) {
+            $out['layout'] = 'classico';
+        }
+        foreach (self::LAYOUT_TEXT_KEYS as $key) {
+            $out[$key] = mb_substr(strip_tags((string)$out[$key]), 0, 120);
+        }
         return self::sanitizeColors($out);
     }
 

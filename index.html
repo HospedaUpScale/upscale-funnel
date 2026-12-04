@@ -7,7 +7,8 @@
 <title>Raspe e descubra seu Booster</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Archivo:wdth,wght@62..125,500..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=1">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -675,6 +676,7 @@
 
   <!-- ══ VISTA 1: RASPADINHA (ANTES DE REVELAR) ══ -->
   <div id="view-scratch" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+    <span class="intro-chip"><i></i><span class="intro-chip-text">Compra confirmada</span></span>
     <h1 class="main-title" id="main-title">
       <span id="scratch-title-start">Raspe e descubra</span><br>
       <span class="highlight-booster" id="highlight-booster">seu Booster</span>
@@ -702,6 +704,7 @@
 
   <!-- ══ VISTA 1B: ROLETA PREMIADA (ALTERNATIVA À RASPADINHA) ══ -->
   <div id="view-wheel" class="view-wheel">
+    <span class="intro-chip"><i></i><span class="intro-chip-text">Compra confirmada</span></span>
     <h1 class="main-title">
       <span id="wheel-title-start">Gire e descubra</span><br>
       <span class="highlight-booster" id="wheel-highlight">seu Booster</span>
@@ -710,6 +713,7 @@
 
     <div class="wheel-wrap">
       <div class="wheel-pointer" aria-hidden="true"></div>
+      <svg class="wheel-lights" id="wheel-lights" viewBox="0 0 200 200" aria-hidden="true"></svg>
       <div class="wheel-disc">
         <svg class="wheel" id="wheel-svg" viewBox="0 0 200 200" role="img" aria-label="Roleta premiada"></svg>
       </div>
@@ -719,29 +723,49 @@
     </div>
 
     <button type="button" class="btn-spin" id="btn-spin">GIRAR A ROLETA</button>
+    <span class="lx-note" id="wheel-note">Giro promocional. Não vale prêmio em dinheiro.</span>
     <a href="#condicoes" class="footer-terms">Consultar condições da oferta.</a>
   </div>
 
   <!-- ══ VISTA 2: OFERTA REVELADA ══ -->
   <div class="view-offer" id="view-offer">
+    <div class="media-stage" id="media-stage">
+      <span class="lx-chip" id="lx-chip"><i></i><span id="lx-chip-text">Recado pra você</span></span>
+      <div class="media-box hidden" id="media-box">
+        <video id="offer-video" playsinline muted controls></video>
+      </div>
+    </div>
     <div class="offer-hero">
+      <p class="lx-eyebrow" id="lx-eyebrow"></p>
       <div class="offer-badge" id="offer-badge">OFERTA DESBLOQUEADA</div>
       <h1 class="offer-headline"><span id="offer-headline-start">Seu Booster está</span><br><span id="offer-headline-highlight">pronto para ativar.</span></h1>
       <p class="offer-intro" id="offer-intro">Confira os detalhes da sua oferta no vídeo abaixo.</p>
     </div>
-    <div class="media-box hidden" id="media-box">
-      <video id="offer-video" playsinline muted controls></video>
+    <div class="lx-banner" id="lx-banner">
+      <span class="lx-banner-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span>
+      <p class="lx-banner-kicker" id="lx-banner-kicker">mas você não sai daqui sem uma</p>
+      <p class="lx-banner-title" id="lx-banner-title">Segunda chance</p>
+      <span class="lx-banner-pill" id="lx-banner-pill">Saiu desta tela, perdeu</span>
+    </div>
+    <div class="lx-compare" id="lx-compare">
+      <div class="lx-compare-site"><span id="lx-cmp-left-label">No site você leva só a</span><strong id="lx-cmp-left-value"></strong></div>
+      <div class="lx-compare-here">
+        <span class="lx-compare-tag" id="lx-cmp-tag">Só por aqui</span>
+        <div><span id="lx-cmp-right-label">Por esta página</span><small id="lx-cmp-right-note"></small></div>
+        <strong id="lx-cmp-right-value"></strong>
+      </div>
     </div>
     <div class="offer-card">
       <p class="offer-section-label">SUA CONDIÇÃO ESPECIAL</p>
       <h2 class="offer-main-title" id="offer-title">Ative seu Booster</h2>
       <p class="offer-desc" id="offer-subtitle">Kit Bobzão Bitruck + Ford F250 Azul Metálico</p>
       <div class="offer-price-line">
+        <span class="offer-anchor" id="offer-anchor"></span>
         <span class="offer-price-prefix">Por apenas</span>
         <span class="offer-price-val" id="offer-price">R$ 90,00</span>
       </div>
       <div class="timer-box">
-        <span class="offer-timer-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Tempo para ativar</span>
+        <span class="offer-timer-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span id="timer-label">Tempo para ativar</span></span>
         <span class="timer-clock" id="timer-clock" role="timer">03:00</span>
       </div>
 
@@ -881,6 +905,8 @@
     showLogo: false,
     timerMinutes: 3,
     mechanic: 'scratch',
+    layout: '',
+    eyebrowTemplate: '',
     buyerName: '',
     greetingEnabled: true,
     videoAutoplay: true,
@@ -1154,12 +1180,16 @@
       ini.dataset.modelo = modeloIni; dest.dataset.modelo = modeloDest;
       var temMarcador = /\{nome\}/i.test(modeloIni + modeloDest);
       var textoIni = aplicarNome(modeloIni, nome);
-      if (nome && !temMarcador && textoIni) textoIni = nome + ', ' + textoIni.charAt(0).toLowerCase() + textoIni.slice(1);
+      var nomeNoSelo = CONFIG.layout && par[0] === 'offer-headline-start';
+      if (nome && !temMarcador && textoIni && !nomeNoSelo) textoIni = nome + ', ' + textoIni.charAt(0).toLowerCase() + textoIni.slice(1);
       ini.textContent = textoIni;
       dest.textContent = aplicarNome(modeloDest, nome);
     });
     var selo = $('offer-badge');
     if (selo) selo.textContent = nome ? 'OFERTA DESBLOQUEADA PARA ' + nome.toUpperCase() : 'OFERTA DESBLOQUEADA';
+    // Modelos novos: o nome vai no selo de cima ("Só pra você, Luciano").
+    var sobre = $('lx-eyebrow');
+    if (sobre) sobre.textContent = CONFIG.layout ? aplicarNome(CONFIG.eyebrowTemplate || 'Só pra você, {nome}', nome) : '';
   }
 
   function renderSaudacao() {
@@ -1219,6 +1249,10 @@
     var step = 360 / n;
     var cores = [CONFIG.primaryColor || '#1764FF', CONFIG.cardColor || '#0C2247'];
     var winCor = CONFIG.accentColor || '#9FE870';
+    // Modelos novos: roleta colorida de cassino (cores fixas e vivas, fatia premiada na cor de destaque).
+    var colorida = !!CONFIG.layout;
+    var paleta = ['#FF2E93', '#FFC21A', '#19C37D', '#2F7BFF', '#8B5CF6', '#FF6A1A', '#E11D48', '#06B6D4'];
+    desenharLuzes();
     var ns = 'http://www.w3.org/2000/svg';
     while (svg.firstChild) svg.removeChild(svg.firstChild);
 
@@ -1233,8 +1267,8 @@
       var path = document.createElementNS(ns, 'path');
       path.setAttribute('d', 'M' + cx + ',' + cy + ' L' + x0.toFixed(2) + ',' + y0.toFixed(2) +
         ' A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1.toFixed(2) + ',' + y1.toFixed(2) + ' Z');
-      path.setAttribute('fill', seg.is_win ? winCor : cores[i % 2]);
-      path.setAttribute('stroke', 'rgba(255,255,255,0.12)');
+      path.setAttribute('fill', colorida ? (seg.is_win ? winCor : paleta[i % paleta.length]) : (seg.is_win ? winCor : cores[i % 2]));
+      path.setAttribute('stroke', colorida ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.12)');
       path.setAttribute('stroke-width', '0.8');
       svg.appendChild(path);
 
@@ -1249,10 +1283,28 @@
       txt.setAttribute('font-size', '11');
       txt.setAttribute('font-weight', '800');
       txt.setAttribute('font-family', "'Sora', sans-serif");
-      txt.setAttribute('fill', seg.is_win ? (CONFIG.buttonText || '#FFFFFF') : (CONFIG.textColor || '#FFFFFF'));
+      txt.setAttribute('fill', colorida ? '#FFFFFF' : (seg.is_win ? (CONFIG.buttonText || '#FFFFFF') : (CONFIG.textColor || '#FFFFFF')));
+      if (colorida) { txt.setAttribute('stroke', 'rgba(0,0,0,0.35)'); txt.setAttribute('stroke-width', '2.2'); txt.setAttribute('paint-order', 'stroke'); txt.setAttribute('font-size', n > 10 ? '8.5' : '10.5'); txt.setAttribute('font-family', "'Archivo', 'Sora', sans-serif"); }
       txt.textContent = seg.label;
       svg.appendChild(txt);
     });
+  }
+
+  // Lâmpadas no aro da roleta (só nos modelos novos; ficam paradas enquanto a roleta gira)
+  function desenharLuzes() {
+    var svg = $('wheel-lights');
+    if (!svg) return;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (!CONFIG.layout) return;
+    var ns = 'http://www.w3.org/2000/svg';
+    for (var i = 0; i < 20; i++) {
+      var a = (i / 20) * Math.PI * 2;
+      var c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', (100 + 95.6 * Math.cos(a)).toFixed(2));
+      c.setAttribute('cy', (100 + 95.6 * Math.sin(a)).toFixed(2));
+      c.setAttribute('r', '2.1');
+      svg.appendChild(c);
+    }
   }
 
   function indiceVencedor() {
@@ -1306,6 +1358,48 @@
     }
   }
 
+  /* ══ MODELOS VISUAIS (theme.layout) ══
+     Pele sobre a mesma página: recado · comparativo · palco · segunda-chance · roleta · raspadinha.
+     Sem modelo (ou "classico"), a página fica como antes. */
+  var MODELOS = ['recado', 'comparativo', 'palco', 'segunda-chance', 'roleta', 'raspadinha'];
+  function texto(id, valor) { var el = $(id); if (el) el.textContent = valor; }
+  function aplicarLayout(theme, d) {
+    var modelo = MODELOS.indexOf(theme.layout) !== -1 ? theme.layout : '';
+    CONFIG.layout = modelo;
+    var html = document.documentElement;
+    html.classList.toggle('lx', !!modelo);
+    if (modelo) html.setAttribute('data-layout', modelo); else html.removeAttribute('data-layout');
+    CONFIG.eyebrowTemplate = theme.eyebrow_template || (modelo === 'segunda-chance' ? '{nome},' : 'Só pra você, {nome}');
+    texto('lx-chip-text', theme.kicker_label || 'Recado pra você');
+    document.querySelectorAll('.intro-chip-text').forEach(function (el) { el.textContent = theme.intro_chip || 'Compra confirmada'; });
+    texto('timer-label', modelo ? (theme.urgency_label || 'Condição temporária') : 'Tempo para ativar');
+    texto('wheel-note', theme.wheel_note || 'Giro promocional. Não vale prêmio em dinheiro.');
+
+    // Comparativo: "No site você leva só a X" × "Só por aqui: Y"
+    var cmp = $('lx-compare');
+    var temComparativo = modelo === 'comparativo' && String(theme.compare_right_value || '').trim() !== '';
+    if (cmp) cmp.classList.toggle('on', temComparativo);
+    texto('lx-cmp-left-label', theme.compare_left_label || 'No site você leva só a');
+    texto('lx-cmp-left-value', theme.compare_left_value || '');
+    texto('lx-cmp-tag', theme.compare_right_tag || 'Só por aqui');
+    texto('lx-cmp-right-label', theme.compare_right_label || 'Por esta página');
+    texto('lx-cmp-right-note', theme.compare_right_note || '');
+    texto('lx-cmp-right-value', theme.compare_right_value || '');
+
+    // Segunda chance: faixa de impacto
+    var faixa = $('lx-banner');
+    if (faixa) faixa.classList.toggle('on', modelo === 'segunda-chance');
+    texto('lx-banner-kicker', theme.banner_kicker || 'mas você não sai daqui sem uma');
+    texto('lx-banner-title', theme.banner_title || 'Segunda chance');
+    texto('lx-banner-pill', theme.banner_pill || 'Saiu desta tela, perdeu');
+
+    // Preço "de" riscado (aparece no modelo Palco quando é maior que o preço da oferta)
+    var ancora = $('offer-anchor');
+    var preco = parseFloat(d && d.price !== undefined ? d.price : CONFIG.price) || 0;
+    var de = parseFloat(theme.anchor_price) || 0;
+    if (ancora) { ancora.textContent = de > preco ? 'de ' + moeda(de) : ''; ancora.classList.toggle('on', de > preco); }
+  }
+
   /* ══ APLICAÇÃO DE CONFIGURAÇÃO DINÂMICA ══ */
   function aplicarDados(d) {
     if (!d) return;
@@ -1346,6 +1440,7 @@
     if (d.vturb_account_id !== undefined) CONFIG.vturbAccount = d.vturb_account_id || '';
 
     var theme = d.theme || {};
+    aplicarLayout(theme, d);
     $('scratch-title-start').dataset.modelo=theme.headline_start||'Raspe e descubra seu';
     $('highlight-booster').dataset.modelo=theme.headline_highlight||'Booster';
     $('main-subtitle').textContent=theme.subtitle_text||'Uma condição especial para esta campanha.';

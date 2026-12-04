@@ -1,0 +1,391 @@
+/* ══════════════════════════════════════════════════════════════════
+   MODELOS VISUAIS DA PÁGINA DA OFERTA (theme.layout)
+   Cada modelo é uma "pele" sobre a mesma página (index.html): o checkout
+   Pix, o token do pedido, a reserva e os avisos para a rifa não mudam.
+   Ativado por <html class="lx" data-layout="...">.
+   Modelos: recado · comparativo · palco · segunda-chance · roleta · raspadinha
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Elementos dos modelos ficam ocultos no visual clássico */
+.lx-chip, .lx-eyebrow, .lx-banner, .lx-compare, .offer-anchor, .intro-chip, .wheel-lights { display: none; }
+
+html.lx {
+  --lx-radius: 28px;
+  --lx-font-display: 'Archivo', 'Sora', system-ui, sans-serif;
+  --lx-font-body: 'Inter', system-ui, sans-serif;
+  --lx-shadow: 0 30px 80px -20px rgba(0, 0, 0, .75);
+  --lx-line: color-mix(in srgb, var(--text-color) 10%, transparent);
+}
+html.lx body {
+  font-family: var(--lx-font-body);
+  background:
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--primary-color) 26%, transparent), transparent 60%),
+    var(--page-bg);
+}
+html.lx .bg-glows, html.lx .stepper, html.lx .campaign-eyebrow, html.lx .greeting { display: none !important; }
+
+/* Contêiner: um cartão único, centrado, com cara de app */
+html.lx #rp, html.lx #rp.offer-mode {
+  max-width: 460px;
+  padding: 14px 12px 28px;
+}
+html.lx.embutido #rp { padding: 0; }
+
+/* ── Botão principal (todos os modelos) ── */
+html.lx .btn-cta, html.lx .offer-mode .btn-cta, html.lx .btn-spin {
+  position: relative; overflow: hidden;
+  min-height: 62px; padding: 16px 22px;
+  border-radius: 999px;
+  font-family: var(--lx-font-display); font-stretch: 100%;
+  font-size: clamp(17px, 4.8vw, 20px); font-weight: 900; letter-spacing: .01em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--btn-bg) 82%, #fff) 0%, var(--btn-bg) 45%, color-mix(in srgb, var(--btn-bg) 78%, #000) 100%);
+  color: var(--btn-text);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .35) inset,
+    0 -3px 0 rgba(0, 0, 0, .18) inset,
+    0 14px 34px -8px color-mix(in srgb, var(--btn-bg) 75%, transparent);
+  transform: translateZ(0);
+}
+html.lx .btn-cta svg, html.lx .offer-mode .btn-cta svg { width: 22px; height: 22px; transition: transform .25s; }
+html.lx .btn-cta:hover svg { transform: translateX(4px); }
+html.lx .btn-cta::after, html.lx .btn-spin::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 46%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .38), transparent);
+  transform: skewX(-18deg);
+  animation: lx-shine 3.2s ease-in-out 1.2s infinite;
+}
+html.lx .btn-cta:hover { transform: translateY(-2px); filter: brightness(1.05); }
+@keyframes lx-shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+@keyframes lx-pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--btn-bg) 55%, transparent); } 100% { box-shadow: 0 0 0 18px transparent; } }
+html.lx .btn-cta { animation: lx-pulse-ring 2.2s ease-out 2s infinite; }
+
+/* Link "agora não" */
+html.lx .decline-offer {
+  margin: 16px auto 0; font-size: 13.5px; opacity: .8;
+  color: var(--text-secondary); text-underline-offset: 3px;
+}
+html.lx .decline-offer:hover { opacity: 1; color: var(--text-color); }
+html.lx .cta-subtext, html.lx .offer-mode .cta-subtext {
+  display: flex; justify-content: center; align-items: center; gap: 6px;
+  margin: 12px 0 0; font-size: 12px; opacity: .7;
+}
+html.lx .cta-subtext svg { width: 13px; height: 13px; }
+html.lx .footer-terms, html.lx .offer-mode .footer-terms { display: none; }
+
+/* Selo "Desenvolvido por" discreto no pé do cartão */
+html.lx .lx-foot { display: block; margin: 18px 0 2px; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; opacity: .35; }
+.lx-foot { display: none; }
+
+/* ── Chip (Recado pra você / Compra confirmada) ── */
+html.lx .lx-chip, html.lx .intro-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 13px; border-radius: 999px;
+  font: 700 12px/1 var(--lx-font-body); letter-spacing: .02em;
+  color: #fff; background: rgba(0, 0, 0, .55);
+  border: 1px solid rgba(255, 255, 255, .14);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+html.lx .lx-chip i, html.lx .intro-chip i {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--primary-color);
+  box-shadow: 0 0 0 0 var(--primary-color); animation: lx-dot 1.6s ease-out infinite;
+}
+html.lx .intro-chip { background: transparent; border: 0; padding: 0; margin-bottom: 14px; font-size: 11.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--text-secondary); }
+html.lx .intro-chip i { background: var(--accent-color); }
+@keyframes lx-dot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary-color) 70%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+
+/* ══ TELA DA OFERTA: CARTÃO ÚNICO ══ */
+html.lx .view-offer.on {
+  display: flex; flex-direction: column;
+  margin-top: 0;
+  border-radius: var(--lx-radius);
+  overflow: hidden;
+  background:
+    radial-gradient(140% 70% at 50% 0%, color-mix(in srgb, var(--primary-color) 22%, transparent), transparent 55%),
+    linear-gradient(180deg, var(--card-bg) 0%, var(--card-bg-alt) 100%);
+  border: 1px solid var(--lx-line);
+  box-shadow: var(--lx-shadow);
+  text-align: center;
+}
+html.lx .media-stage { position: relative; order: 1; }
+html.lx .offer-hero { order: 2; margin: 0; padding: 22px 20px 4px; }
+html.lx .lx-banner { order: 3; }
+html.lx .lx-compare { order: 4; }
+html.lx .offer-card, html.lx .offer-mode .offer-card {
+  order: 5; background: transparent; border: 0; box-shadow: none; border-radius: 0;
+  padding: 10px 20px 20px; margin: 0; text-align: center;
+}
+
+/* Vídeo de topo, sangrando até a borda do cartão */
+html.lx .media-box, html.lx .offer-mode .media-box {
+  margin: 0; border: 0; border-radius: 0; background: #000;
+}
+html.lx .media-stage .lx-chip { position: absolute; top: 14px; left: 14px; z-index: 3; }
+html.lx .media-stage::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--card-bg));
+}
+html.lx .media-stage:has(.media-box.hidden)::after { display: none; }
+html.lx .media-stage:has(.media-box.hidden) { padding: 20px 20px 0; }
+html.lx .media-stage:has(.media-box.hidden) .lx-chip { position: static; }
+html.lx .video-unmute { top: auto; bottom: 22%; z-index: 4; }
+
+/* Cabeçalho da oferta */
+html.lx .offer-badge, html.lx .offer-mode .offer-badge { display: none; }
+html.lx .lx-eyebrow {
+  display: block; margin: 0 0 8px;
+  font: 800 12px/1.2 var(--lx-font-body); letter-spacing: .22em; text-transform: uppercase;
+  color: var(--primary-color);
+}
+html.lx .lx-eyebrow:empty { display: none; }
+html.lx .offer-headline {
+  font-family: var(--lx-font-display); font-stretch: 100%;
+  font-size: clamp(28px, 8vw, 36px); font-weight: 900; line-height: 1.02; letter-spacing: -.035em;
+  margin: 0 0 6px; color: var(--title-color);
+}
+html.lx #offer-headline-highlight { color: var(--title-highlight); }
+html.lx .offer-intro, html.lx .offer-mode .offer-intro { display: none; }
+html.lx .offer-section-label { display: none; }
+html.lx .offer-mode .offer-main-title, html.lx .offer-main-title {
+  font-family: var(--lx-font-display); font-size: 17px; font-weight: 800; margin: 0 0 2px; color: var(--text-color);
+}
+html.lx .offer-mode .offer-desc, html.lx .offer-desc { font-size: 13px; margin: 0 0 12px; color: var(--text-secondary); }
+
+/* Preço */
+html.lx .offer-mode .offer-price-line, html.lx .offer-price-line {
+  justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px;
+}
+html.lx .offer-price-prefix, html.lx .offer-mode .offer-price-prefix { font-size: 13px; color: var(--text-secondary); }
+html.lx .offer-mode .offer-price-val, html.lx .offer-price-val {
+  font-family: var(--lx-font-display); font-size: clamp(34px, 10vw, 44px); font-weight: 900; line-height: 1;
+  letter-spacing: -.03em; color: var(--accent-color); text-shadow: 0 0 24px color-mix(in srgb, var(--accent-color) 35%, transparent);
+}
+html.lx .offer-anchor { font-size: 15px; color: var(--text-secondary); text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: color-mix(in srgb, var(--primary-color) 80%, transparent); }
+
+/* Linha do cronômetro: "● CONDIÇÃO TEMPORÁRIA   02:56" */
+html.lx .timer-box, html.lx .offer-mode .timer-box {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 10px 10px 16px; margin: 0 0 16px;
+  border-radius: 16px; border: 1px solid var(--lx-line);
+  background: color-mix(in srgb, #000 28%, transparent);
+  font: 800 11.5px/1 var(--lx-font-body); letter-spacing: .18em; text-transform: uppercase;
+  color: var(--text-secondary);
+}
+html.lx .offer-timer-label { gap: 10px; white-space: nowrap; text-align: left; letter-spacing: .14em; font-size: 11px; }
+html.lx .offer-timer-label svg { display: none; }
+html.lx .offer-timer-label::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary-color);
+  animation: lx-dot 1.4s ease-out infinite;
+}
+html.lx .timer-clock, html.lx .offer-mode .timer-clock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 22px; font-weight: 800; letter-spacing: .02em;
+  color: color-mix(in srgb, var(--primary-color) 40%, #fff);
+  background: color-mix(in srgb, var(--primary-color) 14%, transparent);
+  padding: 8px 12px; border-radius: 10px;
+}
+
+/* ── Bloco comparativo ("No site você leva só a" × "Só por aqui") ── */
+html.lx .lx-compare.on { display: block; margin: 6px 20px 4px; text-align: left; }
+.lx-compare-site {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 16px 18px 22px; border-radius: 18px 18px 0 0;
+  background: color-mix(in srgb, #fff 5%, transparent); border: 1px solid var(--lx-line); border-bottom: 0;
+}
+.lx-compare-site span { font-size: 14px; color: var(--text-secondary); }
+.lx-compare-site strong { font-family: var(--lx-font-display); font-size: clamp(20px, 6vw, 26px); font-weight: 900; color: color-mix(in srgb, var(--text-color) 55%, transparent); text-align: right; letter-spacing: -.02em; }
+.lx-compare-here {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 40px 18px 18px; border-radius: 0 0 18px 18px; align-items: flex-end;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary-color) 92%, #fff) 0%, var(--primary-color) 45%, color-mix(in srgb, var(--primary-color) 70%, #000) 100%);
+  color: #fff; box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--primary-color) 70%, transparent);
+  /* serrilhado de bilhete entre as duas partes */
+  -webkit-mask: radial-gradient(circle 8px at 0 0, transparent 98%, #000) top left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 0, transparent 98%, #000) top right / 51% 100% no-repeat;
+          mask: radial-gradient(circle 8px at 0 0, transparent 98%, #000) top left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 0, transparent 98%, #000) top right / 51% 100% no-repeat;
+}
+.lx-compare-here::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; border-top: 2px dashed rgba(255, 255, 255, .45); }
+.lx-compare-tag {
+  position: absolute; top: 12px; left: 18px;
+  padding: 5px 10px; border-radius: 6px; background: #120406; color: color-mix(in srgb, var(--primary-color) 50%, #fff);
+  font: 800 10.5px/1 var(--lx-font-body); letter-spacing: .18em; text-transform: uppercase;
+}
+.lx-compare-here div { display: flex; flex-direction: column; gap: 3px; flex: 0 1 42%; min-width: 0; }
+.lx-compare-here div span { font-weight: 800; font-size: 15px; }
+.lx-compare-here div small { font-size: 12px; opacity: .85; }
+.lx-compare-here strong {
+  flex: 1 1 58%; font-family: var(--lx-font-display); font-stretch: 88%; font-size: clamp(24px, 7vw, 32px); font-weight: 900; line-height: .95;
+  letter-spacing: -.03em; text-align: right; text-shadow: 0 2px 0 rgba(0, 0, 0, .15); white-space: pre-line;
+}
+
+/* ── Faixa de impacto (Segunda chance) ── */
+html.lx .lx-banner.on {
+  display: block; position: relative; margin: 18px 20px 6px; padding: 30px 20px 18px; text-align: left;
+  border-radius: 22px; color: #fff;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, .18), transparent 50%),
+    linear-gradient(140deg, color-mix(in srgb, var(--primary-color) 85%, #fff) 0%, var(--primary-color) 40%, color-mix(in srgb, var(--primary-color) 60%, #000) 100%);
+  box-shadow: 0 24px 50px -16px color-mix(in srgb, var(--primary-color) 75%, transparent);
+}
+.lx-banner-arrow {
+  position: absolute; top: -18px; left: 20px; width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: var(--primary-color);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .35); animation: lx-bob 1.6s ease-in-out infinite;
+}
+.lx-banner-arrow svg { width: 18px; height: 18px; }
+@keyframes lx-bob { 50% { transform: translateY(4px); } }
+.lx-banner-kicker { font-size: 15px; font-weight: 500; opacity: .92; margin: 0 0 4px; }
+.lx-banner-title {
+  font-family: var(--lx-font-display); font-stretch: 85%; font-weight: 900; text-transform: uppercase;
+  font-size: clamp(44px, 14vw, 64px); line-height: .88; letter-spacing: -.04em; margin: 0 0 14px;
+  text-wrap: balance;
+}
+.lx-banner-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px;
+  background: rgba(0, 0, 0, .28); font: 800 11px/1 var(--lx-font-body); letter-spacing: .18em; text-transform: uppercase;
+}
+.lx-banner-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: lx-blink 1s steps(2) infinite; }
+@keyframes lx-blink { 50% { opacity: .25; } }
+
+/* ══ INTRO (ROLETA / RASPADINHA) ══ */
+html.lx #view-scratch, html.lx .view-wheel.on {
+  border-radius: var(--lx-radius); padding: 26px 18px 22px; overflow: hidden; position: relative;
+  border: 1px solid var(--lx-line); box-shadow: var(--lx-shadow);
+  background:
+    radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--primary-color) 30%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--card-bg) 0%, var(--card-bg-alt) 100%);
+}
+html.lx .intro-chip { display: inline-flex; }
+html.lx .main-title {
+  font-family: var(--lx-font-display); font-weight: 900; font-size: clamp(26px, 7.6vw, 34px);
+  line-height: 1.08; letter-spacing: -.03em; margin-bottom: 8px;
+}
+html.lx .main-title .highlight-booster {
+  display: inline-block; margin-top: 8px; padding: 4px 14px 6px; border-radius: 10px;
+  font-size: 1.12em; font-stretch: 90%; text-transform: uppercase; letter-spacing: -.02em;
+  color: var(--btn-text) !important; -webkit-text-fill-color: var(--btn-text) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary-color) 80%, #fff), var(--primary-color)) !important;
+  transform: rotate(-2deg); box-shadow: 0 10px 26px -6px color-mix(in srgb, var(--primary-color) 80%, transparent);
+}
+html.lx .main-subtitle { font-size: 15px; color: var(--text-secondary); margin-bottom: 18px; }
+html.lx .btn-reveal-all { background: transparent; border: 0; text-decoration: underline; text-underline-offset: 3px; opacity: .7; }
+html.lx .btn-spin { width: 100%; max-width: none; text-transform: uppercase; margin-top: 4px; }
+html.lx .lx-note { display: block; margin-top: 12px; font-size: 11.5px; opacity: .55; }
+.lx-note { display: none; }
+
+/* Roleta de cassino: aro escuro com lâmpadas, ponteiro branco, miolo metálico */
+html.lx .wheel-wrap { max-width: 330px; margin: 8px auto 22px; }
+html.lx .wheel-disc {
+  padding: 14px; background: radial-gradient(circle, #1a1a22 62%, #2b2b36 70%, #101015 100%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .06), 0 0 60px color-mix(in srgb, var(--primary-color) 45%, transparent), 0 24px 60px rgba(0, 0, 0, .7);
+}
+html.lx .wheel-lights { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+html.lx .wheel-lights circle { fill: #fff; filter: drop-shadow(0 0 4px #fff); animation: lx-bulb 1.2s ease-in-out infinite; }
+html.lx .wheel-lights circle:nth-child(even) { animation-delay: .6s; }
+@keyframes lx-bulb { 50% { opacity: .25; } }
+html.lx .wheel-pointer {
+  top: -10px; border-left-width: 16px; border-right-width: 16px; border-top: 34px solid #fff;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .6));
+}
+html.lx .wheel-hub {
+  width: 46px; height: 46px; border: 0;
+  background: radial-gradient(circle at 35% 30%, #fff, #c8c8d0 45%, #6b6b78 100%);
+  box-shadow: 0 0 0 5px #15151c, 0 6px 16px rgba(0, 0, 0, .6);
+}
+html.lx .wheel-hub svg { display: none; }
+
+/* Raspadinha: bilhete premiado com borda serrilhada */
+html.lx .ticket-wrapper {
+  max-width: 380px; padding: 10px; border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 0, transparent 7px, var(--primary-color) 7.5px) 0 0 / 22px 51% repeat-x,
+    radial-gradient(circle at 50% 100%, transparent 7px, var(--primary-color) 7.5px) 0 100% / 22px 51% repeat-x;
+  box-shadow: 0 0 50px color-mix(in srgb, var(--primary-color) 40%, transparent), 0 20px 50px rgba(0, 0, 0, .6);
+}
+html.lx .ticket { border-radius: 10px; border: 2px dashed color-mix(in srgb, #000 35%, var(--primary-color)); }
+html.lx .under-prize { font-family: var(--lx-font-display); font-size: clamp(54px, 16vw, 72px); letter-spacing: -.04em; }
+html.lx .under-tag, html.lx .under-sub { font-family: var(--lx-font-display); text-transform: uppercase; letter-spacing: .08em; }
+
+/* ══ RESERVA ══ */
+html.lx .view-reserva.on {
+  border-radius: var(--lx-radius); padding: 30px 20px 24px; border: 1px solid var(--lx-line); box-shadow: var(--lx-shadow);
+  background: radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--accent-color) 22%, transparent), transparent 60%), linear-gradient(180deg, var(--card-bg), var(--card-bg-alt));
+}
+html.lx .reserva-title { font-family: var(--lx-font-display); font-size: clamp(26px, 7vw, 32px); letter-spacing: -.03em; }
+
+/* ══ MODAL DO PIX ══ */
+html.lx .pix-dialog { border-radius: 24px; border: 1px solid var(--lx-line); }
+
+/* ════════════════════════════════════════════════════
+   AJUSTES POR MODELO
+   ════════════════════════════════════════════════════ */
+
+/* 1 · RECADO — vídeo em pé do expert + oferta curta */
+html[data-layout="recado"] .media-box:has(> video) { aspect-ratio: 4 / 5 !important; max-height: 62vh; }
+html[data-layout="recado"] .media-box video { object-fit: cover !important; }
+html[data-layout="recado"] .offer-hero { padding-top: 0; margin-top: -26px; position: relative; z-index: 3; }
+html[data-layout="recado"] .media-stage:has(.media-box.hidden) + .offer-hero { margin-top: 0; padding-top: 14px; }
+html[data-layout="recado"] .offer-main-title, html[data-layout="recado"] .offer-desc { display: none; }
+
+/* 2 · COMPARATIVO — vídeo + "no site você leva / só por aqui" */
+html[data-layout="comparativo"] .media-box:has(> video) { aspect-ratio: 16 / 11 !important; }
+html[data-layout="comparativo"] .media-box video { object-fit: cover !important; }
+html[data-layout="comparativo"] .offer-hero { padding-top: 0; margin-top: -22px; position: relative; z-index: 3; }
+html[data-layout="comparativo"] .media-stage:has(.media-box.hidden) + .offer-hero { margin-top: 0; padding-top: 14px; }
+html[data-layout="comparativo"] .offer-main-title, html[data-layout="comparativo"] .offer-desc,
+html[data-layout="comparativo"] .offer-price-line { display: none; }
+html[data-layout="comparativo"] .offer-card { padding-top: 16px; }
+
+/* 3 · PALCO — título no topo, vídeo deitado com moldura, preço de/por */
+html[data-layout="palco"] .media-stage { order: 3; margin: 6px 20px 0; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary-color) 55%, transparent), 0 0 46px -8px color-mix(in srgb, var(--primary-color) 65%, transparent); }
+html[data-layout="palco"] .media-stage::after { display: none; }
+html[data-layout="palco"] .media-stage .lx-chip { display: none; }
+html[data-layout="palco"] .offer-hero { order: 1; padding-top: 26px; }
+html[data-layout="palco"] .offer-hero::before { content: attr(data-chip); }
+html[data-layout="palco"] .lx-eyebrow { color: var(--accent-color); }
+html[data-layout="palco"] .offer-card { order: 6; padding-top: 18px; }
+html[data-layout="palco"] .offer-anchor.on { display: inline; }
+html[data-layout="palco"] .offer-main-title { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: var(--accent-color); }
+html[data-layout="palco"] .media-stage:has(.media-box.hidden) { display: none; }
+
+/* 4 · SEGUNDA CHANCE — downsell tipográfico */
+html[data-layout="segunda-chance"] .view-offer.on { background: radial-gradient(130% 60% at 50% 0%, color-mix(in srgb, var(--primary-color) 30%, transparent), transparent 55%), linear-gradient(180deg, var(--card-bg), var(--card-bg-alt)); }
+html[data-layout="segunda-chance"] .media-stage { order: 4; margin: 10px 20px 0; border-radius: 18px; overflow: hidden; }
+html[data-layout="segunda-chance"] .media-stage::after, html[data-layout="segunda-chance"] .media-stage .lx-chip { display: none; }
+html[data-layout="segunda-chance"] .media-stage:has(.media-box.hidden) { display: none; }
+html[data-layout="segunda-chance"] .offer-hero { order: 1; text-align: left; padding: 30px 22px 6px; }
+html[data-layout="segunda-chance"] .lx-eyebrow { color: var(--text-color); font-size: 22px; letter-spacing: -.01em; text-transform: none; font-family: var(--lx-font-display); font-weight: 900; margin-bottom: 2px; }
+html[data-layout="segunda-chance"] .offer-headline { font-size: clamp(38px, 11.5vw, 54px); text-transform: uppercase; line-height: .92; letter-spacing: -.045em; }
+html[data-layout="segunda-chance"] #offer-headline-highlight { text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .1em; }
+html[data-layout="segunda-chance"] .lx-banner { order: 2; }
+html[data-layout="segunda-chance"] .offer-card { order: 6; padding-top: 16px; }
+html[data-layout="segunda-chance"] .offer-main-title, html[data-layout="segunda-chance"] .offer-desc { display: none; }
+html[data-layout="segunda-chance"] .timer-box { display: none; }
+
+/* 5 · ROLETA — show de cassino */
+html[data-layout="roleta"] .offer-hero { padding-top: 0; margin-top: -26px; position: relative; z-index: 3; }
+html[data-layout="roleta"] .media-stage:has(.media-box.hidden) + .offer-hero { margin-top: 0; padding-top: 14px; }
+html[data-layout="roleta"] .media-box:has(> video) { aspect-ratio: 4 / 5 !important; max-height: 60vh; }
+html[data-layout="roleta"] .media-box video { object-fit: cover !important; }
+
+/* 6 · RASPADINHA — bilhete dourado */
+html[data-layout="raspadinha"] .offer-hero { padding-top: 0; margin-top: -26px; position: relative; z-index: 3; }
+html[data-layout="raspadinha"] .media-stage:has(.media-box.hidden) + .offer-hero { margin-top: 0; padding-top: 14px; }
+html[data-layout="raspadinha"] .media-box:has(> video) { aspect-ratio: 4 / 5 !important; max-height: 60vh; }
+html[data-layout="raspadinha"] .media-box video { object-fit: cover !important; }
+
+@media (min-width: 720px) {
+  html.lx body { padding-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.lx .btn-cta, html.lx .btn-cta::after, html.lx .btn-spin::after, html.lx .wheel-lights circle,
+  .lx-banner-arrow, .lx-banner-pill::before, html.lx .lx-chip i, html.lx .offer-timer-label::before { animation: none !important; }
+}
+
+/* Botão de som da experiência: discreto nos modelos novos */
+html.lx #experience-sound-toggle { opacity: .55; background: transparent !important; border-color: rgba(255,255,255,.15) !important; }
+
+/* Tela grande: o vídeo em pé não empurra o botão para fora da tela */
+@media (min-width: 720px) {
+  html[data-layout="recado"] .media-box:has(> video),
+  html[data-layout="roleta"] .media-box:has(> video),
+  html[data-layout="raspadinha"] .media-box:has(> video) { max-height: 46vh; }
+}

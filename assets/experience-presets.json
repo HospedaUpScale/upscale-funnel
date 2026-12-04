@@ -1,0 +1,107 @@
+{
+  "recado": {
+    "name": "Recado do expert",
+    "description": "Vídeo em pé do expert falando com o comprador + oferta curta e botão.",
+    "theme": {
+      "layout": "recado", "mechanic": "direct",
+      "page_bg": "#0B0405", "card_bg": "#1E0709", "card_bg_alt": "#0E0405",
+      "primary_color": "#FF3B3B", "accent_color": "#FFD23F",
+      "title_from": "#FFFFFF", "title_to": "#FF4D4D", "text_color": "#FFFFFF", "text_secondary": "#D9B8BA",
+      "cta_bg": "#FF3B3B", "cta_text": "#FFFFFF", "badge_bg": "", "badge_text": "#FF3B3B", "border_color": "#FF3B3B",
+      "kicker_label": "Recado pra você", "eyebrow_template": "Só pra você, {nome}",
+      "offer_headline_start": "Achou a próxima", "offer_headline_highlight": "cota premiada?",
+      "cta_label": "PARTICIPAR AGORA!", "cta_subtext": "Pagamento seguro via Pix",
+      "decline_label": "Agora não, ir para minha compra", "urgency_label": "Condição temporária", "timer_minutes": 3
+    }
+  },
+  "comparativo": {
+    "name": "Comparativo",
+    "description": "Vídeo + bloco \"no site você leva / só por aqui\" que mostra a vantagem da oferta.",
+    "theme": {
+      "layout": "comparativo", "mechanic": "direct",
+      "page_bg": "#0B0405", "card_bg": "#1E0709", "card_bg_alt": "#0E0405",
+      "primary_color": "#F0283C", "accent_color": "#FFD23F",
+      "title_from": "#FFFFFF", "title_to": "#FF4D5E", "text_color": "#FFFFFF", "text_secondary": "#D9B8BA",
+      "cta_bg": "#F0283C", "cta_text": "#FFFFFF", "badge_bg": "", "badge_text": "#F0283C", "border_color": "#F0283C",
+      "kicker_label": "Recado pra você", "eyebrow_template": "Só pra você, {nome}",
+      "offer_headline_start": "Achou a próxima", "offer_headline_highlight": "cota premiada?",
+      "compare_left_label": "No site você leva só a", "compare_left_value": "FORD F250",
+      "compare_right_tag": "Só por aqui", "compare_right_label": "Por esta página", "compare_right_note": "compra acima de R$ 30",
+      "compare_right_value": "FORD F250\n+ R$ 20 MIL",
+      "cta_label": "PARTICIPAR AGORA!", "cta_subtext": "Pagamento seguro via Pix",
+      "decline_label": "Agora não, ir para minha compra", "urgency_label": "Condição temporária", "timer_minutes": 3
+    }
+  },
+  "palco": {
+    "name": "Palco VSL",
+    "description": "Título forte no topo, vídeo deitado com moldura dourada e preço de/por.",
+    "theme": {
+      "layout": "palco", "mechanic": "direct",
+      "page_bg": "#07070A", "card_bg": "#17140C", "card_bg_alt": "#0A0907",
+      "primary_color": "#F5B70A", "accent_color": "#FFD54A",
+      "title_from": "#FFFFFF", "title_to": "#F5B70A", "text_color": "#FFFFFF", "text_secondary": "#C9BFA6",
+      "cta_bg": "#F5B70A", "cta_text": "#1A1200", "badge_bg": "", "badge_text": "#F5B70A", "border_color": "#F5B70A",
+      "eyebrow_template": "Oferta liberada para {nome}",
+      "offer_headline_start": "Seu Booster está", "offer_headline_highlight": "pronto para ativar.",
+      "anchor_price": 240, "cta_label": "ATIVAR MEU BOOSTER", "cta_subtext": "Liberação imediata via Pix",
+      "decline_label": "Agora não, ir para minha compra", "urgency_label": "Oferta expira em", "timer_minutes": 5
+    }
+  },
+  "segunda-chance": {
+    "name": "Segunda chance",
+    "description": "Downsell de impacto: tipografia grande e faixa \"segunda chance\".",
+    "theme": {
+      "layout": "segunda-chance", "mechanic": "direct",
+      "page_bg": "#0E0203", "card_bg": "#2A0508", "card_bg_alt": "#120203",
+      "primary_color": "#E8202A", "accent_color": "#FFFFFF",
+      "title_from": "#FFFFFF", "title_to": "#FF3B45", "text_color": "#FFFFFF", "text_secondary": "#E3B5B8",
+      "cta_bg": "#F03440", "cta_text": "#FFFFFF", "badge_bg": "", "badge_text": "#E8202A", "border_color": "#E8202A",
+      "eyebrow_template": "{nome},",
+      "offer_headline_start": "A F250", "offer_headline_highlight": "quase saiu pra você",
+      "banner_kicker": "mas você não sai daqui sem uma", "banner_title": "Segunda chance", "banner_pill": "Saiu desta tela, perdeu",
+      "cta_label": "QUERO MINHA SEGUNDA CHANCE", "cta_subtext": "Pagamento seguro via Pix",
+      "decline_label": "ou ir para minha compra", "timer_minutes": 3
+    }
+  },
+  "roleta": {
+    "name": "Roleta show",
+    "description": "Roleta colorida de cassino com lâmpadas no aro; cai na oferta com vídeo.",
+    "theme": {
+      "layout": "roleta", "mechanic": "wheel",
+      "page_bg": "#0E0310", "card_bg": "#2B0A2A", "card_bg_alt": "#12040F",
+      "primary_color": "#FF2E93", "accent_color": "#FFC21A",
+      "title_from": "#FFFFFF", "title_to": "#FF2E93", "text_color": "#FFFFFF", "text_secondary": "#E6BFD8",
+      "cta_bg": "#FF2E93", "cta_text": "#FFFFFF", "badge_bg": "", "badge_text": "#FF2E93", "border_color": "#FF2E93",
+      "intro_chip": "Compra confirmada", "wheel_heading": "você liberou", "wheel_highlight": "1 giro na roleta",
+      "wheel_subtitle": "Gire e veja onde ela para.", "wheel_spin_label": "GIRAR A ROLETA",
+      "wheel_note": "Giro promocional. Não vale prêmio em dinheiro.",
+      "wheel_segments": [
+        {"label": "50X", "is_win": false}, {"label": "PERDEU", "is_win": false}, {"label": "100X", "is_win": false},
+        {"label": "TENTE+", "is_win": false}, {"label": "BOOSTER", "is_win": true}, {"label": "PERDEU", "is_win": false},
+        {"label": "200X", "is_win": false}, {"label": "QUASE!", "is_win": false}
+      ],
+      "kicker_label": "Você ganhou", "eyebrow_template": "Parabéns, {nome}",
+      "offer_headline_start": "Seu Booster", "offer_headline_highlight": "saiu na roleta!",
+      "cta_label": "ATIVAR MEU BOOSTER", "cta_subtext": "Pagamento seguro via Pix",
+      "decline_label": "Agora não, ir para minha compra", "urgency_label": "Condição temporária", "timer_minutes": 3
+    }
+  },
+  "raspadinha": {
+    "name": "Raspadinha de ouro",
+    "description": "Bilhete premiado com borda serrilhada e raspagem dourada.",
+    "theme": {
+      "layout": "raspadinha", "mechanic": "scratch",
+      "page_bg": "#04110B", "card_bg": "#0B2A1A", "card_bg_alt": "#051309",
+      "primary_color": "#1FD17A", "accent_color": "#FFD54A",
+      "title_from": "#FFFFFF", "title_to": "#1FD17A", "text_color": "#FFFFFF", "text_secondary": "#B6D9C5",
+      "cta_bg": "#1FD17A", "cta_text": "#03140A", "badge_bg": "", "badge_text": "#1FD17A", "border_color": "#1FD17A",
+      "foil_start": "#B8860B", "foil_end": "#FFE08A",
+      "intro_chip": "Compra confirmada", "headline_start": "raspe e descubra", "headline_highlight": "seu prêmio",
+      "subtitle_text": "Passe o dedo no bilhete dourado.",
+      "kicker_label": "Você ganhou", "eyebrow_template": "Parabéns, {nome}",
+      "offer_headline_start": "Você raspou", "offer_headline_highlight": "um Booster!",
+      "cta_label": "ATIVAR MEU BOOSTER", "cta_subtext": "Pagamento seguro via Pix",
+      "decline_label": "Agora não, ir para minha compra", "urgency_label": "Condição temporária", "timer_minutes": 3
+    }
+  }
+}
