@@ -54,6 +54,27 @@ class WorkspaceRepository
         return $row ? Workspace::fromRow($row) : null;
     }
 
+    /**
+     * Workspace dono de um card de comprador (order_access_tokens.token, ex.: "tk_...").
+     * Usado quando a página da oferta abre num domínio que não é de nenhum cliente:
+     * o token do pedido diz a qual workspace a venda pertence.
+     */
+    public function findByCardToken(string $token): ?Workspace
+    {
+        $token = trim($token);
+        if ($token === '' || strlen($token) > 64 || !preg_match('/^[A-Za-z0-9_\-]+$/', $token)) {
+            return null;
+        }
+        try {
+            $stmt = $this->pdo->prepare("SELECT w.* FROM workspaces w INNER JOIN order_access_tokens t ON t.workspace_id = w.id WHERE t.token = ? AND w.status = 'active' LIMIT 1");
+            $stmt->execute([$token]);
+            $row = $stmt->fetch();
+            return $row ? Workspace::fromRow($row) : null;
+        } catch (\PDOException $e) {
+            return null;
+        }
+    }
+
     public function findByAdminTokenHash(string $hash): ?Workspace
     {
         $stmt = $this->pdo->prepare("SELECT * FROM workspaces WHERE admin_token_hash = ?");

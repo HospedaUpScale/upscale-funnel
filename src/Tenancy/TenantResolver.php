@@ -13,7 +13,7 @@ class TenantResolver
         private string $appEnv = 'local'
     ) {}
 
-    public function resolve(?string $host = null, ?string $debugOverride = null): ?Workspace
+    public function resolve(?string $host = null, ?string $debugOverride = null, ?string $cardToken = null): ?Workspace
     {
         // 1. Debug / Local query override
         if ($this->appEnv === 'local' && !empty($debugOverride)) {
@@ -48,6 +48,14 @@ class TenantResolver
         $ws = $this->workspaceRepo->findBySlug($cleanHost);
         if ($ws) {
             return $ws;
+        }
+
+        // 4b. Domínio que não é de nenhum cliente (ex.: o endereço do sistema), mas com o token do card
+        //     do comprador: o pedido diz o workspace. Sem isso a venda caía no workspace padrão
+        //     (outro cliente), com oferta, Pix de teste e retorno das cotas errados.
+        if (!empty($cardToken)) {
+            $ws = $this->workspaceRepo->findByCardToken($cardToken);
+            if ($ws) return $ws;
         }
 
         // 5. Default workspace fallback (especially for localhost / dev server)

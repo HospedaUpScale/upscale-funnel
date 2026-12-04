@@ -1773,7 +1773,7 @@
     if (pollingTimer) clearInterval(pollingTimer);
     var confirmado = false;
     function consultar() {
-      fetch('api/pix-status.php?tx_id=' + txId)
+      fetch('api/pix-status.php?tx_id=' + txId + (param(['token']) ? '&token=' + encodeURIComponent(param(['token'])) : ''))
         .then(function (r) { return r.json(); })
         .then(function (res) {
           if (res.status === 'success' && res.paid && !confirmado && txId === currentTxId) {
