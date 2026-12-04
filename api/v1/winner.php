@@ -116,6 +116,8 @@ JsonResponse::success([
     'back_url' => !empty($found['back_url']) && preg_match('#^https?://#i', (string)$found['back_url']) ? (string)$found['back_url'] : null,
     'order_id' => $found['external_order_id'],
     'customer_name' => $found['customer_name'],
+    // Números que o comprador já tem na rifa (venda), para a página mostrar o ganho de chances.
+    'base_quotas' => isset($found['base_quotas']) && $found['base_quotas'] !== null ? (int)$found['base_quotas'] : null,
     // Pelo token do card (consulta pública) o telefone vai mascarado; pedido/telefone exigem token de API ou admin.
     'customer_phone' => $token !== '' ? \App\Support\LogPath::maskPhone($found['customer_phone']) : $found['customer_phone'],
     'base_amount_paid' => (float)$found['base_amount'],

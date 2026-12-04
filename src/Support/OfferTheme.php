@@ -5,12 +5,11 @@ namespace App\Support;
 class OfferTheme
 {
     /** Modelos visuais aceitos em theme.layout. */
-    public const LAYOUTS = ['classico', 'recado', 'comparativo', 'palco', 'segunda-chance', 'roleta', 'raspadinha'];
+    public const LAYOUTS = ['classico', 'bilhete', 'turbo', 'story', 'ultima-chance', 'slot', 'holografica'];
 
     /** Textos curtos dos modelos: sem HTML e com limite de tamanho. */
     public const LAYOUT_TEXT_KEYS = ['kicker_label', 'eyebrow_template', 'intro_chip', 'urgency_label', 'wheel_note',
-        'compare_left_label', 'compare_left_value', 'compare_right_tag', 'compare_right_label', 'compare_right_note',
-        'compare_right_value', 'banner_kicker', 'banner_title', 'banner_pill'];
+        'ticket_label', 'chance_now_label', 'chance_boost_label', 'chance_mult_label', 'gauge_label'];
 
     /** Cores editáveis no Hub. */
     public const COLOR_KEYS = [
@@ -140,21 +139,17 @@ class OfferTheme
             'vturb_aspect_ratio'    => 56.25,
 
             // Modelo visual da página da oferta (assets/experience-layouts.css)
-            'layout'                => 'classico', // classico | recado | comparativo | palco | segunda-chance | roleta | raspadinha
+            'layout'                => 'classico', // classico | bilhete | turbo | story | ultima-chance | slot | holografica
             'kicker_label'          => 'Recado pra você',
             'eyebrow_template'      => '',
             'intro_chip'            => 'Compra confirmada',
-            'urgency_label'         => 'Condição temporária',
-            'wheel_note'            => 'Giro promocional. Não vale prêmio em dinheiro.',
-            'compare_left_label'    => 'No site você leva só a',
-            'compare_left_value'    => '',
-            'compare_right_tag'     => 'Só por aqui',
-            'compare_right_label'   => 'Por esta página',
-            'compare_right_note'    => '',
-            'compare_right_value'   => '',
-            'banner_kicker'         => 'mas você não sai daqui sem uma',
-            'banner_title'          => 'Segunda chance',
-            'banner_pill'           => 'Saiu desta tela, perdeu',
+            'urgency_label'         => 'Válido por',
+            'wheel_note'            => 'Promoção da campanha. Não vale prêmio em dinheiro.',
+            'ticket_label'          => 'Bilhete extra',
+            'chance_now_label'      => 'Hoje você tem',
+            'chance_boost_label'    => 'Com esta oferta',
+            'chance_mult_label'     => 'mais chances de ganhar',
+            'gauge_label'           => 'números com esta oferta',
 
             // Animações
             'reveal_animation'      => 'confetti_glow', // confetti_glow | zoom | fade

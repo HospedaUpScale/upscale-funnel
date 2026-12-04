@@ -16,7 +16,7 @@ class OfferLayoutTest extends TestCase
 
     public function testAcceptsKnownLayoutsAndRejectsUnknown(): void
     {
-        foreach (['recado', 'comparativo', 'palco', 'segunda-chance', 'roleta', 'raspadinha'] as $layout) {
+        foreach (['bilhete', 'turbo', 'story', 'ultima-chance', 'slot', 'holografica'] as $layout) {
             $this->assertEquals($layout, OfferTheme::fromInput(['theme' => ['layout' => $layout]], [], 'Booster', 90)['layout']);
         }
         $this->assertEquals('classico', OfferTheme::fromInput(['theme' => ['layout' => '../../hack']], [], 'Booster', 90)['layout']);
@@ -25,13 +25,13 @@ class OfferLayoutTest extends TestCase
     public function testLayoutTextsAreStrippedAndLimited(): void
     {
         $t = OfferTheme::fromInput(['theme' => [
-            'layout' => 'comparativo',
-            'compare_right_value' => "<img src=x onerror=alert(1)>FORD F250\n+ R$ 20 MIL",
-            'banner_title' => str_repeat('A', 500),
+            'layout' => 'bilhete',
+            'ticket_label' => "<img src=x onerror=alert(1)>Bilhete extra",
+            'chance_boost_label' => str_repeat('A', 500),
         ]], [], 'Booster', 90);
-        $this->assertFalse(str_contains($t['compare_right_value'], '<'));
-        $this->assertTrue(str_contains($t['compare_right_value'], "FORD F250\n+ R$ 20 MIL"));
-        $this->assertEquals(120, mb_strlen($t['banner_title']));
+        $this->assertFalse(str_contains($t['ticket_label'], '<'));
+        $this->assertEquals('Bilhete extra', $t['ticket_label']);
+        $this->assertEquals(120, mb_strlen($t['chance_boost_label']));
     }
 
     public function testEveryPresetUsesOnlyKnownThemeKeys(): void

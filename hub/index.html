@@ -42,7 +42,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
   <script src="pressel-premium-builder.js?v=2.4" defer></script>
   <script src="landing-enxuta-template.js?v=1" defer></script>
-  <script src="elementor-builder.js?v=4.5" defer></script>
+  <script src="elementor-builder.js?v=4.6" defer></script>
   <script src="list-pagination.js?v=1" defer></script>
 <script src="pages-manager.js?v=6" defer></script>
   <script src="editor-workspace.js?v=6" defer></script>
@@ -1238,12 +1238,12 @@
                           <label class="form-label" for="offer-layout-model">Modelo visual</label>
                           <select class="form-select" id="offer-layout-model" onchange="aplicarModeloOferta(this.value)">
                             <option value="classico">Clássico</option>
-                            <option value="recado">Recado do expert (vídeo em pé)</option>
-                            <option value="comparativo">Comparativo (no site × só por aqui)</option>
-                            <option value="palco">Palco VSL (vídeo deitado, preço de/por)</option>
-                            <option value="segunda-chance">Segunda chance (downsell)</option>
-                            <option value="roleta">Roleta show</option>
-                            <option value="raspadinha">Raspadinha de ouro</option>
+                            <option value="bilhete">Bilhete (papel, medidor de chances)</option>
+                            <option value="turbo">Turbo (velocímetro de chances)</option>
+                            <option value="story">Story (vídeo em tela cheia)</option>
+                            <option value="ultima-chance">Última chance (downsell com relógio)</option>
+                            <option value="slot">Caça-níquel</option>
+                            <option value="holografica">Raspadinha holográfica</option>
                           </select>
                           <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Aplica cores, textos e mecânica do modelo. Os textos próprios do modelo são editados no Editor de páginas.</div>
                         </div>
@@ -1715,42 +1715,43 @@
                   <label class="form-label" for="inline-offer-layout" style="display:block;margin-top:12px;">Modelo visual</label>
                   <select id="inline-offer-layout" class="form-select" onchange="aplicarModeloVisual(this.value)">
                     <option value="classico">Clássico</option>
-                    <option value="recado">Recado do expert (vídeo em pé)</option>
-                    <option value="comparativo">Comparativo (no site × só por aqui)</option>
-                    <option value="palco">Palco VSL (vídeo deitado, preço de/por)</option>
-                    <option value="segunda-chance">Segunda chance (downsell)</option>
-                    <option value="roleta">Roleta show</option>
-                    <option value="raspadinha">Raspadinha de ouro</option>
+                    <option value="bilhete">Bilhete (papel, medidor de chances)</option>
+                    <option value="turbo">Turbo (velocímetro de chances)</option>
+                    <option value="story">Story (vídeo em tela cheia)</option>
+                    <option value="ultima-chance">Última chance (downsell com relógio)</option>
+                    <option value="slot">Caça-níquel</option>
+                    <option value="holografica">Raspadinha holográfica</option>
                   </select>
                   <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">Aplica cores, textos e mecânica do modelo. Tudo continua editável abaixo.</p>
-                  <div data-modelo-campos="recado comparativo roleta raspadinha" hidden>
-                    <label class="form-label" for="inline-offer-kicker_label" style="display:block;margin-top:12px;">Selo sobre o vídeo</label><input type="text" id="inline-offer-kicker_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('kicker_label')">
-                  </div>
-                  <div data-modelo-campos="recado comparativo palco segunda-chance roleta raspadinha" hidden>
+                  <div data-modelo-campos="bilhete turbo story ultima-chance slot holografica" hidden>
                     <label class="form-label" for="inline-offer-eyebrow_template" style="display:block;margin-top:12px;">Linha do nome (use {nome})</label><input type="text" id="inline-offer-eyebrow_template" class="form-input" maxlength="120" oninput="atualizarOfertaInline('eyebrow_template')">
+                  </div>
+                  <div data-modelo-campos="bilhete turbo story slot holografica" hidden>
                     <label class="form-label" for="inline-offer-urgency_label" style="display:block;margin-top:12px;">Texto do cronômetro</label><input type="text" id="inline-offer-urgency_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('urgency_label')">
                   </div>
-                  <div data-modelo-campos="roleta raspadinha" hidden>
-                    <label class="form-label" for="inline-offer-intro_chip" style="display:block;margin-top:12px;">Selo da roleta/raspadinha</label><input type="text" id="inline-offer-intro_chip" class="form-input" maxlength="120" oninput="atualizarOfertaInline('intro_chip')">
+                  <div data-modelo-campos="bilhete story slot holografica" hidden>
+                    <label class="form-label" for="inline-offer-chance_now_label" style="display:block;margin-top:12px;">Medidor: números de hoje</label><input type="text" id="inline-offer-chance_now_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_now_label')">
+                    <label class="form-label" for="inline-offer-chance_boost_label" style="display:block;margin-top:12px;">Medidor: números com a oferta</label><input type="text" id="inline-offer-chance_boost_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_boost_label')">
+                    <label class="form-label" for="inline-offer-chance_mult_label" style="display:block;margin-top:12px;">Medidor: texto do multiplicador</label><input type="text" id="inline-offer-chance_mult_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_mult_label')">
+                    <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">O medidor usa a quantidade de números que a rifa envia na venda. Sem ela, mostra só os números extras.</p>
                   </div>
-                  <div data-modelo-campos="roleta" hidden>
-                    <label class="form-label" for="inline-offer-wheel_note" style="display:block;margin-top:12px;">Aviso abaixo da roleta</label><input type="text" id="inline-offer-wheel_note" class="form-input" maxlength="120" oninput="atualizarOfertaInline('wheel_note')">
+                  <div data-modelo-campos="bilhete" hidden>
+                    <label class="form-label" for="inline-offer-ticket_label" style="display:block;margin-top:12px;">Título do bilhete</label><input type="text" id="inline-offer-ticket_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('ticket_label')">
                   </div>
-                  <div data-modelo-campos="palco" hidden>
+                  <div data-modelo-campos="turbo" hidden>
+                    <label class="form-label" for="inline-offer-gauge_label" style="display:block;margin-top:12px;">Texto do velocímetro</label><input type="text" id="inline-offer-gauge_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('gauge_label')">
+                  </div>
+                  <div data-modelo-campos="story" hidden>
+                    <label class="form-label" for="inline-offer-kicker_label" style="display:block;margin-top:12px;">Nome no topo do story</label><input type="text" id="inline-offer-kicker_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('kicker_label')">
+                  </div>
+                  <div data-modelo-campos="slot holografica" hidden>
+                    <label class="form-label" for="inline-offer-intro_chip" style="display:block;margin-top:12px;">Selo da primeira tela</label><input type="text" id="inline-offer-intro_chip" class="form-input" maxlength="120" oninput="atualizarOfertaInline('intro_chip')">
+                  </div>
+                  <div data-modelo-campos="slot" hidden>
+                    <label class="form-label" for="inline-offer-wheel_note" style="display:block;margin-top:12px;">Aviso abaixo dos rolos</label><input type="text" id="inline-offer-wheel_note" class="form-input" maxlength="120" oninput="atualizarOfertaInline('wheel_note')">
+                  </div>
+                  <div data-modelo-campos="bilhete ultima-chance" hidden>
                     <label class="form-label" for="inline-offer-anchor_price" style="display:block;margin-top:12px;">Preço "de" riscado (R$)</label><input type="number" id="inline-offer-anchor_price" class="form-input" min="0" step="0.01" oninput="atualizarOfertaInline('anchor_price')">
-                  </div>
-                  <div data-modelo-campos="comparativo" hidden>
-                    <label class="form-label" for="inline-offer-compare_left_label" style="display:block;margin-top:12px;">Comparativo: texto do site</label><input type="text" id="inline-offer-compare_left_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('compare_left_label')">
-                    <label class="form-label" for="inline-offer-compare_left_value" style="display:block;margin-top:12px;">Comparativo: o que o site dá</label><input type="text" id="inline-offer-compare_left_value" class="form-input" maxlength="120" oninput="atualizarOfertaInline('compare_left_value')">
-                    <label class="form-label" for="inline-offer-compare_right_tag" style="display:block;margin-top:12px;">Comparativo: selo</label><input type="text" id="inline-offer-compare_right_tag" class="form-input" maxlength="120" oninput="atualizarOfertaInline('compare_right_tag')">
-                    <label class="form-label" for="inline-offer-compare_right_label" style="display:block;margin-top:12px;">Comparativo: texto da página</label><input type="text" id="inline-offer-compare_right_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('compare_right_label')">
-                    <label class="form-label" for="inline-offer-compare_right_note" style="display:block;margin-top:12px;">Comparativo: observação</label><input type="text" id="inline-offer-compare_right_note" class="form-input" maxlength="120" oninput="atualizarOfertaInline('compare_right_note')">
-                    <label class="form-label" for="inline-offer-compare_right_value" style="display:block;margin-top:12px;">Comparativo: o que a página dá (Enter quebra a linha)</label><textarea id="inline-offer-compare_right_value" class="form-input" rows="2" maxlength="120" oninput="atualizarOfertaInline('compare_right_value')"></textarea>
-                  </div>
-                  <div data-modelo-campos="segunda-chance" hidden>
-                    <label class="form-label" for="inline-offer-banner_kicker" style="display:block;margin-top:12px;">Faixa: frase de cima</label><input type="text" id="inline-offer-banner_kicker" class="form-input" maxlength="120" oninput="atualizarOfertaInline('banner_kicker')">
-                    <label class="form-label" for="inline-offer-banner_title" style="display:block;margin-top:12px;">Faixa: título grande</label><input type="text" id="inline-offer-banner_title" class="form-input" maxlength="120" oninput="atualizarOfertaInline('banner_title')">
-                    <label class="form-label" for="inline-offer-banner_pill" style="display:block;margin-top:12px;">Faixa: aviso</label><input type="text" id="inline-offer-banner_pill" class="form-input" maxlength="120" oninput="atualizarOfertaInline('banner_pill')">
                   </div>
                   <label class="form-label" for="inline-offer-headline_start" style="display:block;margin-top:12px;">Título da raspadinha</label><input type="text" id="inline-offer-headline_start" class="form-input" oninput="atualizarOfertaInline('headline_start')">
                   <label class="form-label" for="inline-offer-headline_highlight" style="display:block;margin-top:12px;">Destaque da raspadinha</label><input type="text" id="inline-offer-headline_highlight" class="form-input" oninput="atualizarOfertaInline('headline_highlight')">
