@@ -39,7 +39,7 @@ if (!$campaign) JsonResponse::error('Selecione uma campanha deste workspace.', 4
 $publicBase = \App\Support\PublicUrl::base($pdo, $targetWsId);
 
 $offersOf = function () use ($pdo, $targetWsId, $campaignId, $publicBase): array {
-    $st = $pdo->prepare('SELECT id, title, price, quota_count, slug, offer_role, is_published, is_active, theme_config, draft_config FROM upsell_offers WHERE workspace_id = ? AND campaign_id = ? AND is_active = 1 ORDER BY id ASC');
+    $st = $pdo->prepare("SELECT id, title, price, quota_count, slug, offer_role, is_published, is_active, theme_config, draft_config FROM upsell_offers WHERE workspace_id = ? AND campaign_id = ? AND is_active = 1 AND offer_role IN ('upsell', 'downsell') ORDER BY id ASC");
     $st->execute([$targetWsId, $campaignId]);
     $out = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $o) {

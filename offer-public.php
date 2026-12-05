@@ -240,7 +240,12 @@ if ($offerFlow) {
     if ($acceptSlug !== '') $nextUrl = '/o/' . rawurlencode($acceptSlug) . ($flowCard ? '?token=' . urlencode($flowToken) : '');
 }
 
+// Sala da live no ar: depois do Pix (e no fim do fluxo) o comprador vai para a live.
+$liveUrl = \App\Live\LiveRoom::urlIfLive($pdo, (int)$offer['workspace_id'], !empty($offer['campaign_id']) ? (int)$offer['campaign_id'] : null, trim((string)$request->get('token', '')));
+if ($liveUrl !== '' && $downsellUrl === '' && ($offerFlow || ($offer['offer_role'] ?? 'upsell') === 'downsell')) $downsellUrl = $liveUrl;
+
 $payloadForHtml = [
+    'live_url'            => $liveUrl,
     'next_url'            => $nextUrl,
     'downsell_url'        => $downsellUrl,
     'id'                  => (int)$offer['id'],

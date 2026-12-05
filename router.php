@@ -44,6 +44,13 @@ if (strpos($uri, '/api') === 0) {
     return;
 }
 
+// 3.4 Sala da live (/l/{slug})
+if (preg_match('#^/l/([a-z0-9-]+)/?$#i', $uri, $matches)) {
+    $_GET['live_slug'] = $matches[1];
+    require __DIR__ . '/live.php';
+    return;
+}
+
 // 3.5 Rota pública de Oferta de Raspadinha (/o/{slug})
 if (preg_match('#^/o/([a-z0-9-]+)/?$#i', $uri, $matches)) {
     $_GET['offer_slug'] = $matches[1];

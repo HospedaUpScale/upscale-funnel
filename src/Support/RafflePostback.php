@@ -60,6 +60,8 @@ class RafflePostback
         $theme = $offer ? (is_string($offer['theme_config'] ?? null) ? (json_decode($offer['theme_config'], true) ?: []) : ($offer['theme_config'] ?? [])) : [];
         $quotas = (int)($published['quota_count'] ?? $offer['quota_count'] ?? $theme['quotas_extra'] ?? 0);
         if ($quotas <= 0) $quotas = (int)($theme['quotas_extra'] ?? 110);
+        // Compra da live com quantidade escolhida pelo comprador.
+        if ((int)($order['quotas_requested'] ?? 0) > 0) $quotas = (int)$order['quotas_requested'];
 
         $campaign = null;
         if (!empty($offer['campaign_id'])) {

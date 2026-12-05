@@ -44,6 +44,7 @@
   <script src="landing-enxuta-template.js?v=1" defer></script>
   <script src="elementor-builder.js?v=4.7" defer></script>
   <script src="offer-flow.js?v=1" defer></script>
+  <script src="live-panel.js?v=1" defer></script>
   <script src="list-pagination.js?v=1" defer></script>
 <script src="pages-manager.js?v=6" defer></script>
   <script src="editor-workspace.js?v=6" defer></script>
@@ -327,6 +328,7 @@
         <span>Domínios</span>
       </button>
 
+      <button class="nav-item-btn" id="nav-btn-live" onclick="navigate('live')" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg><span>Live</span></button>
       <button class="nav-item-btn" id="nav-btn-flows" onclick="navigate('flows')" title="Fluxo de ofertas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><path d="M6.5 8v8M10 5.5h4.5a2 2 0 0 1 2 2V10M10 18.5h4.5a2 2 0 0 0 2-2V15"/></svg><span>Fluxo de ofertas</span></button>
       <button class="nav-item-btn" id="nav-btn-funnels" onclick="navigate('funnels')" title="Funis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg><span>Funis</span></button>
       <button class="nav-item-btn" id="nav-btn-page-editor" onclick="navigate('page-editor')" title="Editor de páginas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4h10v4H8v12H4zM12 17l7-10 3 2-7 10-4 1z"/></svg><span>Editor de páginas</span></button>
@@ -1560,6 +1562,67 @@
       <!-- ══════════════════════════════════════════════════════════════════
            TELA 5: DOMÍNIOS E FUNIS
            ══════════════════════════════════════════════════════════════════ -->
+      <div id="view-live" class="view-pane">
+        <style>
+          #view-live{max-width:720px}
+          #view-live .lv-card{padding:16px;border-radius:18px;background:var(--bg-surface);border:1px solid var(--border-light);margin-bottom:12px}
+          .lv-status{display:flex;align-items:center;justify-content:space-between;gap:14px}
+          .lv-status b{display:block;font-size:16px}.lv-status span{font-size:13px;color:var(--text-muted)}
+          .lv-status.on{border-color:var(--red-border);background:var(--red-subtle)}.lv-status.on b{color:var(--red-text)}
+          .lv-switch{position:relative;flex:none;width:58px;height:34px}.lv-switch input{opacity:0;width:0;height:0}
+          .lv-switch i{position:absolute;inset:0;border-radius:99px;background:var(--border-light);transition:.2s;cursor:pointer}
+          .lv-switch i::after{content:"";position:absolute;left:4px;top:4px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:.2s}
+          .lv-switch input:checked+i{background:#F04438}.lv-switch input:checked+i::after{transform:translateX(24px)}
+          .lv-now{border:2px solid #F04438 !important;box-shadow:0 10px 30px -14px rgba(240,68,56,.6)}
+          .lv-k{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#F04438}
+          .lv-now-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+          .lv-now h3,.lv-offer h3{margin:6px 0 2px;font-size:17px}.lv-now p,.lv-offer p{margin:0;font-size:13px;color:var(--text-muted)}
+          .lv-clock{font:800 30px/1 'Space Grotesk',Inter,sans-serif;font-variant-numeric:tabular-nums}.lv-clock.urg{color:#F04438}
+          .lv-stats{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0;font-size:13px;color:var(--text-muted)}.lv-stats b{color:var(--text-main)}
+          .lv-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+          .lv-stop{min-height:40px;padding:0 16px;border-radius:10px;border:0;background:#F04438;color:#fff;font-weight:700;cursor:pointer}
+          .lv-badge{display:inline-block;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c,#F04438) 16%,transparent);color:var(--c,#F04438);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+          .lv-head{display:flex;justify-content:space-between;align-items:center;margin:20px 0 10px}.lv-head h2{margin:0;font-size:17px}
+          .lv-offer-top{display:flex;justify-content:space-between;gap:10px}
+          .lv-actions-s{display:flex;flex-direction:column;align-items:flex-end}
+          .lv-mini{margin-top:6px !important;font-size:12px !important;color:var(--text-subtle) !important}
+          .lv-launch{width:100%;min-height:56px;margin-top:12px;border:0;border-radius:14px;background:linear-gradient(180deg,#ff6a5c,#F04438);color:#fff;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 10px 24px -10px rgba(240,68,56,.7)}
+          .lv-launch:active{transform:scale(.98)}.lv-launch:disabled{background:var(--bg-subtle);color:var(--text-muted);box-shadow:none}
+          .lv-offer.ativa{border-color:#F04438}
+          .lv-room summary{cursor:pointer;font-weight:700}.lv-room label{display:block;margin-top:12px}
+          .lv-empty{color:var(--text-muted);font-size:14px;padding:12px 0}
+          #live-form{position:fixed;inset:0;margin:auto;height:fit-content;max-height:92vh;overflow:auto;width:min(560px,94vw);border:0;border-radius:18px;padding:0;background:var(--bg-surface);color:var(--text-main);box-shadow:0 30px 80px rgba(16,24,40,.3)}
+          #live-form::backdrop{background:rgba(16,24,40,.45)}
+          #live-form .lvf-b{padding:18px 20px 20px;display:grid;gap:12px}
+          #live-form .lvf-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+          #live-form .lvf-h{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border-light)}#live-form h3{margin:0;font-size:17px}
+          #lvf-qty:not([hidden]){display:grid;gap:10px}#lvf-fixed[hidden]{display:none}
+          #live-form .hint{font-size:12px;color:var(--text-muted);margin:0}
+        </style>
+        <div class="page-header-row"><div class="page-header-info"><h1>Live</h1><p>Quem comprar cai na sua live. Lance ofertas na hora, sem o comprador sair da tela.</p></div></div>
+        <label class="form-label" style="display:block;max-width:360px;margin-bottom:14px;">Campanha<select id="live-campaign" class="form-select" onchange="trocarCampanhaLive(this.value)"></select></label>
+        <div id="live-root"><p class="lv-empty">Carregando…</p></div>
+        <dialog id="live-form" aria-labelledby="lvf-titulo">
+          <div class="lvf-h"><h3 id="lvf-titulo">Nova oferta da live</h3><button type="button" class="btn-secondary" data-lv="fechar-form" style="min-height:32px;width:auto;flex:none;padding:0 14px;">Fechar</button></div>
+          <div class="lvf-b">
+            <label class="form-label">Nome da oferta<input id="lvf-title" class="form-input" maxlength="150" placeholder="Horário premiado"></label>
+            <div class="lvf-2"><label class="form-label">Selo (aparece em destaque)<input id="lvf-badge" class="form-input" maxlength="40"></label>
+            <label class="form-label">Tempo no ar (min)<input id="lvf-duration" class="form-input" type="number" min="1" max="180"></label></div>
+            <label class="form-label">Descrição curta (opcional)<input id="lvf-sub" class="form-input" maxlength="200" placeholder="Quem comprar nos próximos 10 minutos concorre ao prêmio extra"></label>
+            <label class="form-label">Como o comprador compra<select id="lvf-mode" class="form-select" onchange="modoFormLive()"><option value="fixed">Preço único (um pacote)</option><option value="qty">Ele escolhe a quantidade (pacotes + e –)</option></select></label>
+            <div id="lvf-fixed" class="lvf-2"><label class="form-label">Números<input id="lvf-quotas" class="form-input" type="number" min="1"></label><label class="form-label">Preço (R$)<input id="lvf-price" class="form-input" type="number" min="0.01" step="0.01"></label></div>
+            <div id="lvf-qty" hidden>
+              <div class="lvf-2"><label class="form-label">Preço por número (R$)<input id="lvf-unit" class="form-input" type="number" min="0.01" step="0.01"></label><label class="form-label">Mais vendido (pacote em destaque)<input id="lvf-highlight" class="form-input" type="number" min="0"></label></div>
+              <div class="lvf-2"><label class="form-label">Mínimo de números<input id="lvf-min" class="form-input" type="number" min="1"></label><label class="form-label">Máximo de números<input id="lvf-max" class="form-input" type="number" min="1"></label></div>
+              <label class="form-label">Pacotes prontos (separe por vírgula)<input id="lvf-packages" class="form-input" placeholder="10, 50, 100, 200"></label>
+            </div>
+            <div class="lvf-2"><label class="form-label">Texto do botão<input id="lvf-cta" class="form-input" maxlength="40"></label><label class="form-label">Cor<input id="lvf-color" class="form-input" type="color" style="height:42px;padding:4px;"></label></div>
+            <p class="hint">A oferta fica guardada e só aparece para os compradores quando você tocar em "Lançar agora".</p>
+            <button type="button" class="btn-primary" onclick="salvarOfertaLive()" style="min-height:48px;">Salvar oferta</button>
+          </div>
+        </dialog>
+      </div>
+
       <div id="view-flows" class="view-pane">
         <style>
           #view-flows .fx-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
@@ -4472,6 +4535,7 @@
       sites: 'Domínios',
       funnels: 'Funis',
       flows: 'Fluxo de ofertas',
+      live: 'Live',
       'page-editor': 'Editor de páginas',
       integrations: 'Central de Integrações',
       settings: 'Configurações',
@@ -4496,6 +4560,7 @@
     if (viewId === 'funnels') carregarGerenciadorPaginas();
     if (viewId === 'integrations') verificarIntegracoes();
     if (viewId === 'flows' && window.carregarFluxoOfertas) window.carregarFluxoOfertas();
+    if (viewId === 'live' && window.carregarPainelLive) window.carregarPainelLive();
     // Configurações abre direto na aba Credenciais: carrega os dados do workspace (webhooks, retorno, Pix de teste).
     if (viewId === 'settings') {
       var abaCred = document.getElementById('config-subtab-credenciais');
