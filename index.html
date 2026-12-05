@@ -1804,6 +1804,15 @@
   if (window.__INITIAL_OFFER_DATA__) {
     aplicarDados(window.__INITIAL_OFFER_DATA__);
     rastrearEvento('view');
+  } else if (!isEditorPreview && param(['token'])) {
+    // Link antigo do card (/?token=): abre a página da oferta publicada deste workspace.
+    fetch('api/v1/card-offer.php?token=' + encodeURIComponent(param(['token'])))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || d.status !== 'success' || !/^\/o\/[a-z0-9-]+$/i.test(d.path || '')) return;
+        var q = new URLSearchParams(location.search); q.delete('workspace_id');
+        location.replace(d.path + '?' + q.toString());
+      }).catch(function () {});
   }
   avisarRifa('oferta_exibida');
 
@@ -2004,7 +2013,7 @@
       phone: param(['telefone', 'phone', 'celular']),
       cpf: param(['cpf']),
       order_id: param(['order_id', 'pedido_id', 'id']),
-      offer_id: (window.__INITIAL_OFFER_DATA__ && window.__INITIAL_OFFER_DATA__.id) || param(['offer_id']) || 1,
+      offer_id: (window.__INITIAL_OFFER_DATA__ && window.__INITIAL_OFFER_DATA__.id) || param(['offer_id']) || undefined,
       workspace: param(['workspace_id', 'workspace']) || 1,
       offer_slug: offerSlug,
       token: token,
