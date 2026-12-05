@@ -294,8 +294,9 @@ $publicBase = \App\Support\PublicUrl::base($pdo, $targetWsId);
 $parts = preg_split('/\s+/', $fullName);
 $firstName = ucfirst(mb_strtolower($parts[0] ?? '', 'UTF-8'));
 
+$liveDireto = $semOferta ? \App\Live\LiveRoom::urlIfLive($pdo, $targetWsId, $campaignId, $cardAccessToken) : '';
 $cardUrl = $semOferta
-    ? $publicBase . '/o/obrigado?token=' . urlencode($cardAccessToken)
+    ? ($liveDireto !== '' ? $publicBase . $liveDireto : $publicBase . '/o/obrigado?token=' . urlencode($cardAccessToken))
     : ((!empty($offer['slug']) && !empty($offer['is_published']))
     ? $publicBase . '/o/' . rawurlencode($offer['slug']) . '?token=' . urlencode($cardAccessToken)
     : $publicBase . '/?token=' . urlencode($cardAccessToken) . '&workspace_id=' . $targetWsId);

@@ -103,7 +103,7 @@ class PaymentSettlement
         }
         // Pago antes da migração 0034: só a quantidade, pela oferta.
         $published = $offer ? (json_decode($offer['published_config'] ?? '', true) ?: []) : [];
-        $q = (int)($published['quota_count'] ?? $offer['quota_count'] ?? 0);
+        $q = (int)($order['quotas_requested'] ?? 0) ?: (int)($published['quota_count'] ?? $offer['quota_count'] ?? 0);
         return $q > 0 ? ['quotas' => $q, 'tickets' => []] : null;
     }
 }

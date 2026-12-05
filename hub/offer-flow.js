@@ -12,8 +12,7 @@
     stories:    { nome: 'Stories', desc: 'Vídeo em tela cheia', cor: '#FF3D7F', fundo: '#120a10', icone: 'phone' },
     roleta:     { nome: 'Roleta com vídeo', desc: 'Vídeo vira bolinha e libera a roleta', cor: '#C6FF3D', fundo: '#160a2c', icone: 'wheel' },
     raspadinha: { nome: 'Raspadinha com vídeo', desc: 'Vídeo vira bolinha e libera a raspadinha', cor: '#FFB020', fundo: '#0a1230', icone: 'ticket' },
-    downsell:   { nome: 'Downsell com anel do tempo', desc: 'Valor menor, tempo correndo', cor: '#FF3D7F', fundo: '#1c0610', icone: 'clock' },
-    classico:   { nome: 'Clássico', desc: 'Visual antigo', cor: '#1764FF', fundo: '#06152d', icone: 'play' }
+    downsell:   { nome: 'Downsell com anel do tempo', desc: 'Valor menor, tempo correndo', cor: '#FF3D7F', fundo: '#1c0610', icone: 'clock' }
   };
   var ICONES = {
     play: '<path d="M8 5v14l11-7z"/>',
@@ -81,7 +80,7 @@
 
   /* ── desenho ── */
   function thumb(o) {
-    var m = MODELOS[o.layout] || MODELOS.classico;
+    var m = MODELOS[o.layout] || MODELOS.vsl;
     var cor = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : m.cor;
     return '<div class="fx-thumb" style="--fx-c:' + cor + ';--fx-bg:' + m.fundo + '">' +
       '<span class="fx-thumb-video"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONES[m.icone] + '</svg></span>' +
@@ -90,7 +89,7 @@
   function card(id, slot) {
     var o = oferta(id);
     if (!o) return vazio(slot);
-    var m = MODELOS[o.layout] || MODELOS.classico;
+    var m = MODELOS[o.layout] || MODELOS.vsl;
     var aviso = !o.is_published ? '<span class="fx-pill fx-warn">Rascunho · publique para entrar no fluxo</span>' : '<span class="fx-pill fx-ok">Publicada</span>';
     var mec = o.layout === 'roleta' || o.layout === 'raspadinha' ? (o.has_video ? '' : '<span class="fx-pill fx-muted">Sem vídeo: a ' + (o.layout === 'roleta' ? 'roleta' : 'raspadinha') + ' abre direto</span>') : (o.has_video ? '' : '<span class="fx-pill fx-muted">Sem vídeo</span>');
     return '<div class="fx-card" data-slot="' + slot + '">' + thumb(o) +
@@ -170,7 +169,7 @@
       return '<button type="button" class="fx-model-tile" data-act="criar" data-layout="' + k + '">' + thumb({ layout: k, color: m.cor }) + '<b>' + esc(m.nome) + '</b><span>' + esc(m.desc) + '</span></button>';
     }).join('');
     var exist = livres.length ? livres.map(function (o) {
-      var m = MODELOS[o.layout] || MODELOS.classico;
+      var m = MODELOS[o.layout] || MODELOS.vsl;
       return '<button type="button" class="fx-exist" data-act="usar" data-id="' + o.id + '"><b>' + esc(o.title) + '</b><span>' + esc(m.nome) + ' · +' + o.quota_count + ' números · ' + moeda(o.price) + (o.is_published ? '' : ' · rascunho') + '</span></button>';
     }).join('') : '<p class="fx-empty-sm">Todas as ofertas da campanha já estão no fluxo.</p>';
     $('flow-picker-body').innerHTML = '<p class="fx-sec">Criar nova a partir de um modelo</p><div class="fx-models">' + modelos + '</div><p class="fx-sec">Ou usar uma oferta que já existe</p><div class="fx-exists">' + exist + '</div>';

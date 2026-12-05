@@ -33,6 +33,22 @@ if (!$offer || empty($offer['is_active'])) {
 $published = json_decode($offer['published_config'] ?? '', true) ?: [];
 $price = (float)($published['price'] ?? $offer['price']);
 $offerTitle = $published['title'] ?? $offer['title'];
+// Oferta da live: só enquanto estiver lançada na sala; quantidade livre = preço por número × quantidade.
+$liveQuotas = null;
+if (($offer['offer_role'] ?? '') === 'live') {
+    $room = !empty($offer['campaign_id']) ? \App\Live\LiveRoom::forCampaign($pdo, $workspace->id, (int)$offer['campaign_id']) : null;
+    if (!$room || empty($room['is_live']) || (int)$room['current_offer_id'] !== (int)$offer['id'] || (int)$room['current_ends_at'] + 60 < time()) {
+        JsonResponse::error('Esta oferta da live já encerrou.', 410);
+    }
+    try {
+        $calc = \App\Live\LiveRoom::priceFor($offer, isset($input['quantity']) ? (int)$input['quantity'] : null);
+    } catch (\InvalidArgumentException $e) {
+        JsonResponse::error($e->getMessage(), 422);
+    }
+    $price = $calc['price'];
+    $liveQuotas = $calc['quotas'];
+    $offerTitle .= ' (' . $liveQuotas . ' números)';
+}
 
 // 2. Resolve Customer
 // Card aberto pelo token do webhook de vendas: os dados confiáveis do pedido da rifa vêm do servidor
@@ -127,6 +143,14 @@ $order = $orderRepo->create([
     'source'            => $orderSource,
     'source_ref'        => $orderSourceRef,
 ]);
+if ($liveQuotas !== null) {
+    try {
+        $pdo->prepare('UPDATE orders SET quotas_requested = ? WHERE id = ?')->execute([$liveQuotas, (int)$order['id']]);
+        $order['quotas_requested'] = $liveQuotas;
+    } catch (\PDOException $e) {
+        JsonResponse::error('Faça o deploy para liberar as compras da live (migração 0040).', 503);
+    }
+}
 
 // 4. Calculate Split
 $splitRuleRepo = new PartnerSplitRuleRepository($pdo);

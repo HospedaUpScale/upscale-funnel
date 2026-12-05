@@ -39,14 +39,15 @@ if (!$campaign) JsonResponse::error('Selecione uma campanha deste workspace.', 4
 $publicBase = \App\Support\PublicUrl::base($pdo, $targetWsId);
 
 $offersOf = function () use ($pdo, $targetWsId, $campaignId, $publicBase): array {
-    $st = $pdo->prepare('SELECT id, title, price, quota_count, slug, offer_role, is_published, is_active, theme_config, draft_config FROM upsell_offers WHERE workspace_id = ? AND campaign_id = ? AND is_active = 1 ORDER BY id ASC');
+    $st = $pdo->prepare("SELECT id, title, price, quota_count, slug, offer_role, is_published, is_active, theme_config, draft_config FROM upsell_offers WHERE workspace_id = ? AND campaign_id = ? AND is_active = 1 AND offer_role IN ('upsell', 'downsell') ORDER BY id ASC");
     $st->execute([$targetWsId, $campaignId]);
     $out = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $o) {
         $theme = json_decode((string)($o['theme_config'] ?? ''), true) ?: [];
         $draft = json_decode((string)($o['draft_config'] ?? ''), true) ?: [];
         $t = array_merge($theme, is_array($draft['theme'] ?? null) ? $draft['theme'] : []);
-        $layout = OfferTheme::LEGACY_LAYOUTS[$t['layout'] ?? ''] ?? ($t['layout'] ?? 'classico');
+        $layout = OfferTheme::LEGACY_LAYOUTS[$t['layout'] ?? ''] ?? ($t['layout'] ?? '');
+        if (!in_array($layout, OfferTheme::LAYOUTS, true)) $layout = OfferTheme::layoutForMechanic($t['mechanic'] ?? null, (string)$o['offer_role']);
         $out[] = [
             'id' => (int)$o['id'],
             'title' => (string)($draft['title'] ?? $o['title']),
@@ -54,7 +55,7 @@ $offersOf = function () use ($pdo, $targetWsId, $campaignId, $publicBase): array
             'quota_count' => (int)($draft['quota_count'] ?? $o['quota_count']),
             'role' => (string)$o['offer_role'],
             'is_published' => (bool)$o['is_published'],
-            'layout' => in_array($layout, OfferTheme::LAYOUTS, true) ? $layout : 'classico',
+            'layout' => $layout,
             'mechanic' => (string)($t['mechanic'] ?? 'scratch'),
             'color' => (string)($t['cta_bg'] ?? ($t['primary_color'] ?? '#1764FF')),
             'has_video' => !empty($t['vturb_embed']) || !empty($t['video_src']),

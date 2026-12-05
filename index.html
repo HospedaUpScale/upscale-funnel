@@ -1382,7 +1382,7 @@
 
   /* ══ MODELOS VISUAIS (theme.layout) ══
      vsl · stories · roleta · raspadinha · downsell — pele sobre a mesma página (Pix, token, reserva e
-     avisos à rifa não mudam). Sem modelo (ou "classico"), a página fica como antes.
+     avisos à rifa não mudam). Oferta sem modelo (antiga ou "clássico") usa o modelo da mecânica.
      Roleta e raspadinha com vídeo: a tela abre com o vídeo grande; quando ele acaba (ou passa o tempo
      configurado), o vídeo vira uma bolinha no topo e a mecânica destrava. */
   var MODELOS = ['vsl', 'stories', 'roleta', 'raspadinha', 'downsell'];
@@ -1450,7 +1450,11 @@
   function usaBolha() { return CONFIG.layout === 'roleta' || CONFIG.layout === 'raspadinha'; }
   function aplicarLayout(theme, d) {
     var pedido = MODELOS_ANTIGOS[theme.layout] || theme.layout;
-    var modelo = MODELOS.indexOf(pedido) !== -1 ? pedido : '';
+    // Sem modelo escolhido (ofertas antigas, "clássico"): o modelo novo que combina com a mecânica.
+    if (MODELOS.indexOf(pedido) === -1) {
+      pedido = d && d.offer_role === 'downsell' ? 'downsell' : ({ wheel: 'roleta', scratch: 'raspadinha', direct: 'vsl' }[theme.mechanic || CONFIG.mechanic] || 'vsl');
+    }
+    var modelo = pedido;
     var mudou = CONFIG.layout !== modelo;
     CONFIG.layout = modelo;
     var html = document.documentElement;
@@ -1635,6 +1639,7 @@
 
     if (d.legacy_checkout_url) CONFIG.legacyUrl = d.legacy_checkout_url;
     CONFIG.nextUrl = typeof d.next_url === 'string' && /^\/o\/[a-z0-9-]+(?:\?|$)/i.test(d.next_url) ? d.next_url : '';
+    CONFIG.liveUrl = typeof d.live_url === 'string' && /^\/l\/[a-z0-9-]+(?:\?|$)/i.test(d.live_url) ? d.live_url : '';
     if (d.checkout_mode) CONFIG.checkoutMode = d.checkout_mode;
     if (d.vturb_player_id !== undefined) CONFIG.vturbPlayer = String(d.vturb_player_id || '').replace(/^vid-/, '');
     if (d.vturb_account_id !== undefined) CONFIG.vturbAccount = d.vturb_account_id || '';
@@ -1675,7 +1680,7 @@
     var decline=$('decline-offer'),alternative=d.downsell_url||'';
     decline.textContent=theme.decline_label||'Não quero esta oferta. Ver outra opção';
     decline.hidden=!alternative;
-    if(alternative&&/^\/o\/[a-z0-9-]+(?:\?|$)/i.test(alternative)){
+    if(alternative&&/^\/[ol]\/[a-z0-9-]+(?:\?|$)/i.test(alternative)){
       var alternativeUrl=new URL(alternative,location.origin);
       ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','nome','name','first_name','customer_name','telefone','phone','celular','email','cpf','order_id','pedido_id','id','token','workspace','workspace_id'].forEach(function(key){var value=new URLSearchParams(location.search).get(key);if(value)alternativeUrl.searchParams.set(key,value);});
       decline.href=alternativeUrl.pathname+alternativeUrl.search;
@@ -2164,15 +2169,22 @@
     // Dentro da rifa: avisa a página da rifa. Na LP: volta pelo link da página do pedido (se a venda informou).
     $('reserva-ver').hidden = !(dentroDaRifa() || CONFIG.backUrl);
     if (!dentroDaRifa() && CONFIG.backUrl) $('reserva-ver').textContent = 'VER MEUS NÚMEROS NA RIFA';
-    // Fluxo de ofertas: depois do pagamento, segue para a próxima etapa.
+    // Live no ar: depois do pagamento o comprador entra na live. Sem live: segue o fluxo de ofertas.
+    var destino = CONFIG.liveUrl || CONFIG.nextUrl;
     var seguir = $('reserva-seguir');
     if (seguir) {
-      seguir.hidden = !CONFIG.nextUrl;
-      if (CONFIG.nextUrl) {
-        var prox = new URL(CONFIG.nextUrl, location.origin), atual = new URLSearchParams(location.search);
+      seguir.hidden = !destino;
+      if (CONFIG.liveUrl) seguir.firstChild.nodeValue = 'Entrar na live agora ';
+      if (destino) {
+        var prox = new URL(destino, location.origin), atual = new URLSearchParams(location.search);
         ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','nome','name','token'].forEach(function (k) { var v = atual.get(k); if (v && !prox.searchParams.get(k)) prox.searchParams.set(k, v); });
         seguir.href = prox.pathname + prox.search;
         if ($('reserva-ver')) $('reserva-ver').classList.add('reserva-sec');
+        // Na live, entra sozinho em alguns segundos (o comprador vê a confirmação antes).
+        if (CONFIG.liveUrl && !isEditorPreview) {
+          clearTimeout(mostrarReserva.irLive);
+          mostrarReserva.irLive = setTimeout(function () { try { window.top.location.href = seguir.href; } catch (e) { location.href = seguir.href; } }, 4500);
+        }
       }
     }
     $('view-reserva').classList.add('on');

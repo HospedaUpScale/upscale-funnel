@@ -5,7 +5,14 @@ namespace App\Support;
 class OfferTheme
 {
     /** Modelos visuais aceitos em theme.layout. */
-    public const LAYOUTS = ['classico', 'vsl', 'stories', 'roleta', 'raspadinha', 'downsell'];
+    public const LAYOUTS = ['vsl', 'stories', 'roleta', 'raspadinha', 'downsell'];
+
+    /** Modelo novo que combina com a mecânica (ofertas antigas, sem modelo, ou "clássico"). */
+    public static function layoutForMechanic(?string $mechanic, string $role = 'upsell'): string
+    {
+        if ($role === 'downsell') return 'downsell';
+        return ['wheel' => 'roleta', 'scratch' => 'raspadinha', 'direct' => 'vsl'][(string)$mechanic] ?? 'vsl';
+    }
 
     /** Nomes da primeira versão dos modelos, convertidos para os atuais. */
     public const LEGACY_LAYOUTS = ['bilhete' => 'vsl', 'turbo' => 'vsl', 'story' => 'stories',
@@ -148,7 +155,7 @@ class OfferTheme
             'vturb_aspect_ratio'    => 56.25,
 
             // Modelo visual da página da oferta (assets/experience-layouts.css)
-            'layout'                => 'classico', // classico | vsl | stories | roleta | raspadinha | downsell
+            'layout'                => '', // vsl | stories | roleta | raspadinha | downsell ('' = pelo tipo de mecânica)
             'lx_fundo'              => '',        // grafite | azul-noite | vinho | roxo | claro ('' = sugerido pelo modelo)
             'lx_botao'              => 'brilho',  // brilho | borda-viva | pulso | 3d
             'lx_unlock_seconds'     => 12,        // roleta/raspadinha com vídeo: segundos até liberar a mecânica (0 = já liberada)
@@ -255,7 +262,7 @@ class OfferTheme
         $out['sound_volume'] = max(0.0, min(1.0, (float)$out['sound_volume']));
         $out['layout'] = self::LEGACY_LAYOUTS[$out['layout']] ?? $out['layout'];
         if (!in_array($out['layout'], self::LAYOUTS, true)) {
-            $out['layout'] = 'classico';
+            $out['layout'] = self::layoutForMechanic($out['mechanic'] ?? null, (string)($input['offer_role'] ?? 'upsell'));
         }
         if (!in_array($out['lx_fundo'], self::LAYOUT_BACKGROUNDS, true)) {
             $out['lx_fundo'] = '';
