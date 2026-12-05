@@ -90,12 +90,12 @@
   /* ── formulário da oferta ── */
   function abrirForm(o) {
     st.editando = o ? o.id : 0;
-    o = o || { title: 'Horário premiado', badge: 'Horário premiado', mode: 'fixed', price: 20, quotas: 100, unit_price: 0.5, min: 10, max: 1000, packages: [10, 50, 100, 200], highlight: 50, duration_min: 10, cta: 'Comprar no Pix', color: '#FF3D3D', subtitle: '' };
+    o = o || { title: 'Horário premiado', badge: 'Horário premiado', mode: 'fixed', price: 20, quotas: 100, unit_price: 0.5, min: 10, max: 1000, packages: [10, 50, 100, 200], highlight: 50, duration_min: 10, cta: 'Comprar no Pix', color: '#C6FF3D', subtitle: '' };
     $('lvf-title').value = o.title; $('lvf-badge').value = o.badge; $('lvf-sub').value = o.subtitle || '';
     $('lvf-mode').value = o.mode; $('lvf-price').value = o.price; $('lvf-quotas').value = o.quotas;
     $('lvf-unit').value = o.unit_price; $('lvf-min').value = o.min; $('lvf-max').value = o.max;
     $('lvf-packages').value = (o.packages || []).join(', '); $('lvf-highlight').value = o.highlight || '';
-    $('lvf-duration').value = o.duration_min; $('lvf-cta').value = o.cta; $('lvf-color').value = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#FF3D3D';
+    $('lvf-duration').value = o.duration_min; $('lvf-cta').value = o.cta; $('lvf-color').value = /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#C6FF3D';
     $('lvf-titulo').textContent = st.editando ? 'Editar oferta da live' : 'Nova oferta da live';
     modoForm(); $('live-form').showModal();
   }

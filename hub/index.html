@@ -1244,7 +1244,6 @@
                         <div>
                           <label class="form-label" for="offer-layout-model">Modelo visual</label>
                           <select class="form-select" id="offer-layout-model" onchange="aplicarModeloOferta(this.value); mostrarOpcoesModelo();">
-                            <option value="classico">Clássico</option>
                             <option value="vsl">VSL em destaque (vídeo grande + números subindo)</option>
                             <option value="stories">Stories (vídeo em tela cheia)</option>
                             <option value="roleta">Roleta com vídeo (vídeo vira bolinha e libera a roleta)</option>
@@ -1889,7 +1888,6 @@
                   <fieldset id="builder-offer-fields" disabled style="border:0;padding:0;margin:0;min-width:0;">
                   <label class="form-label" for="inline-offer-layout" style="display:block;margin-top:12px;">Modelo visual</label>
                   <select id="inline-offer-layout" class="form-select" onchange="aplicarModeloVisual(this.value)">
-                    <option value="classico">Clássico</option>
                     <option value="vsl">VSL em destaque</option>
                     <option value="stories">Stories (vídeo em tela cheia)</option>
                     <option value="roleta">Roleta com vídeo</option>
@@ -5061,7 +5059,6 @@
   // Mostra os ajustes de textura só quando a mecânica é raspadinha.
   // Modelo visual da oferta: aplica as cores, textos e mecânica sugeridos (assets/experience-presets.json).
   function aplicarModeloOferta(modelo) {
-    if (modelo === 'classico') { window.__extrasModeloOferta = null; marcarEditorAlterado(); sincronizarPreviewEmTempoReal(); return; }
     fetch('../assets/experience-presets.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (presets) {
       var p = presets[modelo]; if (!p) return;
       var t = p.theme || {};
@@ -5087,7 +5084,7 @@
     var sel = document.getElementById('offer-layout-model'), box = document.getElementById('lx-opcoes');
     if (!sel || !box) return;
     var m = sel.value;
-    box.style.display = m && m !== 'classico' ? 'flex' : 'none';
+    box.style.display = 'flex';
     document.getElementById('lx-opcoes-video').style.display = (m === 'roleta' || m === 'raspadinha') ? 'flex' : 'none';
   }
   window.mostrarOpcoesModelo = mostrarOpcoesModelo;
@@ -5249,7 +5246,7 @@
       title_size: parseInt(document.getElementById('typo-title-size').value) || 32,
       body_size: parseInt(document.getElementById('typo-body-size').value) || 16,
       mechanic: (document.getElementById('mechanic-type') || {}).value || 'scratch',
-      layout: (document.getElementById('offer-layout-model') || {}).value || 'classico',
+      layout: (document.getElementById('offer-layout-model') || {}).value || 'vsl',
       sound_enabled: document.getElementById('campaign-sound-enabled').checked,
       sound_volume: Number(document.getElementById('campaign-sound-volume').value)/100,
       scratch_texture: document.getElementById('scratch-texture-type').value,
@@ -5426,7 +5423,7 @@
         document.getElementById('campaign-sound-enabled').checked = t.sound_enabled !== false;
         document.getElementById('campaign-sound-volume').value = Math.round((t.sound_volume === undefined ? .2 : Number(t.sound_volume))*100);
         window.__extrasModeloOferta = null;
-        if (document.getElementById('offer-layout-model')) document.getElementById('offer-layout-model').value = MODELOS_ANTIGOS_HUB[t.layout] || t.layout || 'classico';
+        if (document.getElementById('offer-layout-model')) document.getElementById('offer-layout-model').value = MODELOS_ANTIGOS_HUB[t.layout] || (['vsl','stories','roleta','raspadinha','downsell'].indexOf(t.layout) !== -1 ? t.layout : (o.offer_role === 'downsell' ? 'downsell' : ({ wheel: 'roleta', scratch: 'raspadinha', direct: 'vsl' }[t.mechanic] || 'vsl')));
         if (document.getElementById('lx-fundo')) {
           document.getElementById('lx-fundo').value = t.lx_fundo || '';
           document.getElementById('lx-botao').value = t.lx_botao || 'brilho';

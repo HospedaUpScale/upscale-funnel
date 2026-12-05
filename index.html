@@ -1382,7 +1382,7 @@
 
   /* ══ MODELOS VISUAIS (theme.layout) ══
      vsl · stories · roleta · raspadinha · downsell — pele sobre a mesma página (Pix, token, reserva e
-     avisos à rifa não mudam). Sem modelo (ou "classico"), a página fica como antes.
+     avisos à rifa não mudam). Oferta sem modelo (antiga ou "clássico") usa o modelo da mecânica.
      Roleta e raspadinha com vídeo: a tela abre com o vídeo grande; quando ele acaba (ou passa o tempo
      configurado), o vídeo vira uma bolinha no topo e a mecânica destrava. */
   var MODELOS = ['vsl', 'stories', 'roleta', 'raspadinha', 'downsell'];
@@ -1450,7 +1450,11 @@
   function usaBolha() { return CONFIG.layout === 'roleta' || CONFIG.layout === 'raspadinha'; }
   function aplicarLayout(theme, d) {
     var pedido = MODELOS_ANTIGOS[theme.layout] || theme.layout;
-    var modelo = MODELOS.indexOf(pedido) !== -1 ? pedido : '';
+    // Sem modelo escolhido (ofertas antigas, "clássico"): o modelo novo que combina com a mecânica.
+    if (MODELOS.indexOf(pedido) === -1) {
+      pedido = d && d.offer_role === 'downsell' ? 'downsell' : ({ wheel: 'roleta', scratch: 'raspadinha', direct: 'vsl' }[theme.mechanic || CONFIG.mechanic] || 'vsl');
+    }
+    var modelo = pedido;
     var mudou = CONFIG.layout !== modelo;
     CONFIG.layout = modelo;
     var html = document.documentElement;

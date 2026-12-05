@@ -190,6 +190,7 @@ if ($request->method() === 'GET') {
         'status' => 'success',
         'offer'  => [
             'downsell_url'        => $downsellUrl,
+            'offer_role'          => (string)($offer['offer_role'] ?? 'upsell'),
             'id'                  => (int)$offer['id'],
             'workspace_id'        => (int)$offer['workspace_id'],
             'campaign_id'         => $offer['campaign_id'] ? (int)$offer['campaign_id'] : null,

@@ -77,7 +77,7 @@ final class LiveRoom
             'highlight' => (int)($t['live_highlight'] ?? 0),
             'duration_min' => max(1, min(180, (int)($t['live_duration_min'] ?? 10))),
             'cta' => mb_substr(strip_tags((string)($t['cta_label'] ?? 'Comprar no Pix')), 0, 40),
-            'color' => (string)($t['cta_bg'] ?? '#FF3D3D'),
+            'color' => (string)($t['cta_bg'] ?? '#C6FF3D'),
         ];
     }
 

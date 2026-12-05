@@ -118,7 +118,7 @@ if ($action === 'save_offer') {
         'live_highlight' => (int)($input['highlight'] ?? 0),
         'live_duration_min' => max(1, min(180, (int)($input['duration_min'] ?? 10))),
         'cta_label' => mb_substr(trim(strip_tags((string)($input['cta'] ?? 'Comprar no Pix'))), 0, 40) ?: 'Comprar no Pix',
-        'cta_bg' => \App\Support\OfferTheme::color($input['color'] ?? '', '#FF3D3D', false),
+        'cta_bg' => \App\Support\OfferTheme::color($input['color'] ?? '', '#C6FF3D', false),
         'mechanic' => 'direct',
     ];
     $subtitle = mb_substr(trim(strip_tags((string)($input['subtitle'] ?? ''))), 0, 200);

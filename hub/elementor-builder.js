@@ -142,7 +142,7 @@
 
   var inlineOfferTop = ['title','subtitle','price','quota_count','checkout_mode','legacy_checkout_url'];
   var inlineOfferTheme = ['layout','lx_fundo','lx_botao','lx_meter_label','chance_mult_label','lx_price_note','lx_unlock_seconds','lx_lock_title','lx_bubble_text','lx_bubble_offer','kicker_label','lx_marquee','eyebrow_template','anchor_price','headline_start','headline_highlight','subtitle_text','wheel_heading','wheel_highlight','wheel_subtitle','wheel_spin_label','offer_headline_start','offer_headline_highlight','cta_label','cta_subtext','decline_label','timer_minutes','vturb_embed','video_src','page_bg','primary_color','accent_color','card_bg','card_bg_alt','title_from','title_to','text_color','text_secondary','cta_bg','cta_text','badge_bg','badge_text','border_color','foil_start','foil_end'];
-  var inlineDefaults = {layout:'classico',lx_fundo:'',lx_botao:'brilho',lx_meter_label:'Seus números agora',chance_mult_label:'mais números no sorteio',lx_price_note:'só nesta tela',lx_unlock_seconds:12,lx_lock_title:'Assista ao recado',lx_bubble_text:'',lx_bubble_offer:'',kicker_label:'Recado pra você',lx_marquee:'Pix aprovado na hora|Números somados à sua compra|Sem preencher nada de novo|Oferta única desta tela',eyebrow_template:'',anchor_price:0,headline_start:'Raspe e descubra seu',headline_highlight:'Booster',subtitle_text:'Uma condição especial para esta campanha.',wheel_heading:'Gire e descubra',wheel_highlight:'seu Booster',wheel_subtitle:'Gire a roleta para liberar sua condição especial.',wheel_spin_label:'GIRAR A ROLETA',offer_headline_start:'Seu Booster está',offer_headline_highlight:'pronto para ativar.',cta_label:'ATIVAR MEU BOOSTER',cta_subtext:'Pagamento via Pix',decline_label:'Não quero esta oferta. Ver outra opção',timer_minutes:10,vturb_embed:'',video_src:'',page_bg:'#06152d',primary_color:'#1764ff',accent_color:'#9fe870',card_bg:'#0c2247',card_bg_alt:'#06152d',title_from:'#ffffff',title_to:'#1764ff',text_color:'#ffffff',text_secondary:'#b7c5de',cta_bg:'#1764ff',cta_text:'#ffffff',badge_bg:'rgba(23,100,255,.15)',badge_text:'#1764ff',border_color:'rgba(23,100,255,.45)',foil_start:'#0c2247',foil_end:'#1764ff'};
+  var inlineDefaults = {layout:'',lx_fundo:'',lx_botao:'brilho',lx_meter_label:'Seus números agora',chance_mult_label:'mais números no sorteio',lx_price_note:'só nesta tela',lx_unlock_seconds:12,lx_lock_title:'Assista ao recado',lx_bubble_text:'',lx_bubble_offer:'',kicker_label:'Recado pra você',lx_marquee:'Pix aprovado na hora|Números somados à sua compra|Sem preencher nada de novo|Oferta única desta tela',eyebrow_template:'',anchor_price:0,headline_start:'Raspe e descubra seu',headline_highlight:'Booster',subtitle_text:'Uma condição especial para esta campanha.',wheel_heading:'Gire e descubra',wheel_highlight:'seu Booster',wheel_subtitle:'Gire a roleta para liberar sua condição especial.',wheel_spin_label:'GIRAR A ROLETA',offer_headline_start:'Seu Booster está',offer_headline_highlight:'pronto para ativar.',cta_label:'ATIVAR MEU BOOSTER',cta_subtext:'Pagamento via Pix',decline_label:'Não quero esta oferta. Ver outra opção',timer_minutes:10,vturb_embed:'',video_src:'',page_bg:'#06152d',primary_color:'#1764ff',accent_color:'#9fe870',card_bg:'#0c2247',card_bg_alt:'#06152d',title_from:'#ffffff',title_to:'#1764ff',text_color:'#ffffff',text_secondary:'#b7c5de',cta_bg:'#1764ff',cta_text:'#ffffff',badge_bg:'rgba(23,100,255,.15)',badge_text:'#1764ff',border_color:'rgba(23,100,255,.45)',foil_start:'#0c2247',foil_end:'#1764ff'};
   function inlineField(key){return document.getElementById('inline-offer-'+key);}
   function preencherOfertaInline(){
     var offer=state.flowOffer;if(!offer)return;var theme=offer.theme||{};
@@ -150,6 +150,7 @@
     inlineOfferTheme.forEach(function(key){inlineField(key).value=theme[key]===undefined?inlineDefaults[key]:theme[key];});
     var antigos={bilhete:'vsl',turbo:'vsl',story:'stories','ultima-chance':'downsell',slot:'roleta',holografica:'raspadinha'};
     if(antigos[inlineField('layout').value])inlineField('layout').value=antigos[inlineField('layout').value];
+    if(['vsl','stories','roleta','raspadinha','downsell'].indexOf(inlineField('layout').value)===-1)inlineField('layout').value=offer.offer_role==='downsell'?'downsell':({wheel:'roleta',scratch:'raspadinha',direct:'vsl'}[theme.mechanic||state.mechanic]||'vsl');
     sincronizarCorModeloInline();
     mostrarCamposDoModelo();
     inlineField('sound_enabled').checked=theme.sound_enabled!==false;
@@ -239,7 +240,7 @@
     return fetch('../assets/experience-presets.json',{cache:'no-cache'}).then(function(r){return r.json();}).then(function(j){presetsModelos=j;return j;});
   }
   function mostrarCamposDoModelo(){
-    var modelo=(inlineField('layout')||{}).value||'classico';
+    var modelo=(inlineField('layout')||{}).value||'vsl';
     document.querySelectorAll('[data-modelo-campos]').forEach(function(el){
       var lista=el.getAttribute('data-modelo-campos').split(' ');
       el.hidden=lista.indexOf(modelo)===-1;
@@ -247,7 +248,6 @@
   }
   function aplicarModeloVisual(modelo){
     if(!state.flowOffer){mostrarCamposDoModelo();return;}
-    if(modelo==='classico'){mostrarCamposDoModelo();atualizarOfertaInline('layout');return;}
     carregarPresetsModelos().then(function(presets){
       var p=presets[modelo];if(!p)return;
       var t=p.theme||{};

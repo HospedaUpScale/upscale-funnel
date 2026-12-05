@@ -7,11 +7,12 @@ use Tests\TestCase;
 
 class OfferLayoutTest extends TestCase
 {
-    public function testDefaultLayoutIsClassicoAndOldOffersStayUnchanged(): void
+    public function testOffersWithoutModelUseTheMechanicModel(): void
     {
-        $theme = OfferTheme::merge([]);
-        $this->assertEquals('classico', $theme['layout']);
-        $this->assertEquals('classico', OfferTheme::merge(['mechanic' => 'wheel'])['layout']);
+        // Sem modelo escolhido, a oferta usa o modelo novo da mecânica.
+        $this->assertEquals('roleta', OfferTheme::fromInput(['theme' => ['mechanic' => 'wheel']], [], 'Booster', 90)['layout']);
+        $this->assertEquals('raspadinha', OfferTheme::fromInput(['theme' => ['mechanic' => 'scratch', 'layout' => 'classico']], [], 'Booster', 90)['layout']);
+        $this->assertEquals('downsell', OfferTheme::fromInput(['offer_role' => 'downsell', 'theme' => ['mechanic' => 'direct']], [], 'Booster', 90)['layout']);
     }
 
     public function testAcceptsKnownLayoutsAndRejectsUnknown(): void
@@ -22,7 +23,7 @@ class OfferLayoutTest extends TestCase
         // Nomes da primeira versão dos modelos viram os atuais.
         $this->assertEquals('vsl', OfferTheme::fromInput(['theme' => ['layout' => 'turbo']], [], 'Booster', 90)['layout']);
         $this->assertEquals('roleta', OfferTheme::fromInput(['theme' => ['layout' => 'slot']], [], 'Booster', 90)['layout']);
-        $this->assertEquals('classico', OfferTheme::fromInput(['theme' => ['layout' => '../../hack']], [], 'Booster', 90)['layout']);
+        $this->assertEquals('vsl', OfferTheme::fromInput(['theme' => ['layout' => '../../hack', 'mechanic' => 'direct']], [], 'Booster', 90)['layout']);
     }
 
     public function testLayoutTextsAreStrippedAndLimited(): void

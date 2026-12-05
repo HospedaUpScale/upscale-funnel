@@ -245,6 +245,7 @@ $liveUrl = \App\Live\LiveRoom::urlIfLive($pdo, (int)$offer['workspace_id'], !emp
 if ($liveUrl !== '' && $downsellUrl === '' && ($offerFlow || ($offer['offer_role'] ?? 'upsell') === 'downsell')) $downsellUrl = $liveUrl;
 
 $payloadForHtml = [
+    'offer_role'          => (string)($offer['offer_role'] ?? 'upsell'),
     'live_url'            => $liveUrl,
     'next_url'            => $nextUrl,
     'downsell_url'        => $downsellUrl,
