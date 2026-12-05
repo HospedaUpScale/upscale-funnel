@@ -4,6 +4,22 @@ namespace App\Support;
 
 class OfferTheme
 {
+    /** Modelos visuais aceitos em theme.layout. */
+    public const LAYOUTS = ['classico', 'vsl', 'stories', 'roleta', 'raspadinha', 'downsell'];
+
+    /** Nomes da primeira versão dos modelos, convertidos para os atuais. */
+    public const LEGACY_LAYOUTS = ['bilhete' => 'vsl', 'turbo' => 'vsl', 'story' => 'stories',
+        'ultima-chance' => 'downsell', 'slot' => 'roleta', 'holografica' => 'raspadinha'];
+
+    /** Fundos prontos e estilos de botão dos modelos ('' = fundo sugerido pelo modelo). */
+    public const LAYOUT_BACKGROUNDS = ['', 'grafite', 'azul-noite', 'vinho', 'roxo', 'claro'];
+    public const LAYOUT_BUTTONS = ['brilho', 'borda-viva', 'pulso', '3d'];
+
+    /** Textos curtos dos modelos: sem HTML e com limite de tamanho. */
+    public const LAYOUT_TEXT_KEYS = ['kicker_label', 'eyebrow_template', 'intro_chip', 'urgency_label', 'wheel_note',
+        'ticket_label', 'chance_now_label', 'chance_boost_label', 'chance_mult_label', 'gauge_label',
+        'lx_bubble_text', 'lx_bubble_offer', 'lx_lock_title', 'lx_meter_label', 'lx_price_note'];
+
     /** Cores editáveis no Hub. */
     public const COLOR_KEYS = [
         'page_bg', 'card_bg', 'card_bg_alt', 'primary_color', 'accent_color',
@@ -131,6 +147,28 @@ class OfferTheme
             'vturb_script_url'      => '',
             'vturb_aspect_ratio'    => 56.25,
 
+            // Modelo visual da página da oferta (assets/experience-layouts.css)
+            'layout'                => 'classico', // classico | vsl | stories | roleta | raspadinha | downsell
+            'lx_fundo'              => '',        // grafite | azul-noite | vinho | roxo | claro ('' = sugerido pelo modelo)
+            'lx_botao'              => 'brilho',  // brilho | borda-viva | pulso | 3d
+            'lx_unlock_seconds'     => 12,        // roleta/raspadinha com vídeo: segundos até liberar a mecânica (0 = já liberada)
+            'lx_bubble_text'        => '',        // balão ao lado da bolinha do vídeo (antes de girar/raspar)
+            'lx_bubble_offer'       => '',        // balão depois do prêmio
+            'lx_lock_title'         => 'Assista ao recado',
+            'lx_meter_label'        => 'Seus números agora',
+            'lx_price_note'         => 'só nesta tela',
+            'lx_marquee'            => 'Pix aprovado na hora|Números somados à sua compra|Sem preencher nada de novo|Oferta única desta tela',
+            'kicker_label'          => 'Recado pra você',
+            'eyebrow_template'      => '',
+            'intro_chip'            => 'Compra confirmada',
+            'urgency_label'         => 'Válido por',
+            'wheel_note'            => 'Promoção da campanha. Não vale prêmio em dinheiro.',
+            'ticket_label'          => 'Bilhete extra',
+            'chance_now_label'      => 'Hoje você tem',
+            'chance_boost_label'    => 'Com esta oferta',
+            'chance_mult_label'     => 'mais chances de ganhar',
+            'gauge_label'           => 'números com esta oferta',
+
             // Animações
             'reveal_animation'      => 'confetti_glow', // confetti_glow | zoom | fade
             'animation_duration'    => 0.8,
@@ -215,6 +253,21 @@ class OfferTheme
         }
 
         $out['sound_volume'] = max(0.0, min(1.0, (float)$out['sound_volume']));
+        $out['layout'] = self::LEGACY_LAYOUTS[$out['layout']] ?? $out['layout'];
+        if (!in_array($out['layout'], self::LAYOUTS, true)) {
+            $out['layout'] = 'classico';
+        }
+        if (!in_array($out['lx_fundo'], self::LAYOUT_BACKGROUNDS, true)) {
+            $out['lx_fundo'] = '';
+        }
+        if (!in_array($out['lx_botao'], self::LAYOUT_BUTTONS, true)) {
+            $out['lx_botao'] = 'brilho';
+        }
+        $out['lx_unlock_seconds'] = max(0, min(180, (int)$out['lx_unlock_seconds']));
+        $out['lx_marquee'] = mb_substr(strip_tags((string)$out['lx_marquee']), 0, 240);
+        foreach (self::LAYOUT_TEXT_KEYS as $key) {
+            $out[$key] = mb_substr(strip_tags((string)$out[$key]), 0, 120);
+        }
         return self::sanitizeColors($out);
     }
 

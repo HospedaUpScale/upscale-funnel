@@ -85,9 +85,17 @@ $resolver = new TenantResolver(
     appEnv: $config['app_env'] ?? 'production'
 );
 
+// Token do card do comprador (link da oferta / Pix do upsell). Vem na URL ou no corpo JSON.
+$cardToken = $request->get('token');
+if (!is_string($cardToken) || $cardToken === '') {
+    $bodyToken = $request->all()['token'] ?? null;
+    $cardToken = is_string($bodyToken) ? $bodyToken : null;
+}
+
 $workspace = $resolver->resolve(
     host: $_SERVER['HTTP_HOST'] ?? null,
-    debugOverride: $debugWs
+    debugOverride: $debugWs,
+    cardToken: $cardToken
 );
 
 if (!$workspace) {

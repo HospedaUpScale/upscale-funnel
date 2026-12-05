@@ -248,6 +248,15 @@ if ($campaignRef !== '') {
         // banco ainda sem a migração 0031
     }
 }
+// Quantos números o comprador já comprou na rifa: a página da oferta mostra o ganho de chances
+// ("você tem 10 → com o Booster fica com 120").
+if ($quotasCount > 0) {
+    try {
+        $pdo->prepare("UPDATE order_access_tokens SET base_quotas = ? WHERE token = ?")->execute([min($quotasCount, 1000000), $cardAccessToken]);
+    } catch (\PDOException $e) {
+        // banco ainda sem a migração 0038: a página só não mostra o comparativo de chances.
+    }
+}
 if ($backUrl !== '') {
     try {
         $pdo->prepare("UPDATE order_access_tokens SET back_url = ? WHERE token = ?")->execute([$backUrl, $cardAccessToken]);
