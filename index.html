@@ -805,6 +805,7 @@
     <p class="reserva-sub" id="reserva-sub"></p>
     <div class="reserva-numeros" id="reserva-numeros"></div>
     <p class="reserva-nota" id="reserva-nota"></p>
+    <a class="btn-cta reserva-btn" id="reserva-seguir" hidden>Continuar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     <button type="button" class="btn-cta reserva-btn" id="reserva-ver">VER TODOS OS MEUS NÚMEROS</button>
   </div>
 
@@ -1253,7 +1254,8 @@
     // Card já pago abre direto na tela de reserva, com os números reservados.
     var token = param(['token']);
     if (token && !isEditorPreview) {
-      fetch('api/v1/winner.php?token=' + encodeURIComponent(token))
+      var ofertaAberta = window.__INITIAL_OFFER_DATA__ && window.__INITIAL_OFFER_DATA__.next_url !== undefined ? window.__INITIAL_OFFER_DATA__.id : 0;
+      fetch('api/v1/winner.php?token=' + encodeURIComponent(token) + (ofertaAberta ? '&offer_id=' + encodeURIComponent(ofertaAberta) : ''))
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           d = d && (d.data || d);
@@ -1632,6 +1634,7 @@
     }
 
     if (d.legacy_checkout_url) CONFIG.legacyUrl = d.legacy_checkout_url;
+    CONFIG.nextUrl = typeof d.next_url === 'string' && /^\/o\/[a-z0-9-]+(?:\?|$)/i.test(d.next_url) ? d.next_url : '';
     if (d.checkout_mode) CONFIG.checkoutMode = d.checkout_mode;
     if (d.vturb_player_id !== undefined) CONFIG.vturbPlayer = String(d.vturb_player_id || '').replace(/^vid-/, '');
     if (d.vturb_account_id !== undefined) CONFIG.vturbAccount = d.vturb_account_id || '';
@@ -2161,6 +2164,17 @@
     // Dentro da rifa: avisa a página da rifa. Na LP: volta pelo link da página do pedido (se a venda informou).
     $('reserva-ver').hidden = !(dentroDaRifa() || CONFIG.backUrl);
     if (!dentroDaRifa() && CONFIG.backUrl) $('reserva-ver').textContent = 'VER MEUS NÚMEROS NA RIFA';
+    // Fluxo de ofertas: depois do pagamento, segue para a próxima etapa.
+    var seguir = $('reserva-seguir');
+    if (seguir) {
+      seguir.hidden = !CONFIG.nextUrl;
+      if (CONFIG.nextUrl) {
+        var prox = new URL(CONFIG.nextUrl, location.origin), atual = new URLSearchParams(location.search);
+        ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','nome','name','token'].forEach(function (k) { var v = atual.get(k); if (v && !prox.searchParams.get(k)) prox.searchParams.set(k, v); });
+        seguir.href = prox.pathname + prox.search;
+        if ($('reserva-ver')) $('reserva-ver').classList.add('reserva-sec');
+      }
+    }
     $('view-reserva').classList.add('on');
     clearInterval(lx.timer);
     faseModelo('reserva');

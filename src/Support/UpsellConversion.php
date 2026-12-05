@@ -14,11 +14,13 @@ use PDO;
 class UpsellConversion
 {
     /** Pedido do upsell pago ligado a este card (pelo upsell_order_id ou pelo pedido da rifa), ou null. */
-    public static function paidOrder(PDO $pdo, array $card): ?array
+    public static function paidOrder(PDO $pdo, array $card, ?int $offerId = null): ?array
     {
         $ext = (string)($card['external_order_id'] ?? '');
         try {
-            $st = $pdo->prepare("SELECT * FROM orders WHERE workspace_id = ? AND status = 'paid' AND (id = ? OR (external_order_id = ? AND external_order_id <> '')) ORDER BY paid_at DESC, id DESC LIMIT 1");
+            // Com $offerId (fluxo com várias ofertas): só o pedido pago desta oferta.
+            $porOferta = $offerId ? ' AND offer_id = ' . (int)$offerId : '';
+            $st = $pdo->prepare("SELECT * FROM orders WHERE workspace_id = ? AND status = 'paid' AND (id = ? OR (external_order_id = ? AND external_order_id <> ''))" . $porOferta . " ORDER BY paid_at DESC, id DESC LIMIT 1");
             $st->execute([(int)$card['workspace_id'], (int)($card['upsell_order_id'] ?? 0), $ext]);
             return $st->fetch(PDO::FETCH_ASSOC) ?: null;
         } catch (\PDOException $e) {
