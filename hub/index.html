@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="elementor-builder.css?v=4.3">
   <link rel="stylesheet" href="theme-upscale.css?v=2.0">
   <link rel="stylesheet" href="financeiro.css?v=1">
+  <link rel="stylesheet" href="offer-flow.css?v=2">
 
   <!-- CodeMirror para o Editor de Código do Funil -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -44,7 +45,7 @@
   <script src="pressel-premium-builder.js?v=2.4" defer></script>
   <script src="landing-enxuta-template.js?v=1" defer></script>
   <script src="elementor-builder.js?v=4.7" defer></script>
-  <script src="offer-flow.js?v=1" defer></script>
+  <script src="offer-flow.js?v=2" defer></script>
   <script src="live-panel.js?v=1" defer></script>
   <script src="super-admin.js?v=1" defer></script>
   <script src="revenue-panel.js?v=1" defer></script>
@@ -1651,88 +1652,8 @@
         </dialog>
       </div>
 
-      <div id="view-flows" class="view-pane">
-        <style>
-          #view-flows .fx-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
-          #view-flows .fx-controls{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
-          #view-flows .fx-toggle{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text-main)}
-          #view-flows .fx-toggle input{width:18px;height:18px;accent-color:var(--primary)}
-          #view-flows #flow-hint{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:var(--primary-subtle);color:var(--primary);font-size:13px;font-weight:600}
-          #flow-canvas{display:flex;flex-direction:column;align-items:center;padding:8px 0 40px}
-          .fx-node{display:flex;align-items:center;gap:12px;padding:14px 20px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border-light);min-width:300px}
-          .fx-node b{display:block;font-size:14px}.fx-node span{font-size:12px;color:var(--text-muted)}
-          .fx-dot{width:12px;height:12px;border-radius:50%;background:var(--green-500);box-shadow:0 0 0 4px var(--green-subtle);flex:none}
-          .fx-end .fx-dot{background:var(--primary);box-shadow:0 0 0 4px var(--primary-subtle)}
-          .fx-arrow{position:relative;width:2px;min-height:34px;background:var(--border-light);margin:0 auto;display:flex;align-items:center}
-          .fx-arrow::after{content:"";position:absolute;bottom:-1px;left:-4px;border:5px solid transparent;border-top-color:var(--text-subtle)}
-          .fx-arrow span{position:absolute;left:12px;white-space:nowrap;font-size:11px;font-weight:700;color:var(--green-text);background:var(--green-subtle);padding:2px 8px;border-radius:99px}
-          .fx-step{width:100%;max-width:860px;padding:16px;border-radius:18px;background:var(--bg-subtle);border:1px solid var(--border-light)}
-          .fx-step-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-          .fx-step-n{font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);margin-right:auto}
-          .fx-row{display:grid;grid-template-columns:1fr 110px 1fr;align-items:center;gap:0}
-          .fx-col-t{margin:0 0 6px;font-size:12px;font-weight:800;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em}
-          .fx-col-t em{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0;color:var(--text-subtle)}
-          .fx-branch{position:relative;height:2px;background:var(--red-border);margin-top:22px}
-          .fx-branch::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left-color:var(--red-500)}
-          .fx-no{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:700;color:var(--red-text);background:var(--red-subtle);padding:2px 8px;border-radius:99px}
-          .fx-card{display:flex;gap:12px;padding:12px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border-light);box-shadow:0 1px 2px rgba(16,24,40,.05);text-align:left;width:100%}
-          .fx-card h4{margin:0;font-size:14px;line-height:1.3}
-          .fx-model{margin:0 0 2px;font-size:11px;font-weight:700;color:var(--primary)}
-          .fx-meta{margin:2px 0 6px;font-size:12.5px;color:var(--text-muted)}
-          .fx-card-body{min-width:0;flex:1}
-          .fx-pills{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
-          .fx-pill{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px}
-          .fx-ok{background:var(--green-subtle);color:var(--green-text)}.fx-warn{background:var(--amber-subtle);color:var(--amber-text)}.fx-muted{background:var(--bg-subtle);color:var(--text-muted)}
-          .fx-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-          .fx-sm{min-height:30px !important;padding:0 10px !important;font-size:12px !important;text-decoration:none;display:inline-flex;align-items:center}
-          .fx-link{background:none;border:0;padding:4px;font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer}
-          .fx-link:hover{color:var(--text-main)}.fx-danger:hover{color:var(--red-text)}
-          .fx-add{flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:132px;border:2px dashed var(--border-light);background:transparent;cursor:pointer;text-align:center;color:var(--text-muted)}
-          .fx-add:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-subtle)}
-          .fx-add b{font-size:13.5px;color:inherit}.fx-add span{font-size:12px}
-          .fx-plus{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--primary-subtle);color:var(--primary);font-size:20px;font-weight:700}
-          .fx-add-step{padding:12px 22px;border-radius:12px;border:2px dashed var(--primary-border);background:var(--bg-surface);color:var(--primary);font-weight:700;cursor:pointer}
-          .fx-add-step:hover{background:var(--primary-subtle)}
-          .fx-thumb{position:relative;flex:none;width:58px;height:104px;border-radius:12px;background:var(--fx-bg);overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-          .fx-thumb-video{position:absolute;left:5px;right:5px;top:5px;height:58px;border-radius:8px;display:grid;place-items:center;color:var(--fx-c);background:radial-gradient(circle at 30% 30%,color-mix(in srgb,var(--fx-c) 35%,transparent),transparent 70%),#000}
-          .fx-thumb-video svg{width:20px;height:20px;fill:none}
-          .fx-thumb-bar{position:absolute;left:7px;right:7px;top:70px;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--fx-c) 70%,rgba(255,255,255,.15) 70%)}
-          .fx-thumb-btn{position:absolute;left:5px;right:5px;bottom:6px;height:14px;border-radius:5px;background:var(--fx-c)}
-          .fx-empty{color:var(--text-muted);font-size:14px;padding:30px;text-align:center}.fx-empty-sm{color:var(--text-muted);font-size:13px}
-          #flow-picker{position:fixed;inset:0;margin:auto;height:fit-content;max-height:90vh;border:0;border-radius:18px;padding:0;width:min(720px,94vw);background:var(--bg-surface);color:var(--text-main);box-shadow:0 30px 80px rgba(16,24,40,.3)}
-          #flow-picker::backdrop{background:rgba(16,24,40,.45)}
-          .fx-pick-head{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border-light)}
-          .fx-pick-head h3{margin:0;font-size:17px}
-          #flow-picker-body{padding:6px 22px 22px;max-height:72vh;overflow:auto}
-          .fx-sec{margin:16px 0 10px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted)}
-          .fx-models{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-          .fx-model-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;border-radius:14px;border:1px solid var(--border-light);background:var(--bg-surface);cursor:pointer;text-align:center}
-          .fx-model-tile:hover{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-subtle)}
-          .fx-model-tile b{font-size:13px}.fx-model-tile span{font-size:11.5px;color:var(--text-muted);line-height:1.35}
-          .fx-exists{display:flex;flex-direction:column;gap:8px}
-          .fx-exist{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border-radius:12px;border:1px solid var(--border-light);background:var(--bg-surface);cursor:pointer;text-align:left}
-          .fx-exist:hover{border-color:var(--primary)}.fx-exist b{font-size:13.5px}.fx-exist span{font-size:12px;color:var(--text-muted)}
-          @media (max-width:760px){.fx-row{grid-template-columns:1fr}.fx-branch{height:26px;width:2px;margin:6px auto}.fx-branch::after{right:-4px;top:auto;bottom:-1px;border-color:transparent;border-top-color:var(--red-500)}.fx-no{left:12px;top:4px;transform:none}}
-        </style>
-        <div class="page-header-row"><div class="page-header-info"><h1>Fluxo de ofertas</h1><p>Monte a sequência de ofertas depois da compra: upsell, downsell e as próximas etapas.</p></div></div>
-        <section class="card">
-          <div class="fx-top">
-            <label class="form-label" style="min-width:260px;">Campanha<select id="flow-campaign" class="form-select" onchange="trocarCampanhaFluxo(this.value)"></select></label>
-            <div class="fx-controls">
-              <label class="fx-toggle"><input type="checkbox" id="flow-active" onchange="salvarFluxoOfertas()"> Fluxo ligado</label>
-              <label class="fx-toggle" title="Reconhece o comprador pelo CPF (ou telefone) de cada venda"><input type="checkbox" id="flow-norepeat" checked onchange="salvarFluxoOfertas()"> Nunca repetir oferta para o mesmo comprador</label>
-              <span id="flow-save-status" role="status" style="font-size:12px;color:var(--text-muted);min-width:70px;"></span>
-            </div>
-          </div>
-          <p id="flow-hint" role="status"></p>
-          <div id="flow-canvas"></div>
-          <p style="font-size:12px;line-height:1.6;color:var(--text-muted);margin:0;">Como funciona: quem compra o upsell vai para a próxima etapa; quem diz não vê o downsell da etapa (se houver) e depois segue. Com "nunca repetir" ligado, numa compra nova o comprador começa na primeira oferta que ainda não viu; se já viu todas, vai direto para os números. Só ofertas publicadas entram no fluxo.</p>
-        </section>
-        <dialog id="flow-picker" aria-labelledby="flow-picker-title">
-          <div class="fx-pick-head"><h3 id="flow-picker-title">Escolher oferta</h3><button type="button" class="btn-secondary fx-sm" data-act="fechar-escolha">Fechar</button></div>
-          <div id="flow-picker-body"></div>
-        </dialog>
-      </div>
+      <!-- FLUXO DE OFERTAS — canvas montado por offer-flow.js -->
+      <div id="view-flows" class="view-pane"></div>
 
       <div id="view-pages" class="view-pane">
         <div class="page-header-row"><div class="page-header-info"><h1>Todas as páginas</h1><p>Gerencie as páginas e os funis de cada campanha.</p></div><button type="button" class="btn-primary" onclick="abrirTelaSelecaoModelos('pages')">+ Nova página</button></div>
