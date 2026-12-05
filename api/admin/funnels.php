@@ -56,7 +56,19 @@ function buildFunnelUrls(string $slug, ?string $domainName): array
 
 function syncDownsellPublication(PDO $pdo, int $workspaceId): void
 {
-    $pdo->prepare("UPDATE upsell_offers SET is_published = 0 WHERE workspace_id = ? AND offer_role = 'downsell' AND NOT EXISTS (SELECT 1 FROM funnels f WHERE f.workspace_id = upsell_offers.workspace_id AND f.campaign_id = upsell_offers.campaign_id AND f.template_slug = 'funil-downsell' AND f.status = 'published')")->execute([$workspaceId]);
+    // Downsells que estão num fluxo de ofertas não dependem de página: ficam como estão.
+    $noFluxo = [];
+    try {
+        $st = $pdo->prepare('SELECT steps FROM offer_flows WHERE workspace_id = ?');
+        $st->execute([$workspaceId]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $json) {
+            foreach ((array)json_decode((string)$json, true) as $step) {
+                if (!empty($step['downsell'])) $noFluxo[] = (int)$step['downsell'];
+            }
+        }
+    } catch (\PDOException $e) {}
+    $exceto = $noFluxo ? ' AND id NOT IN (' . implode(',', array_map('intval', array_unique($noFluxo))) . ')' : '';
+    $pdo->prepare("UPDATE upsell_offers SET is_published = 0 WHERE workspace_id = ? AND offer_role = 'downsell'" . $exceto . " AND NOT EXISTS (SELECT 1 FROM funnels f WHERE f.workspace_id = upsell_offers.workspace_id AND f.campaign_id = upsell_offers.campaign_id AND f.template_slug = 'funil-downsell' AND f.status = 'published')")->execute([$workspaceId]);
 }
 
 // Ações rápidas GET (como listagem de ofertas, templates ou checagem de slug)

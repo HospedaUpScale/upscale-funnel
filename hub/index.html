@@ -2877,105 +2877,12 @@
               </div>
             </div>
 
-            <h2 class="tp-grid-heading">Upsell <span>Funis que aparecem depois da compra: raspadinha, roleta, oferta direta e downsell.</span></h2>
-            <!-- ── CARD 2: PÁGINA BOOSTER PADRÃO ── -->
-            <div class="tp-card" id="tp-card-booster-padrao" data-template-id="booster-padrao" onclick="selecionarModeloPicker('booster-padrao', event)">
-              <div class="tp-card-selected-badge">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-              </div>
-
-              <!-- Miniatura Visual Fiel da Oferta Booster -->
-              <div class="tp-card-preview-box" onclick="selecionarModeloPicker('booster-padrao', event)" title="Selecionar e abrir este modelo no editor">
-                <div class="tp-preview-hover-hint">
-                  <span class="tp-preview-hint-btn">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/></svg>
-                    Selecionar modelo
-                  </span>
-                </div>
-                <div class="tp-funnel-preview" style="height:100%;border-radius:10px;padding:20px;">
-                  <span style="color:#9fe870;font-size:10px;letter-spacing:2px;">OFERTA DESBLOQUEADA</span>
-                  <strong>Seu Booster está<br><span style="color:#4486ff;">pronto para ativar.</span></strong>
-                  <span>Vídeo · preço da campanha · ativação</span>
-                  <span style="background:#1764ff;color:#fff;border-radius:8px;padding:10px;">ATIVAR MEU BOOSTER →</span>
-                </div>
-              </div>
-
-              <!-- Informações do Card -->
+            <h2 class="tp-grid-heading">Upsell <span>As ofertas depois da compra agora são montadas no Fluxo de ofertas, com os modelos novos.</span></h2>
+            <div class="tp-card" id="tp-card-fluxo-ofertas" onclick="navigate('flows')" style="cursor:pointer;">
+              <div class="tp-card-preview-box tp-funnel-preview"><span class="tp-funnel-icon" aria-hidden="true">✦</span><strong>Fluxo de ofertas</strong><span>Upsell → Downsell → próximas etapas</span></div>
               <div class="tp-card-body">
-                <h3 class="tp-card-title">Oferta Booster — tela real</h3>
-                <p class="tp-card-desc">A mesma tela final publicada, com vídeo, preço e checkout da campanha.</p>
-                
-                <ul class="tp-features-list">
-                  <li class="tp-feature-item">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>Temporizador regressivo</span>
-                  </li>
-                  <li class="tp-feature-item">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-                    <span>Pacotes de cotas</span>
-                  </li>
-                  <li class="tp-feature-item">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-                    <span>Botões de conversão</span>
-                  </li>
-                </ul>
-
-                <div class="tp-card-footer">
-                  <button type="button" class="tp-btn-preview-link" onclick="ampliarPreviaModal('booster-padrao', event)">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/></svg>
-                    <span>Ampliar prévia</span>
-                  </button>
-                  <button type="button" class="tp-btn-select" onclick="selecionarModeloPicker('booster-padrao', event)">Selecionar</button>
-                  <span class="tp-selected-indicator">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span>Selecionado</span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div class="tp-card" id="tp-card-funil-scratch" data-template-id="funil-scratch" onclick="selecionarModeloPicker('funil-scratch', event)">
-              <div class="tp-card-preview-box tp-funnel-preview" onclick="selecionarModeloPicker('funil-scratch', event)" title="Selecionar e abrir este funil no editor">
-                <span class="tp-funnel-icon" aria-hidden="true">✦</span>
-                <strong>Funil com raspadinha</strong><span>Revele → Confira → Ative</span>
-              </div>
-              <div class="tp-card-body">
-                <h3 class="tp-card-title">Funil com raspadinha</h3><p class="tp-card-desc">O visitante raspa, confere a oferta e ativa pelo checkout.</p>
-                <ul class="tp-features-list"><li>Oferta vinculada à campanha</li><li>Textos, vídeo, preço e cores editáveis</li><li>Checkout e publicação integrados</li></ul>
-                <div class="tp-card-footer"><button type="button" class="tp-btn-preview-link" onclick="ampliarPreviaModal('funil-scratch', event)">Ampliar prévia</button><button type="button" class="tp-btn-select" onclick="selecionarModeloPicker('funil-scratch', event)">Selecionar</button></div>
-              </div>
-            </div>
-            <div class="tp-card" id="tp-card-funil-wheel" data-template-id="funil-wheel" onclick="selecionarModeloPicker('funil-wheel', event)">
-              <div class="tp-card-preview-box tp-funnel-preview" onclick="selecionarModeloPicker('funil-wheel', event)" title="Selecionar e abrir este funil no editor">
-                <span class="tp-funnel-icon" aria-hidden="true">◉</span>
-                <strong>Funil com roleta</strong><span>Revele → Confira → Ative</span>
-              </div>
-              <div class="tp-card-body">
-                <h3 class="tp-card-title">Funil com roleta</h3><p class="tp-card-desc">O visitante gira a roleta, confere a oferta e ativa pelo checkout.</p>
-                <ul class="tp-features-list"><li>Oferta vinculada à campanha</li><li>Textos, vídeo, preço e cores editáveis</li><li>Checkout e publicação integrados</li></ul>
-                <div class="tp-card-footer"><button type="button" class="tp-btn-preview-link" onclick="ampliarPreviaModal('funil-wheel', event)">Ampliar prévia</button><button type="button" class="tp-btn-select" onclick="selecionarModeloPicker('funil-wheel', event)">Selecionar</button></div>
-              </div>
-            </div>
-            <div class="tp-card" id="tp-card-funil-direct" data-template-id="funil-direct" onclick="selecionarModeloPicker('funil-direct', event)">
-              <div class="tp-card-preview-box tp-funnel-preview" onclick="selecionarModeloPicker('funil-direct', event)" title="Selecionar e abrir este funil no editor">
-                <span class="tp-funnel-icon" aria-hidden="true">→</span>
-                <strong>Oferta direta</strong><span>Confira → Ative</span>
-              </div>
-              <div class="tp-card-body">
-                <h3 class="tp-card-title">Oferta direta</h3><p class="tp-card-desc">Abre diretamente a tela final da oferta, com vídeo e checkout.</p>
-                <ul class="tp-features-list"><li>Oferta vinculada à campanha</li><li>Textos, vídeo, preço e cores editáveis</li><li>Checkout e publicação integrados</li></ul>
-                <div class="tp-card-footer"><button type="button" class="tp-btn-preview-link" onclick="ampliarPreviaModal('funil-direct', event)">Ampliar prévia</button><button type="button" class="tp-btn-select" onclick="selecionarModeloPicker('funil-direct', event)">Selecionar</button></div>
-              </div>
-            </div>
-            <div class="tp-card" id="tp-card-funil-downsell" data-template-id="funil-downsell" onclick="selecionarModeloPicker('funil-downsell', event)">
-              <div class="tp-card-preview-box tp-funnel-preview" onclick="selecionarModeloPicker('funil-downsell', event)" title="Selecionar e abrir este funil no editor">
-                <span class="tp-funnel-icon" aria-hidden="true">→</span>
-                <strong>Downsell</strong><span>Recusa → Outra oferta → Checkout</span>
-              </div>
-              <div class="tp-card-body">
-                <h3 class="tp-card-title">Downsell</h3><p class="tp-card-desc">Crie uma oferta alternativa para quem não aceitar a oferta principal.</p>
-                <ul class="tp-features-list"><li>Preço e textos próprios</li><li>Textos, vídeo, preço e cores editáveis</li><li>Link discreto abaixo do botão principal</li></ul>
-                <div class="tp-card-footer"><button type="button" class="tp-btn-preview-link" onclick="ampliarPreviaModal('funil-downsell', event)">Ampliar prévia</button><button type="button" class="tp-btn-select" onclick="selecionarModeloPicker('funil-downsell', event)">Selecionar</button></div>
+                <h3 class="tp-card-title">Montar ofertas no Fluxo</h3><p class="tp-card-desc">VSL, Stories, Roleta e Raspadinha com vídeo e Downsell, em etapas, sem repetir oferta para o mesmo comprador.</p>
+                <div class="tp-card-footer"><button type="button" class="tp-btn-select" onclick="event.stopPropagation(); navigate('flows')">Abrir o Fluxo de ofertas</button></div>
               </div>
             </div>
 

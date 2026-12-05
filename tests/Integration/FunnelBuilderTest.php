@@ -163,7 +163,8 @@ class FunnelBuilderTest extends TestCase
         $this->assertTrue(str_contains($html, 'id="view-template-picker"'), "Dedicated template picker view pane must exist.");
         $this->assertTrue(str_contains($html, 'id="modal-template-preview-large"'), "Enlarged sandboxed preview dialog must exist.");
         $this->assertTrue(str_contains($html, 'id="tp-card-pressel-premium-campanhas"'), "Pressel Premium card must exist.");
-        $this->assertTrue(str_contains($html, 'id="tp-card-booster-padrao"'), "Booster Padrao card must exist.");
+        $this->assertFalse(str_contains($html, 'id="tp-card-booster-padrao"'), "Modelos de funil antigos saíram: as ofertas ficam no Fluxo de ofertas.");
+        $this->assertTrue(str_contains($html, 'id="tp-card-fluxo-ofertas"'), "Atalho para o Fluxo de ofertas no lugar dos modelos antigos.");
         $this->assertTrue(str_contains($html, 'id="tp-card-pagina-em-branco"'), "Pagina em Branco card must exist.");
 
         $css = file_get_contents(__DIR__ . '/../../hub/elementor-builder.css');
