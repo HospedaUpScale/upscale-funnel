@@ -30,7 +30,8 @@
   <!-- Novo Design System Oficial -->
   <link rel="stylesheet" href="hub-redesign.css?v=2.10">
   <link rel="stylesheet" href="elementor-builder.css?v=4.3">
-  <link rel="stylesheet" href="theme-upscale.css?v=1.9">
+  <link rel="stylesheet" href="theme-upscale.css?v=2.0">
+  <link rel="stylesheet" href="financeiro.css?v=1">
 
   <!-- CodeMirror para o Editor de Código do Funil -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -45,6 +46,8 @@
   <script src="elementor-builder.js?v=4.7" defer></script>
   <script src="offer-flow.js?v=1" defer></script>
   <script src="live-panel.js?v=1" defer></script>
+  <script src="super-admin.js?v=1" defer></script>
+  <script src="revenue-panel.js?v=1" defer></script>
   <script src="list-pagination.js?v=1" defer></script>
 <script src="pages-manager.js?v=6" defer></script>
   <script src="editor-workspace.js?v=6" defer></script>
@@ -288,6 +291,11 @@
       <div class="nav-group-label nav-group-vendas">Vendas</div>
       <div class="nav-group-label nav-group-operacao">Operação</div>
       <div class="nav-group-label nav-group-ajustes">Ajustes</div>
+      <!-- Comando (só superadmin): todos os clientes, ranking e meta -->
+      <button class="nav-item-btn master-only" id="nav-btn-super" onclick="navigate('super')" title="Comando">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+        <span>Comando</span>
+      </button>
       <!-- 1. Visão geral -->
       <button class="nav-item-btn active" id="nav-btn-dash" onclick="navigate('dash')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -310,6 +318,12 @@
       <button class="nav-item-btn no-merchant" id="nav-btn-customers" onclick="navigate('customers')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>Workspaces</span>
+      </button>
+
+      <!-- Financeiro (só superadmin): cobrança dos clientes -->
+      <button class="nav-item-btn master-only" id="nav-btn-billing" onclick="navigate('billing')" title="Financeiro">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M15 16.5l1.5 1.5 3-3"/></svg>
+        <span>Financeiro</span>
       </button>
 
       <!-- 5. Parceiros e comissões -->
@@ -519,6 +533,9 @@
           </div>
         </div>
 
+        <!-- FATURAMENTO DO CLIENTE: por dia, por página e % das páginas no dia (revenue-panel.js) -->
+        <div id="rev-root" class="uf-wrap"></div>
+
         <!-- SEÇÃO DO MEIO (GRÁFICO PRINCIPAL + DISTRIBUIÇÃO DE RECEITA) -->
         <div class="dash-middle-grid">
           <!-- CARD GRÁFICO PRINCIPAL -->
@@ -648,6 +665,18 @@
       <!-- ══════════════════════════════════════════════════════════════════
            TELA 2: CAMPANHAS (LISTA)
            ══════════════════════════════════════════════════════════════════ -->
+      <!-- COMANDO (superadmin) — super-admin.js -->
+      <div id="view-super" class="view-pane uf-wrap">
+        <div class="page-header-row"><div class="page-header-info"><h1>Comando</h1><p>Todos os clientes juntos: faturamento, ranking, meta e comissão da upScale.</p></div></div>
+        <div id="super-root"></div>
+      </div>
+
+      <!-- FINANCEIRO (superadmin) — super-admin.js -->
+      <div id="view-billing" class="view-pane uf-wrap">
+        <div class="page-header-row"><div class="page-header-info"><h1>Financeiro</h1><p>Cadastro de cobrança, faturas pela % das vendas das páginas, Pix e cobrança pelo WhatsApp.</p></div></div>
+        <div id="billing-root"></div>
+      </div>
+
       <div id="view-campaigns" class="view-pane">
         <div class="page-header-row">
           <div class="page-header-info">
@@ -4398,6 +4427,7 @@
   /* ═══ NAVEGAÇÃO ENTRE TELAS ═══ */
   function navigate(viewId, options) {
     if ((viewId === 'customers' || viewId === 'partners') && currentRole !== 'super_admin' && currentRole !== 'partner_admin') viewId = 'dash';
+    if ((viewId === 'super' || viewId === 'billing') && currentRole !== 'super_admin') viewId = 'dash';
     if (viewId === 'historico') viewId = 'history';
     if (viewId === 'history' && !souDonoDaConta) { if (!statusAutenticacaoCarregado) historicoPendente = true; viewId = 'dash'; }
     options = options || {};
@@ -4430,6 +4460,8 @@
     // Atualiza Breadcrumbs e Títulos
     var breadcrumbTitles = {
       dash: 'Visão geral',
+      super: 'Comando',
+      billing: 'Financeiro',
       campaigns: 'Campanhas',
       'campaign-details': 'Detalhes da campanha',
       'offer-editor': 'Editor da oferta',
@@ -4466,6 +4498,8 @@
     if (viewId === 'integrations') verificarIntegracoes();
     if (viewId === 'flows' && window.carregarFluxoOfertas) window.carregarFluxoOfertas();
     if (viewId === 'live' && window.carregarPainelLive) window.carregarPainelLive();
+    if (viewId === 'super' && window.carregarComando) window.carregarComando();
+    if (viewId === 'billing' && window.carregarFinanceiro) window.carregarFinanceiro();
     // Configurações abre direto na aba Credenciais: carrega os dados do workspace (webhooks, retorno, Pix de teste).
     if (viewId === 'settings') {
       var abaCred = document.getElementById('config-subtab-credenciais');
@@ -7341,6 +7375,7 @@
       allSystemUsers = [];
     }
     var bloqueadas = currentRole === 'super_admin' || currentRole === 'partner_admin' ? [] : ['customers', 'partners'];
+    if (currentRole !== 'super_admin') bloqueadas = bloqueadas.concat(['super', 'billing']);
     if (!souDonoDaConta) bloqueadas = bloqueadas.concat(['history']);
     PAGINAS_BUSCA_VISIVEIS = PAGINAS_BUSCA.filter(function(p) { return bloqueadas.indexOf(p.v) === -1; });
     var ativa = document.querySelector('.view-pane.active');
@@ -7395,7 +7430,7 @@
 
   /* ═══ BUSCA RÁPIDA DO TOPO ═══ */
   var PAGINAS_BUSCA = [
-    { t: 'Visão geral', v: 'dash' }, { t: 'Campanhas', v: 'campaigns' }, { t: 'Transações e Pix', v: 'tx' },
+    { t: 'Visão geral', v: 'dash' }, { t: 'Comando', v: 'super' }, { t: 'Financeiro', v: 'billing' }, { t: 'Campanhas', v: 'campaigns' }, { t: 'Transações e Pix', v: 'tx' },
     { t: 'Workspaces', v: 'customers' }, { t: 'Parceiros', v: 'partners' }, { t: 'Páginas', v: 'pages' },
     { t: 'Domínios', v: 'sites' }, { t: 'Funis', v: 'funnels' }, { t: 'Editor de páginas', v: 'page-editor' },
     { t: 'Integrações', v: 'integrations' }, { t: 'Configurações', v: 'settings' }
