@@ -34,7 +34,7 @@ class OfferRepository
         $stmt = $this->pdo->prepare("
             SELECT * FROM upsell_offers
             WHERE workspace_id = ? AND is_active = 1 AND offer_role = 'upsell'
-            ORDER BY id ASC LIMIT 1
+            ORDER BY is_published DESC, id ASC LIMIT 1
         ");
         $stmt->execute([$workspaceId]);
         $row = $stmt->fetch();
