@@ -451,12 +451,14 @@ html[data-ui="novo"] .nav-group-label {
   color: var(--text-subtle);
 }
 html[data-ui="novo"] .nav-group-analytics { order: 1; padding-top: 4px; }
+html[data-ui="novo"] #nav-btn-super { order: 2; }
 html[data-ui="novo"] #nav-btn-dash { order: 2; }
 html[data-ui="novo"] #nav-btn-funnels { order: 3; }
 html[data-ui="novo"] #nav-btn-tx { order: 4; }
 html[data-ui="novo"] .nav-group-vendas { order: 5; }
 html[data-ui="novo"] #nav-btn-campaigns { order: 6; }
 html[data-ui="novo"] #nav-btn-customers { order: 7; }
+html[data-ui="novo"] #nav-btn-billing { order: 8; }
 html[data-ui="novo"] #nav-btn-partners { order: 8; }
 html[data-ui="novo"] .nav-group-operacao { order: 9; }
 html[data-ui="novo"] #nav-btn-pages { order: 10; }
