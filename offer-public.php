@@ -16,6 +16,29 @@ if (empty($slug)) {
     exit;
 }
 
+// Fim do fluxo de ofertas (o comprador já viu todas): confirmação da compra, sem oferta.
+if ($slug === 'obrigado') {
+    $backUrl = '';
+    $tok = trim((string)($_GET['token'] ?? ''));
+    if ($tok !== '' && preg_match('/^[A-Za-z0-9_\-]{8,64}$/', $tok)) {
+        try {
+            $stb = $pdo->prepare('SELECT back_url FROM order_access_tokens WHERE token = ? LIMIT 1');
+            $stb->execute([$tok]);
+            $b = (string)($stb->fetchColumn() ?: '');
+            if (preg_match('#^https?://#i', $b)) $backUrl = $b;
+        } catch (\PDOException $e) {}
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    $link = $backUrl !== '' ? '<a class="btn" href="' . htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') . '" target="_top" rel="noopener">Ver meus números</a>' : '';
+    echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Compra confirmada</title>'
+        . '<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07080b;color:#f4f6f8;font:16px/1.5 system-ui,-apple-system,sans-serif;text-align:center;padding:24px}'
+        . '.c{max-width:380px}.ok{width:84px;height:84px;margin:0 auto 18px;border-radius:50%;background:#22c55e;display:grid;place-items:center}h1{font-size:24px;margin:0 0 8px}p{color:#9aa2ae;margin:0 0 22px}'
+        . '.btn{display:block;padding:16px;border-radius:16px;background:#22c55e;color:#06140b;font-weight:800;text-decoration:none}</style></head><body><div class="c">'
+        . '<div class="ok"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#06140b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>'
+        . '<h1>Compra confirmada!</h1><p>Seus números já estão concorrendo. Boa sorte!</p>' . $link . '</div></body></html>';
+    exit;
+}
+
 // 1. Busca oferta publicada no banco
 $stmt = $pdo->prepare("SELECT * FROM upsell_offers WHERE slug = ? AND is_published = 1 AND is_active = 1 LIMIT 1");
 $stmt->execute([$slug]);
@@ -133,7 +156,9 @@ if (!$offer) {
 
 // O mesmo link da oferta passa a servir a página publicada da campanha.
 // native=1 é usado somente no bloco de checkout, evitando recursão do funil.
-if (($offer['offer_role'] ?? 'upsell') !== 'downsell' && !empty($offer['campaign_id']) && ($request->get('native') !== '1')) {
+$offerFlow = !empty($offer['campaign_id']) ? \App\Campaigns\OfferFlow::active($pdo, (int)$offer['workspace_id'], (int)$offer['campaign_id']) : null;
+// Com fluxo de ofertas, cada oferta abre na própria página (modelo visual da oferta).
+if (!$offerFlow && ($offer['offer_role'] ?? 'upsell') !== 'downsell' && !empty($offer['campaign_id']) && ($request->get('native') !== '1')) {
     // Pressel nunca responde pelo link do upsell, mesmo se tiver ficado marcada como principal.
     $pageStmt = $pdo->prepare("SELECT f.* FROM funnels f JOIN campaigns c ON c.primary_funnel_id = f.id AND c.id = f.campaign_id AND c.workspace_id = f.workspace_id WHERE f.workspace_id = ? AND f.campaign_id = ? AND f.status = 'published' AND f.template_slug <> 'pressel-premium' AND f.template_slug NOT LIKE 'landing-enxuta%' LIMIT 1");
     $pageStmt->execute([(int)$offer['workspace_id'], (int)$offer['campaign_id']]);
@@ -184,7 +209,39 @@ if (($offer['offer_role'] ?? 'upsell') === 'upsell' && !empty($offer['campaign_i
     if ($alternativeSlug = $alternative->fetchColumn()) $downsellUrl = '/o/' . rawurlencode($alternativeSlug) . '?native=1&experience=direct';
 }
 
+// Fluxo de ofertas: registra que o comprador viu esta oferta e calcula as próximas
+// ("não quero" → downsell da etapa ou próxima etapa; pagou → próxima etapa).
+$nextUrl = '';
+if ($offerFlow) {
+    $downsellUrl = '';
+    $flowToken = trim((string)$request->get('token', ''));
+    $flowCard = null;
+    if ($flowToken !== '' && preg_match('/^[A-Za-z0-9_\-]{8,64}$/', $flowToken)) {
+        $stCard = $pdo->prepare('SELECT * FROM order_access_tokens WHERE token = ? AND workspace_id = ? LIMIT 1');
+        $stCard->execute([$flowToken, (int)$offer['workspace_id']]);
+        $flowCard = $stCard->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+    $flowKey = $flowCard ? \App\Campaigns\OfferFlow::customerKey($flowCard) : null;
+    $flowSeen = \App\Campaigns\OfferFlow::seen($pdo, (int)$offer['workspace_id'], $flowKey);
+    if ($flowKey && $request->get('preview') !== '1') {
+        \App\Campaigns\OfferFlow::markSeen($pdo, (int)$offer['workspace_id'], $flowKey, (int)$offer['id']);
+    }
+    $flowSeen[] = (int)$offer['id'];
+    $servable = \App\Campaigns\OfferFlow::servableIds($pdo, (int)$offer['workspace_id'], (int)$offer['campaign_id']);
+    $slugOf = function (?int $id) use ($pdo, $offer): string {
+        if (!$id) return '';
+        $st = $pdo->prepare('SELECT slug FROM upsell_offers WHERE id = ? AND workspace_id = ?');
+        $st->execute([$id, (int)$offer['workspace_id']]);
+        return (string)($st->fetchColumn() ?: '');
+    };
+    $declineSlug = $slugOf(\App\Campaigns\OfferFlow::next($offerFlow, (int)$offer['id'], 'declined', $servable, $flowSeen));
+    $acceptSlug = $slugOf(\App\Campaigns\OfferFlow::next($offerFlow, (int)$offer['id'], 'accepted', $servable, $flowSeen));
+    if ($declineSlug !== '') $downsellUrl = '/o/' . rawurlencode($declineSlug);
+    if ($acceptSlug !== '') $nextUrl = '/o/' . rawurlencode($acceptSlug) . ($flowCard ? '?token=' . urlencode($flowToken) : '');
+}
+
 $payloadForHtml = [
+    'next_url'            => $nextUrl,
     'downsell_url'        => $downsellUrl,
     'id'                  => (int)$offer['id'],
     'workspace_id'        => (int)$offer['workspace_id'],

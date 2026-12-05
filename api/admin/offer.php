@@ -44,6 +44,17 @@ if ($targetCampaignId > 0) {
     $campaignOffer = CampaignPage::offer($pdo, $campaign, $offerRole);
 }
 
+// Fluxo de ofertas: a campanha pode ter várias ofertas; offer_id escolhe qual editar.
+$requestedOfferId = (int)($request->get('offer_id') ?? ($request->all()['offer_id'] ?? 0));
+if ($requestedOfferId > 0 && ($request->get('action') ?? ($request->all()['action'] ?? '')) !== 'check_slug') {
+    $stOffer = $pdo->prepare('SELECT * FROM upsell_offers WHERE id = ? AND workspace_id = ? LIMIT 1');
+    $stOffer->execute([$requestedOfferId, $targetWsId]);
+    $picked = $stOffer->fetch(PDO::FETCH_ASSOC);
+    if (!$picked) JsonResponse::error('Oferta não encontrada neste workspace.', 404);
+    if ($targetCampaignId > 0 && (int)$picked['campaign_id'] !== $targetCampaignId) JsonResponse::error('Esta oferta é de outra campanha.', 422);
+    $campaignOffer = $picked;
+}
+
 // Helper para normalizar slug
 function normalizeOfferSlug(string $raw): string {
     $slug = mb_strtolower(trim($raw), 'UTF-8');
@@ -83,7 +94,7 @@ if ($action === 'check_slug') {
         ], 422);
     }
 
-    $reservedSlugs = ['api', 'hub', 'assets', 'css', 'js', 'documentacao', 'migrations', 'scripts', 'src', 'storage', 'config', 'vendor', 'f', 'o', 'index', 'login', 'admin'];
+    $reservedSlugs = ['api', 'hub', 'assets', 'css', 'js', 'documentacao', 'migrations', 'scripts', 'src', 'storage', 'config', 'vendor', 'f', 'o', 'index', 'login', 'admin', 'obrigado'];
     if (in_array($normalized, $reservedSlugs, true)) {
         JsonResponse::send([
             'status' => 'error',

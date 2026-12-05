@@ -200,6 +200,22 @@ if ($campaignRef !== '') {
         $offer = $sto->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 }
+// Fluxo de ofertas da campanha: começa na primeira oferta que este comprador ainda não viu.
+// Viu todas → sem oferta: o comprador vai direto para os números.
+$semOferta = false;
+if ($campaignId) {
+    $flow = \App\Campaigns\OfferFlow::active($pdo, $targetWsId, $campaignId);
+    if ($flow) {
+        $customerKey = \App\Campaigns\OfferFlow::customerKey(['customer_cpf' => $cpf, 'customer_phone' => $phone]);
+        $servable = \App\Campaigns\OfferFlow::servableIds($pdo, $targetWsId, $campaignId);
+        $entryId = \App\Campaigns\OfferFlow::entry($flow, $servable, \App\Campaigns\OfferFlow::seen($pdo, $targetWsId, $customerKey));
+        if ($entryId) {
+            $offer = $offerRepo->find($entryId, $targetWsId) ?: $offer;
+        } else {
+            $semOferta = true;
+        }
+    }
+}
 if (!$offer) {
     $offer = $offerRepo->defaultActiveForWorkspace($targetWsId);
 }
@@ -278,9 +294,11 @@ $publicBase = \App\Support\PublicUrl::base($pdo, $targetWsId);
 $parts = preg_split('/\s+/', $fullName);
 $firstName = ucfirst(mb_strtolower($parts[0] ?? '', 'UTF-8'));
 
-$cardUrl = (!empty($offer['slug']) && !empty($offer['is_published']))
+$cardUrl = $semOferta
+    ? $publicBase . '/o/obrigado?token=' . urlencode($cardAccessToken)
+    : ((!empty($offer['slug']) && !empty($offer['is_published']))
     ? $publicBase . '/o/' . rawurlencode($offer['slug']) . '?token=' . urlencode($cardAccessToken)
-    : $publicBase . '/?token=' . urlencode($cardAccessToken) . '&workspace_id=' . $targetWsId;
+    : $publicBase . '/?token=' . urlencode($cardAccessToken) . '&workspace_id=' . $targetWsId);
 
 $iframeSnippet = '<iframe id="upscale-frame" src="' . $cardUrl . '" style="width:100%;border:0;height:820px;display:block;overflow:hidden" scrolling="no" allow="clipboard-write"></iframe>' . "\n" .
 '<script>' . "\n" .
@@ -312,6 +330,8 @@ JsonResponse::send([
         ? 'Workspace sem domínio próprio ativo: o card está saindo no endereço do sistema. Conecte o domínio do cliente no painel.'
         : null,
     'campaign_id'    => $campaignId,
+    // false quando o comprador já viu todas as ofertas do fluxo: o link leva direto para a confirmação.
+    'offer_available' => !$semOferta,
     'callback'       => $callbackUrl !== '' ? 'automatic' : 'workspace',
     'token'          => $cardAccessToken,
     'order_id'       => $extOrderId,

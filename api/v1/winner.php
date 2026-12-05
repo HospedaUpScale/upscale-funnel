@@ -102,7 +102,9 @@ if ($isEntitled && $hasConverted) {
 $reserva = null;
 if ($token !== '') {
     // Qualquer Pix pago deste card (o comprador pode ter gerado mais de um).
-    $paid = $paidUpsell;
+    // Com offer_id (fluxo de ofertas): só conta o pagamento da oferta aberta.
+    $reqOfferId = (int)($request->get('offer_id') ?? 0);
+    $paid = $reqOfferId > 0 ? \App\Support\UpsellConversion::paidOrder($pdo, $found, $reqOfferId) : $paidUpsell;
     if ($paid) {
         $offerRow = !empty($paid['offer_id']) ? (new \App\Repositories\OfferRepository($pdo))->find((int)$paid['offer_id'], (int)$paid['workspace_id']) : null;
         $r = \App\Support\PaymentSettlement::reservation($pdo, $paid, $offerRow);
