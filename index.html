@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=2">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=4">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -674,6 +674,24 @@
   <!-- Saudação personalizada com o nome do comprador -->
   <span class="greeting" id="greeting"></span>
 
+  <!-- ══ PEÇAS DOS MODELOS (theme.layout): barra do topo, palco do vídeo, balão e trava da mecânica ══ -->
+  <div class="lx-top" id="lx-top">
+    <span class="lx-pill"><i class="lx-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></i><span id="lx-buy">Compra aprovada</span></span>
+    <span class="lx-pill lx-pill-timer"><i class="lx-dot" aria-hidden="true"></i><b id="lx-clock">--:--</b></span>
+  </div>
+  <div class="media-stage" id="media-stage">
+    <span class="lx-ring" aria-hidden="true"></span>
+    <div class="media-box hidden" id="media-box">
+      <video id="offer-video" playsinline muted controls></video>
+    </div>
+  </div>
+  <div class="lx-balloon" id="lx-balloon"><span id="lx-balloon-text"></span></div>
+  <div class="lx-lock" id="lx-lock" role="status">
+    <span class="lx-lock-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg></span>
+    <div class="lx-lock-txt"><b id="lx-lock-title">Assista ao recado</b><span id="lx-lock-sub">Sua roleta libera em <strong id="lx-lock-s">12</strong>s</span></div>
+    <div class="lx-lock-bar"><i id="lx-lock-bar"></i></div>
+  </div>
+
   <!-- ══ VISTA 1: RASPADINHA (ANTES DE REVELAR) ══ -->
   <div id="view-scratch" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
     <span class="intro-chip"><i></i><span class="intro-chip-text">Compra confirmada</span></span>
@@ -712,6 +730,7 @@
     <p class="main-subtitle" id="wheel-subtitle">Gire a roleta para liberar sua condição especial.</p>
 
     <div class="wheel-wrap">
+      <div class="lx-lights" id="lx-lights" aria-hidden="true"></div>
       <div class="wheel-pointer" aria-hidden="true"></div>
       <div class="wheel-disc">
         <svg class="wheel" id="wheel-svg" viewBox="0 0 200 200" role="img" aria-label="Roleta premiada"></svg>
@@ -721,18 +740,6 @@
       </div>
     </div>
 
-    <div class="lx-slot" id="lx-slot">
-      <div class="lx-slot-frame">
-        <span class="lx-slot-lights top"></span>
-        <div class="lx-slot-window">
-          <div class="lx-reel"><div class="lx-reel-strip"></div></div>
-          <div class="lx-reel"><div class="lx-reel-strip"></div></div>
-          <div class="lx-reel"><div class="lx-reel-strip"></div></div>
-        </div>
-        <span class="lx-slot-lights bot"></span>
-      </div>
-      <p class="lx-slot-caption" id="lx-slot-caption">Puxe a alavanca</p>
-    </div>
     <button type="button" class="btn-spin" id="btn-spin">GIRAR A ROLETA</button>
     <span class="lx-note" id="wheel-note">Giro promocional. Não vale prêmio em dinheiro.</span>
     <a href="#condicoes" class="footer-terms">Consultar condições da oferta.</a>
@@ -742,14 +749,7 @@
   <div class="view-offer" id="view-offer">
     <div class="lx-story-bar" id="lx-story-bar">
       <div class="lx-story-seg"><i></i><i></i><i></i></div>
-      <div class="lx-story-who"><span class="lx-story-avatar"><span id="lx-story-ini">★</span></span><span id="lx-story-name">Recado pra você</span><em>agora</em></div>
-    </div>
-    <div class="lx-head" id="lx-head"><span id="lx-head-label">Bilhete extra</span><b id="lx-head-serial"></b></div>
-    <div class="media-stage" id="media-stage">
-      <span class="lx-chip" id="lx-chip"><i></i><span id="lx-chip-text">Recado pra você</span></span>
-      <div class="media-box hidden" id="media-box">
-        <video id="offer-video" playsinline muted controls></video>
-      </div>
+      <div class="lx-story-who"><span class="lx-story-avatar"><span id="lx-story-ini">★</span></span><span class="lx-story-txt"><b id="lx-story-name">Recado pra você</b><em>só aparece depois da compra</em></span></div>
     </div>
     <div class="offer-hero">
       <p class="lx-eyebrow" id="lx-eyebrow"></p>
@@ -757,25 +757,18 @@
       <h1 class="offer-headline"><span id="offer-headline-start">Seu Booster está</span><br><span id="offer-headline-highlight">pronto para ativar.</span></h1>
       <p class="offer-intro" id="offer-intro">Confira os detalhes da sua oferta no vídeo abaixo.</p>
     </div>
-    <div class="lx-gauge" id="lx-gauge">
-      <svg viewBox="0 0 220 120" aria-hidden="true">
-        <defs><linearGradient id="lx-g-grad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:var(--accent-color)"/><stop offset="1" style="stop-color:var(--primary-color)"/></linearGradient></defs>
-        <path class="lx-g-track" d="M20 110 A90 90 0 0 1 200 110"/>
-        <path class="lx-g-fill" id="lx-g-fill" d="M20 110 A90 90 0 0 1 200 110"/>
-        <g id="lx-g-ticks"></g>
-        <g class="lx-g-needle" id="lx-g-needle"><line x1="110" y1="110" x2="110" y2="44"/><circle cx="110" cy="110" r="7"/></g>
-      </svg>
-      <div class="lx-gauge-read"><b id="lx-g-num">0</b><span id="lx-g-label">números com esta oferta</span></div>
-      <div class="lx-gauge-meta"><span>hoje <strong id="lx-g-now">0</strong></span><span><strong id="lx-g-mult">1×</strong> mais chances</span></div>
-    </div>
-    <div class="lx-chance" id="lx-chance">
-      <div class="lx-chance-row lx-now"><span id="lx-ch-now-label">Hoje você tem</span><b id="lx-ch-now">0</b><i id="lx-ch-now-bar"></i></div>
-      <div class="lx-chance-row lx-boost"><span id="lx-ch-boost-label">Com esta oferta</span><b id="lx-ch-boost">0</b><i id="lx-ch-boost-bar"></i></div>
-      <p class="lx-chance-x"><strong id="lx-ch-mult">1×</strong><span id="lx-ch-mult-label">mais chances de ganhar</span></p>
-    </div>
-    <div class="lx-ring" id="lx-ring">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="lx-r-track" cx="50" cy="50" r="46"/><circle class="lx-r-fill" cx="50" cy="50" r="46"/></svg>
-      <div class="lx-ring-in"><s id="lx-ring-anchor"></s><b id="lx-ring-price"></b><span id="lx-ring-clock"></span></div>
+    <div class="lx-marquee" id="lx-marquee" aria-hidden="true"><div class="lx-marquee-track" id="lx-marquee-track"></div></div>
+    <div class="lx-meter" id="lx-meter">
+      <span class="lx-beam" aria-hidden="true"></span>
+      <div class="lx-m-row">
+        <div class="lx-m-left">
+          <p class="lx-m-label" id="lx-m-label">Seus números agora</p>
+          <div class="lx-m-num"><b id="lx-m-total">0</b><span class="lx-m-plus" id="lx-m-plus">+0</span></div>
+        </div>
+        <div class="lx-m-right"><s id="lx-m-anchor"></s><span id="lx-m-only">só nesta tela</span><b id="lx-m-price">R$ 0</b></div>
+      </div>
+      <div class="lx-m-bar"><i id="lx-m-bar"></i></div>
+      <div class="lx-m-foot"><span id="lx-m-now"></span><span id="lx-m-mult"></span></div>
     </div>
     <div class="offer-card">
       <p class="offer-section-label">SUA CONDIÇÃO ESPECIAL</p>
@@ -792,7 +785,7 @@
       </div>
 
       <button type="button" class="btn-cta" id="btn-cta">
-        <span id="cta-label">ATIVAR MEU BOOSTER 200X</span>
+        <span class="lx-cta-txt"><span id="cta-label">ATIVAR MEU BOOSTER 200X</span><small id="lx-cta-sub"></small></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M5 12h14M13 6l6 6-6 6"/>
         </svg>
@@ -971,10 +964,10 @@
 
     // 1. Gradiente metálico de base (Aço azul escovado premium)
     var grad = ctx.createLinearGradient(0, 0, w, h);
-    var holo = CONFIG.layout === 'holografica';
+    var holo = CONFIG.layout === 'raspadinha';
     if (holo) {
-      // Folha holográfica: arco-íris suave em tons pastel (modelo Holográfica)
-      ['#c9c3ff', '#ffc3ec', '#c3fbff', '#d8ffc3', '#fff0c3', '#c9c3ff'].forEach(function (c, i, a) { grad.addColorStop(i / (a.length - 1), c); });
+      // Modelo Raspadinha: folha prateada brilhante
+      ['#8d939c', '#e7eaee', '#a3a9b2', '#f5f6f8', '#9aa0a9', '#dfe2e6'].forEach(function (c, i, a) { grad.addColorStop(i / (a.length - 1), c); });
     } else {
       grad.addColorStop(0, CONFIG.foilStart || '#0C2247');
       grad.addColorStop(.5, CONFIG.foilEnd || '#1764FF');
@@ -1018,7 +1011,7 @@
     ctx.translate(w / 2, (h / 2) - 10);
 
     // Ícone de mãozinha SVG elegante desenhado no canvas
-    ctx.strokeStyle = holo ? '#3b2f66' : (CONFIG.textColor || '#FFFFFF');
+    ctx.strokeStyle = holo ? '#3a3f48' : (CONFIG.textColor || '#FFFFFF');
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -1060,7 +1053,7 @@
 
     // Título "RASPE AQUI"
     ctx.font = holo ? '800 15px "Unbounded", sans-serif' : '800 16px "Sora", sans-serif';
-    ctx.fillStyle = holo ? '#2a2150' : (CONFIG.textColor || '#FFFFFF');
+    ctx.fillStyle = holo ? '#2b2f36' : (CONFIG.textColor || '#FFFFFF');
     if (holo) ctx.shadowBlur = 0;
     ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
     ctx.shadowBlur = 8;
@@ -1068,7 +1061,7 @@
 
     // Subtítulo "Deslize o dedo para revelar."
     ctx.font = '500 12px "Inter", sans-serif';
-    ctx.fillStyle = holo ? 'rgba(42, 33, 80, 0.75)' : 'rgba(255, 255, 255, 0.88)';
+    ctx.fillStyle = holo ? 'rgba(40, 44, 52, 0.72)' : 'rgba(255, 255, 255, 0.88)';
     ctx.shadowBlur = holo ? 0 : 6;
     ctx.fillText('Deslize o dedo para revelar.', w / 2, (h / 2) + 42);
 
@@ -1183,6 +1176,8 @@
       $('view-scratch').style.display = 'none';
       var vw = $('view-wheel'); if (vw) vw.classList.remove('on');
       $('view-offer').classList.add('on');
+      clearInterval(lx.timer);
+      faseModelo('oferta');
       iniciarTimerOferta();
       iniciarMedia();
       renderChances(true);
@@ -1229,7 +1224,7 @@
     if (selo) selo.textContent = nome ? 'OFERTA DESBLOQUEADA PARA ' + nome.toUpperCase() : 'OFERTA DESBLOQUEADA';
     // Modelos novos: o nome vai no selo de cima ("Só pra você, Luciano").
     var sobre = $('lx-eyebrow');
-    if (sobre) sobre.textContent = CONFIG.layout ? aplicarNome(CONFIG.eyebrowTemplate || 'Só pra você, {nome}', nome) : '';
+    if (sobre) sobre.textContent = CONFIG.layout && CONFIG.eyebrowTemplate ? aplicarNome(CONFIG.eyebrowTemplate, nome) : '';
   }
 
   function renderSaudacao() {
@@ -1290,6 +1285,7 @@
     var step = 360 / n;
     var cores = [CONFIG.primaryColor || '#1764FF', CONFIG.cardColor || '#0C2247'];
     var winCor = CONFIG.accentColor || '#9FE870';
+    if (CONFIG.layout) { cores = [CONFIG.lxAc, '#15171C']; winCor = CONFIG.lxAc; }
     var colorida = false;
     var paleta = [];
     var ns = 'http://www.w3.org/2000/svg';
@@ -1323,6 +1319,7 @@
       txt.setAttribute('font-weight', '800');
       txt.setAttribute('font-family', "'Sora', sans-serif");
       txt.setAttribute('fill', colorida ? '#FFFFFF' : (seg.is_win ? (CONFIG.buttonText || '#FFFFFF') : (CONFIG.textColor || '#FFFFFF')));
+      if (CONFIG.layout) { txt.setAttribute('fill', (seg.is_win || i % 2 === 0) ? CONFIG.lxOn : '#FFFFFF'); txt.setAttribute('font-family', "'Unbounded', 'Sora', sans-serif"); txt.setAttribute('font-size', n > 8 ? '9' : '10.5'); }
       if (colorida) { txt.setAttribute('stroke', 'rgba(0,0,0,0.35)'); txt.setAttribute('stroke-width', '2.2'); txt.setAttribute('paint-order', 'stroke'); txt.setAttribute('font-size', n > 10 ? '8.5' : '10.5'); txt.setAttribute('font-family', "'Archivo', 'Sora', sans-serif"); }
       txt.textContent = seg.label;
       svg.appendChild(txt);
@@ -1336,7 +1333,6 @@
   }
 
   function girarRoleta() {
-    if (CONFIG.layout === 'slot') { girarSlot(); return; }
     if (wheelSpun) return;
     wheelSpun = true;
     var svg = $('wheel-svg');
@@ -1374,172 +1370,232 @@
       if (vs) vs.style.display = 'none';
       if (vw) vw.classList.add('on');
       construirRoleta();
-      if (CONFIG.layout === 'slot') montarSlot();
     } else {
       if (vw) vw.classList.remove('on');
       if (vs && !revelado) vs.style.display = 'flex';
       if (!revelado && !tocou) renderMetalTexture();
     }
+    prepararMecanicaModelo();
   }
 
   /* ══ MODELOS VISUAIS (theme.layout) ══
-     Pele sobre a mesma página: bilhete · turbo · story · ultima-chance · slot · holografica.
-     Sem modelo (ou "classico"), a página fica como antes. */
-  var MODELOS = ['bilhete', 'turbo', 'story', 'ultima-chance', 'slot', 'holografica'];
+     vsl · stories · roleta · raspadinha · downsell — pele sobre a mesma página (Pix, token, reserva e
+     avisos à rifa não mudam). Sem modelo (ou "classico"), a página fica como antes.
+     Roleta e raspadinha com vídeo: a tela abre com o vídeo grande; quando ele acaba (ou passa o tempo
+     configurado), o vídeo vira uma bolinha no topo e a mecânica destrava. */
+  var MODELOS = ['vsl', 'stories', 'roleta', 'raspadinha', 'downsell'];
+  var MODELOS_ANTIGOS = { bilhete: 'vsl', turbo: 'vsl', story: 'stories', 'ultima-chance': 'downsell', slot: 'roleta', holografica: 'raspadinha' };
+  var FUNDOS = {
+    'grafite':    { bg: '#050607', bgt: '#16191F', sheet: 'rgba(20,22,27,.80)', ink: '#F4F6F8', soft: '#9AA2AE', line: 'rgba(255,255,255,.10)', track: 'rgba(255,255,255,.09)' },
+    'azul-noite': { bg: '#030614', bgt: '#121C44', sheet: 'rgba(14,22,50,.80)', ink: '#F2F5FF', soft: '#98A4CB', line: 'rgba(255,255,255,.11)', track: 'rgba(255,255,255,.10)' },
+    'vinho':      { bg: '#0B0205', bgt: '#2E0C18', sheet: 'rgba(36,10,20,.82)', ink: '#FFF3F5', soft: '#C79DA8', line: 'rgba(255,255,255,.11)', track: 'rgba(255,255,255,.10)' },
+    'roxo':       { bg: '#07030F', bgt: '#241046', sheet: 'rgba(30,14,58,.82)', ink: '#F6F2FF', soft: '#A99CC8', line: 'rgba(255,255,255,.11)', track: 'rgba(255,255,255,.10)' },
+    'claro':      { bg: '#E6E8EC', bgt: '#FFFFFF', sheet: 'rgba(255,255,255,.90)', ink: '#101216', soft: '#5B6370', line: 'rgba(16,18,22,.09)', track: 'rgba(16,18,22,.08)' }
+  };
+  var BOTOES = ['brilho', 'borda-viva', 'pulso', '3d'];
+  var lx = { fase: '', liberarEm: 12, timer: null, liberado: false, bolha: '', temVideo: false };
   function texto(id, valor) { var el = $(id); if (el) el.textContent = valor; }
   function inteiro(n) { return Math.round(Number(n) || 0).toLocaleString('pt-BR'); }
-  function contar(el, ate, sufixo) {
+  function reduzirMovimento() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function contar(el, de, ate, prefixo) {
     if (!el) return;
-    sufixo = sufixo || '';
-    var reduzir = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduzir || isEditorPreview) { el.textContent = inteiro(ate) + sufixo; return; }
-    var t0 = null, dur = 1300;
+    prefixo = prefixo || '';
+    if (reduzirMovimento() || isEditorPreview) { el.textContent = prefixo + inteiro(ate); return; }
+    var t0 = null, dur = 1500;
     function passo(t) {
       if (!t0) t0 = t;
       var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-      el.textContent = inteiro(ate * e) + sufixo;
+      el.textContent = prefixo + inteiro(de + (ate - de) * e);
       if (p < 1) requestAnimationFrame(passo);
     }
     requestAnimationFrame(passo);
   }
+  function corRgb(hex) {
+    var h = String(hex || '').trim().replace('#', '');
+    if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+    if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  // Cor de destaque do modelo (= cor do botão): variações claras/escuras, segunda cor e texto legível.
+  function aplicarCoresModelo(theme) {
+    var st = document.documentElement.style;
+    var base = corRgb(theme.cta_bg) || corRgb(theme.primary_color) || [198, 255, 61];
+    var r = base[0], g = base[1], b = base[2];
+    var mix = function (t, to) { return 'rgb(' + [r, g, b].map(function (c) { return Math.round(c + (to - c) * t); }).join(',') + ')'; };
+    var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    var rr = r / 255, gg = g / 255, bb = b / 255, mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb), d = mx - mn, l = (mx + mn) / 2, h = 0;
+    var s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (d) { h = mx === rr ? ((gg - bb) / d) % 6 : mx === gg ? (bb - rr) / d + 2 : (rr - gg) / d + 4; h *= 60; }
+    st.setProperty('--lx-ac', 'rgb(' + r + ',' + g + ',' + b + ')');
+    st.setProperty('--lx-ach', mix(.38, 255));
+    st.setProperty('--lx-acd', mix(.42, 0));
+    st.setProperty('--lx-ac2', 'hsl(' + Math.round((h + 38 + 360) % 360) + ',' + Math.round(Math.min(1, s + .1) * 100) + '%,' + Math.round(Math.max(.45, Math.min(.65, l)) * 100) + '%)');
+    st.setProperty('--lx-glow', 'rgba(' + r + ',' + g + ',' + b + ',.34)');
+    st.setProperty('--lx-glows', 'rgba(' + r + ',' + g + ',' + b + ',.16)');
+    st.setProperty('--lx-on', lum > 0.6 ? '#0B0C0E' : '#FFFFFF');
+    CONFIG.lxAc = 'rgb(' + r + ',' + g + ',' + b + ')';
+    CONFIG.lxOn = lum > 0.6 ? '#0B0C0E' : '#FFFFFF';
+    var f = FUNDOS[theme.lx_fundo] || FUNDOS[CONFIG.lxFundoPadrao] || FUNDOS.grafite;
+    Object.keys(f).forEach(function (k) { st.setProperty('--lx-' + k, f[k]); });
+    document.documentElement.classList.toggle('lx-claro', f === FUNDOS.claro);
+  }
+  function faseModelo(fase) {
+    lx.fase = fase;
+    if (usaBolha()) texto('lx-balloon-text', fase === 'oferta' ? (CONFIG.bolhaOferta || 'Caiu! Confirma no Pix e os números entram na hora.') : lx.bolha);
+    if (CONFIG.layout) document.documentElement.setAttribute('data-lx-fase', fase);
+    else document.documentElement.removeAttribute('data-lx-fase');
+  }
+  function usaBolha() { return CONFIG.layout === 'roleta' || CONFIG.layout === 'raspadinha'; }
   function aplicarLayout(theme, d) {
-    var modelo = MODELOS.indexOf(theme.layout) !== -1 ? theme.layout : '';
+    var pedido = MODELOS_ANTIGOS[theme.layout] || theme.layout;
+    var modelo = MODELOS.indexOf(pedido) !== -1 ? pedido : '';
+    var mudou = CONFIG.layout !== modelo;
     CONFIG.layout = modelo;
     var html = document.documentElement;
     html.classList.toggle('lx', !!modelo);
     if (modelo) html.setAttribute('data-layout', modelo); else html.removeAttribute('data-layout');
-    CONFIG.eyebrowTemplate = theme.eyebrow_template || 'Só pra você, {nome}';
-    CONFIG.labels = {
-      now: theme.chance_now_label || 'Hoje você tem',
-      boost: theme.chance_boost_label || 'Com esta oferta',
-      mult: theme.chance_mult_label || 'mais chances de ganhar',
-      gauge: theme.gauge_label || 'números com esta oferta'
-    };
-    document.querySelectorAll('.intro-chip-text').forEach(function (el) { el.textContent = theme.intro_chip || 'Compra confirmada'; });
-    texto('timer-label', modelo ? (theme.urgency_label || 'Condição válida por') : 'Tempo para ativar');
-    texto('wheel-note', theme.wheel_note || 'Promoção da campanha. Não vale prêmio em dinheiro.');
-    texto('lx-head-label', theme.ticket_label || 'Bilhete extra');
+    html.setAttribute('data-lx-botao', BOTOES.indexOf(theme.lx_botao) !== -1 ? theme.lx_botao : 'brilho');
+    CONFIG.lxFundoPadrao = { roleta: 'roxo', raspadinha: 'azul-noite', downsell: 'vinho' }[modelo] || 'grafite';
+    if (modelo) aplicarCoresModelo(theme);
+    CONFIG.eyebrowTemplate = theme.eyebrow_template || '';
+    CONFIG.multLabel = theme.chance_mult_label || '';
+    CONFIG.bolhaOferta = theme.lx_bubble_offer || '';
+    var segs = Number(theme.lx_unlock_seconds);
+    lx.liberarEm = isFinite(segs) && theme.lx_unlock_seconds !== '' && theme.lx_unlock_seconds !== undefined ? Math.max(0, Math.min(180, Math.round(segs))) : 12;
+    lx.bolha = theme.lx_bubble_text || (modelo === 'raspadinha' ? 'Raspa aí! O que aparecer vira números na compra que você acabou de fazer.' : 'Gira aí! Todo prêmio vira números na compra que você acabou de fazer.');
+    texto('lx-balloon-text', lx.bolha);
+    texto('lx-lock-title', theme.lx_lock_title || 'Assista ao recado');
     var nomeStory = theme.kicker_label || 'Recado pra você';
     texto('lx-story-name', nomeStory);
     texto('lx-story-ini', (nomeStory.trim().charAt(0) || '★').toUpperCase());
-    ['lx-head', 'lx-story-bar', 'lx-gauge', 'lx-chance', 'lx-ring', 'lx-slot'].forEach(function (id) { var el = $(id); if (el) el.classList.toggle('on', !!modelo); });
-
-    // Preço "de" (riscado): modelo Última chance e no canhoto do Bilhete
+    texto('lx-m-label', theme.lx_meter_label || 'Seus números agora');
+    texto('lx-m-only', theme.lx_price_note || 'só nesta tela');
+    texto('lx-cta-sub', theme.cta_subtext || '');
+    // Faixa de vantagens (Stories)
+    var track = $('lx-marquee-track');
+    if (track) {
+      var itens = String(theme.lx_marquee || 'Pix aprovado na hora|Números somados à sua compra|Sem preencher nada de novo|Oferta única desta tela').split('|').map(function (t) { return t.trim(); }).filter(Boolean).slice(0, 6);
+      track.replaceChildren();
+      itens.concat(itens).forEach(function (t) { var sp = document.createElement('span'); sp.textContent = t; track.appendChild(sp); });
+    }
+    // Preço "de" riscado (opcional)
     var preco = parseFloat(d && d.price !== undefined ? d.price : CONFIG.price) || 0;
     var de = parseFloat(theme.anchor_price) || 0;
-    var ancora = $('offer-anchor');
-    if (ancora) { ancora.textContent = de > preco ? 'de ' + moeda(de) : ''; ancora.classList.toggle('on', de > preco && modelo === 'bilhete'); }
-    texto('lx-ring-anchor', de > preco ? 'de ' + moeda(de) : '');
-    texto('lx-ring-price', moeda(preco));
+    texto('lx-m-anchor', de > preco ? moeda(de) : '');
+    texto('lx-m-price', moeda(preco).replace(',00', ''));
     if (d && d.quota_count !== undefined) CONFIG.quotaCount = Number(d.quota_count) || CONFIG.quotaCount;
-    renderSerial();
+    montarLuzes();
     renderChances(false);
-    if (modelo === 'slot') montarSlot();
+    if (!modelo) { faseModelo(''); return; }
+    if (mudou || !lx.fase) faseModelo(revelado ? 'oferta' : (usaBolha() ? 'jogo' : 'oferta'));
   }
 
-  // Número do bilhete: final do pedido (ou do token do card); sem pedido, as cotas da oferta.
-  function renderSerial() {
-    var ref = String(param(['order_id', 'pedido_id']) || param(['token']) || '').replace(/[^A-Za-z0-9]/g, '');
-    var serial = ref ? ref.slice(-6).toUpperCase() : String(CONFIG.quotaCount || 0).padStart(6, '0');
-    texto('lx-head-serial', 'Nº ' + serial);
+  function montarLuzes() {
+    var box = $('lx-lights');
+    if (!box || box.childNodes.length) return;
+    for (var i = 0; i < 18; i++) {
+      var a = i / 18 * Math.PI * 2, el = document.createElement('i');
+      el.style.left = (50 + 50 * Math.cos(a)).toFixed(2) + '%';
+      el.style.top = (50 + 50 * Math.sin(a)).toFixed(2) + '%';
+      box.appendChild(el);
+    }
   }
 
-  // ══ MEDIDOR DE CHANCES ══ números que o comprador já tem (venda da rifa) × com a oferta.
+  // Antes da roleta/raspadinha: com vídeo, a tela abre no vídeo e a mecânica destrava depois.
+  function prepararMecanicaModelo() {
+    if (!usaBolha() || revelado) return;
+    if (!isEditorPreview && (lx.liberado || lx.fase === 'video')) return;
+    clearInterval(lx.timer);
+    iniciarMedia();
+    lx.liberado = false;
+    if (!lx.temVideo || lx.liberarEm === 0 || isEditorPreview) { liberarMecanica(true); return; }
+    faseModelo('video');
+    ouvirFimVturb();
+    var nome = CONFIG.layout === 'raspadinha' ? 'Sua raspadinha' : 'Sua roleta';
+    var total = lx.liberarEm, resta = total;
+    var sub = $('lx-lock-sub');
+    function desenhar() {
+      if (sub) { sub.replaceChildren(document.createTextNode(nome + ' libera em ')); var st = document.createElement('strong'); st.textContent = String(resta); sub.appendChild(st); sub.appendChild(document.createTextNode('s')); }
+      var bar = $('lx-lock-bar'); if (bar) bar.style.width = ((total - resta) / total * 100) + '%';
+    }
+    desenhar();
+    lx.timer = setInterval(function () {
+      resta--;
+      if (resta <= 0) { liberarMecanica(); return; }
+      desenhar();
+    }, 1000);
+  }
+  // O vídeo encolhe para a bolinha (animação FLIP: o player não é recarregado) e a mecânica aparece.
+  function liberarMecanica(semAnimar) {
+    if (lx.liberado || revelado) return;
+    lx.liberado = true;
+    clearInterval(lx.timer);
+    var palco = $('media-stage');
+    var antes = palco && !semAnimar && !reduzirMovimento() ? palco.getBoundingClientRect() : null;
+    faseModelo('jogo');
+    if (window.upscaleSounds && !semAnimar && upscaleSounds.reveal) upscaleSounds.reveal();
+    if (antes && antes.width) {
+      var depois = palco.getBoundingClientRect();
+      if (depois.width) {
+        palco.style.transition = 'none';
+        palco.style.transformOrigin = '0 0';
+        palco.style.transform = 'translate(' + (antes.left - depois.left) + 'px,' + (antes.top - depois.top) + 'px) scale(' + (antes.width / depois.width) + ',' + (antes.height / depois.height) + ')';
+        void palco.offsetWidth;
+        palco.style.transition = 'transform .75s cubic-bezier(.2,.8,.2,1)';
+        palco.style.transform = '';
+        setTimeout(function () { palco.style.transition = ''; palco.style.transformOrigin = ''; }, 800);
+      }
+    }
+    if (CONFIG.mechanic === 'wheel') construirRoleta();
+    else setTimeout(function () { if (!tocou && !revelado) renderMetalTexture(); }, 30);
+  }
+  window.upscaleLiberarMecanica = liberarMecanica;
+  // Bolinha do vídeo: um toque liga o som do vídeo (arquivo de vídeo; VTurb/YouTube usam o próprio botão).
+  (function () {
+    var palco = $('media-stage');
+    if (!palco) return;
+    palco.addEventListener('click', function () {
+      if (!usaBolha() || lx.fase === 'video') return;
+      var v = palco.querySelector('video');
+      if (v && v.muted) { v.muted = false; v.volume = 1; var p = v.play(); if (p && p.catch) p.catch(function () {}); var b = palco.querySelector('.video-unmute'); if (b) b.remove(); }
+    });
+  })();
+  // VTurb: quando o player expõe eventos, o fim do vídeo também libera a mecânica.
+  function ouvirFimVturb() {
+    var tentativas = 0;
+    var t = setInterval(function () {
+      tentativas++;
+      try {
+        var sp = window.smartplayer && window.smartplayer.instances && window.smartplayer.instances[0];
+        if (sp && typeof sp.on === 'function') { sp.on('ended', function () { if (lx.fase === 'video') liberarMecanica(); }); clearInterval(t); return; }
+      } catch (e) {}
+      if (tentativas > 40 || lx.fase !== 'video') clearInterval(t);
+    }, 500);
+  }
+
+  // ══ MEDIDOR DE NÚMEROS ══ números que o comprador já tem (venda da rifa) × com a oferta.
   // Sem a quantidade da venda, mostra só os números extras da oferta.
   function renderChances(animar) {
-    if (!CONFIG.layout) return;
     var extra = Number(CONFIG.quotaCount) || 0;
     var base = Number(CONFIG.baseQuotas) || 0;
-    var total = base + extra;
-    var temBase = base > 0;
+    var total = base + extra, temBase = base > 0;
+    texto('lx-buy', temBase ? 'Compra aprovada · ' + inteiro(base) + (base === 1 ? ' número' : ' números') : 'Compra aprovada');
+    if (!CONFIG.layout) return;
+    var meter = $('lx-meter');
+    if (meter) meter.classList.toggle('has-base', temBase);
+    texto('lx-m-plus', '+' + inteiro(extra));
     var mult = temBase ? total / base : 0;
     var multTxt = mult >= 10 ? Math.round(mult) + '×' : (Math.round(mult * 10) / 10).toString().replace('.', ',') + '×';
-    var chance = $('lx-chance'), gauge = $('lx-gauge');
-    if (chance) chance.classList.toggle('has-base', temBase);
-    if (gauge) gauge.classList.toggle('has-base', temBase);
-    texto('lx-ch-now-label', CONFIG.labels.now);
-    texto('lx-ch-boost-label', temBase ? CONFIG.labels.boost : 'Números extras com esta oferta');
-    texto('lx-ch-mult-label', CONFIG.labels.mult);
-    texto('lx-ch-mult', multTxt);
-    texto('lx-g-mult', multTxt);
-    texto('lx-g-label', temBase ? CONFIG.labels.gauge : 'números extras com esta oferta');
-    texto('lx-ch-now', inteiro(base));
-    texto('lx-g-now', inteiro(base));
-    var nb = $('lx-ch-now-bar'), bb = $('lx-ch-boost-bar');
-    var alvoBoost = temBase ? total : extra;
-    if (animar) {
-      contar($('lx-ch-boost'), alvoBoost, temBase ? '' : '');
-      contar($('lx-g-num'), alvoBoost, '');
-      if (!temBase) setTimeout(function () { var b = $('lx-ch-boost'); if (b) b.textContent = '+' + inteiro(extra); }, isEditorPreview ? 0 : 1350);
-    } else {
-      texto('lx-ch-boost', temBase ? inteiro(total) : '+' + inteiro(extra));
-      texto('lx-g-num', inteiro(alvoBoost));
-    }
-    // Barras e ponteiro: começam vazios e enchem quando a oferta aparece.
+    texto('lx-m-now', temBase ? inteiro(base) + ' hoje' : '');
+    texto('lx-m-mult', temBase ? multTxt + ' ' + (CONFIG.multLabel || 'mais números no sorteio') : 'números extras no sorteio');
+    var alvo = temBase ? total : extra;
     var cheio = animar || isEditorPreview || $('view-offer').classList.contains('on');
-    if (nb) nb.style.setProperty('--w', cheio && temBase ? Math.max(3, base / total * 100) + '%' : '0%');
-    if (bb) bb.style.setProperty('--w', cheio ? '100%' : '0%');
-    var fill = $('lx-g-fill'), needle = $('lx-g-needle');
-    var frac = cheio ? 0.92 : (temBase ? base / total * 0.92 : 0);
-    if (fill) fill.style.strokeDashoffset = String(283 * (1 - frac));
-    if (needle) needle.style.transform = 'rotate(' + (-90 + 180 * frac) + 'deg)';
-    var ticks = $('lx-g-ticks');
-    if (ticks && !ticks.childNodes.length) {
-      for (var i = 0; i <= 10; i++) {
-        var a = Math.PI - (i / 10) * Math.PI, r1 = 74, r2 = i % 5 === 0 ? 64 : 68;
-        var l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        l.setAttribute('class', 'lx-g-tick');
-        l.setAttribute('x1', (110 + r1 * Math.cos(a)).toFixed(1)); l.setAttribute('y1', (110 - r1 * Math.sin(a)).toFixed(1));
-        l.setAttribute('x2', (110 + r2 * Math.cos(a)).toFixed(1)); l.setAttribute('y2', (110 - r2 * Math.sin(a)).toFixed(1));
-        ticks.appendChild(l);
-      }
-    }
+    if (animar) contar($('lx-m-total'), temBase ? base : 0, alvo);
+    else texto('lx-m-total', inteiro(cheio ? alvo : (temBase ? base : 0)));
+    var bar = $('lx-m-bar');
+    if (bar) bar.style.width = cheio ? '100%' : (temBase ? Math.max(4, base / total * 100) + '%' : '4%');
   }
   window.upscaleRenderChances = renderChances;
-
-  // ══ CAÇA-NÍQUEL ══ três rolos que param nos dígitos das cotas da oferta.
-  var slotGirou = false;
-  function digitosSlot() {
-    var q = String(Math.round(Number(CONFIG.quotaCount) || 0));
-    return q.length <= 3 ? q.padStart(3, '0').split('') : ['★', '★', '★'];
-  }
-  function montarSlot() {
-    if (slotGirou) return;
-    var simbolos = ['7', '★', '3', '9', '★', '1', '5', '7', '0', '★', '8', '2'];
-    var alvo = digitosSlot();
-    document.querySelectorAll('#lx-slot .lx-reel-strip').forEach(function (strip, r) {
-      strip.replaceChildren();
-      var n = 14 + r * 5;
-      for (var i = 0; i < n; i++) {
-        var sp = document.createElement('span');
-        var v = i === 0 ? '★' : (i === n - 1 ? alvo[r] : simbolos[(i * 7 + r * 3) % simbolos.length]);
-        sp.textContent = v; if (v === '★') sp.className = 'sym';
-        strip.appendChild(sp);
-      }
-      strip.style.transition = 'none'; strip.style.transform = 'translateY(0)';
-    });
-  }
-  function girarSlot() {
-    if (slotGirou) return;
-    slotGirou = true; wheelSpun = true;
-    var btn = $('btn-spin'); if (btn) { btn.disabled = true; btn.textContent = 'Girando...'; }
-    var reduzir = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var tempos = reduzir ? [300, 400, 500] : [1700, 2400, 3100];
-    if (window.upscaleSounds) upscaleSounds.spin(tempos[2]);
-    document.querySelectorAll('#lx-slot .lx-reel-strip').forEach(function (strip, r) {
-      var n = strip.children.length, h = strip.children[0] ? strip.children[0].offsetHeight : 104;
-      requestAnimationFrame(function () {
-        strip.style.transition = 'transform ' + tempos[r] + 'ms cubic-bezier(.12,.75,.18,1.02)';
-        strip.style.transform = 'translateY(' + (-(n - 1) * h) + 'px)';
-      });
-    });
-    setTimeout(function () {
-      var slot = $('lx-slot'); if (slot) slot.classList.add('win');
-      texto('lx-slot-caption', '+' + inteiro(CONFIG.quotaCount) + ' números liberados');
-      soltarConfete();
-      setTimeout(revelarOferta, reduzir ? 200 : 1300);
-    }, tempos[2] + 150);
-  }
 
   /* ══ APLICAÇÃO DE CONFIGURAÇÃO DINÂMICA ══ */
   function aplicarDados(d) {
@@ -1762,6 +1818,8 @@
         $('view-scratch').style.display = 'none';
         var vw1 = $('view-wheel'); if (vw1) vw1.classList.remove('on');
         $('view-offer').classList.add('on');
+        faseModelo('oferta');
+        renderChances(false);
         $('step-1').className = 'step-item inactive';
         $('step-2').className = 'step-item active';
         if(d.screen === 'checkout')mostrarCheckoutPreview();
@@ -1793,7 +1851,7 @@
     var el = $('timer-clock');
     el.textContent = ('0' + Math.floor(resta / 60)).slice(-2) + ':' + ('0' + (resta % 60)).slice(-2);
     document.documentElement.style.setProperty('--lx-left', '1');
-    if (typeof texto === 'function') texto('lx-ring-clock', 'válido por mais ' + el.textContent);
+    texto('lx-clock', el.textContent);
     var timer = offerTimer = setInterval(function () {
       resta--;
       if (resta <= 0) {
@@ -1805,7 +1863,7 @@
       var s = ('0' + (resta % 60)).slice(-2);
       el.textContent = m + ':' + s;
       document.documentElement.style.setProperty('--lx-left', String(resta / total));
-      texto('lx-ring-clock', 'válido por mais ' + m + ':' + s);
+      texto('lx-clock', m + ':' + s);
     }, 1000);
   }
 
@@ -1818,6 +1876,11 @@
     if(!/^[a-zA-Z0-9_-]+$/.test(player))player='';
     var source=player?'vturb':CONFIG.videoSrc?'mp4':'none';
     $('offer-intro').hidden = source === 'none';
+    lx.temVideo = source !== 'none';
+    document.documentElement.classList.toggle('lx-video', lx.temVideo);
+    var stage = $('media-stage');
+    function proporcao(r) { if (stage && r > 0) stage.style.setProperty('--lx-ratio', String(r)); }
+    if (player) { var ar = CONFIG.vturbAspectRatio; proporcao(100 / (ar >= 1 && ar <= 400 ? ar : 56.25)); }
     var signature=JSON.stringify([source,player,CONFIG.vturbAccount,scriptUrl,CONFIG.videoSrc,CONFIG.vturbAspectRatio]);
     if(mediaBox.dataset.mediaSignature===signature)return;
     mediaBox.dataset.mediaSignature=signature;
@@ -1847,7 +1910,7 @@
       }
     }else{
       var src=String(CONFIG.videoSrc||'').trim();
-      if(!/^https:\/\//i.test(src)&&!/^\/(uploads|assets)\//.test(src)){mediaBox.classList.add('hidden');$('offer-intro').hidden=true;return;}
+      if(!/^https:\/\//i.test(src)&&!/^\/(uploads|assets)\//.test(src)){mediaBox.classList.add('hidden');$('offer-intro').hidden=true;lx.temVideo=false;document.documentElement.classList.remove('lx-video');return;}
       // YouTube e Vimeo: player oficial em iframe. Demais links: arquivo de vídeo direto.
       var yt=src.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,20})/);
       var vm=src.match(/^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?([0-9]{5,12})/);
@@ -1858,13 +1921,14 @@
         frame.src=yt?'https://www.youtube-nocookie.com/embed/'+yt[1]+'?playsinline=1&rel=0'+(auto?'&autoplay=1&mute=1':''):'https://player.vimeo.com/video/'+vm[1]+'?playsinline=1'+(auto?'&autoplay=1&muted=1':'');
         frame.title='Vídeo da oferta';frame.setAttribute('allow','autoplay; fullscreen; picture-in-picture; encrypted-media');frame.setAttribute('allowfullscreen','');
         frame.style.cssText='width:100%;height:100%;border:0;display:block;';
+        proporcao(yt&&/\/shorts\//.test(src)?9/16:16/9);
         if(yt&&/\/shorts\//.test(src))mediaBox.style.aspectRatio='9 / 16';
         mediaBox.appendChild(frame);
       }else{
         var video=document.createElement('video');video.id='offer-video';video.playsInline=true;video.controls=true;video.muted=true;video.preload='metadata';video.src=src;
         video.style.objectFit='contain';video.style.background='#000';
         // Vídeo em pé (gravado no celular): a moldura segue o formato do arquivo, sem cortar.
-        video.addEventListener('loadedmetadata',function(){if(video.videoWidth&&video.videoHeight){mediaBox.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;if(video.videoHeight>video.videoWidth){mediaBox.style.maxWidth='420px';mediaBox.style.marginLeft='auto';mediaBox.style.marginRight='auto';}}});
+        video.addEventListener('loadedmetadata',function(){if(video.videoWidth&&video.videoHeight){proporcao(video.videoWidth/video.videoHeight);mediaBox.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;if(video.videoHeight>video.videoWidth){mediaBox.style.maxWidth='420px';mediaBox.style.marginLeft='auto';mediaBox.style.marginRight='auto';}}});
         video.addEventListener('error',function(){if(mediaBox.dataset.mediaSignature!==signature)return;var m=document.createElement('p');m.textContent='Não foi possível carregar o vídeo.';m.setAttribute('role','status');mediaBox.appendChild(m);});
         mediaBox.appendChild(video);
         // Autoplay: o vídeo começa sozinho e sem som quando a oferta aparece; um toque liga o som.
@@ -1874,6 +1938,8 @@
           som.addEventListener('click',function(){video.muted=false;video.volume=1;var p=video.play();if(p&&p.catch)p.catch(function(){});som.remove();});
           video.addEventListener('volumechange',function(){if(!video.muted&&som.parentNode)som.remove();});
           video.addEventListener('ended',function(){if(som.parentNode)som.remove();});
+          // Modelos com roleta/raspadinha: o fim do vídeo libera a mecânica na hora.
+          video.addEventListener('ended',function(){if(lx.fase==='video')liberarMecanica();});
           mediaBox.appendChild(som);
           var tocar=video.play();if(tocar&&tocar.catch)tocar.catch(function(){if(som.parentNode)som.textContent='▶ Toque para assistir';});
         }
@@ -2096,6 +2162,9 @@
     $('reserva-ver').hidden = !(dentroDaRifa() || CONFIG.backUrl);
     if (!dentroDaRifa() && CONFIG.backUrl) $('reserva-ver').textContent = 'VER MEUS NÚMEROS NA RIFA';
     $('view-reserva').classList.add('on');
+    clearInterval(lx.timer);
+    faseModelo('reserva');
+    if (CONFIG.layout) soltarConfete();
     try { window.scrollTo(0, 0); } catch (e) {}
   }
   window.upscaleMostrarReserva = mostrarReserva;
@@ -2113,6 +2182,7 @@
   /* ══ CONFETES ══ */
   function soltarConfete() {
     var cores = [CONFIG.primaryColor || '#1764FF', CONFIG.accentColor || '#9FE870', CONFIG.textColor || '#FFFFFF'];
+    if (CONFIG.layout) cores = [CONFIG.lxAc, '#FFFFFF', '#FFD54A', getComputedStyle(document.documentElement).getPropertyValue('--lx-ac2') || CONFIG.lxAc];
     for (var i = 0; i < 45; i++) {
       var s = document.createElement('span');
       s.className = 'cf';

@@ -42,7 +42,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
   <script src="pressel-premium-builder.js?v=2.4" defer></script>
   <script src="landing-enxuta-template.js?v=1" defer></script>
-  <script src="elementor-builder.js?v=4.6" defer></script>
+  <script src="elementor-builder.js?v=4.7" defer></script>
   <script src="list-pagination.js?v=1" defer></script>
 <script src="pages-manager.js?v=6" defer></script>
   <script src="editor-workspace.js?v=6" defer></script>
@@ -1236,16 +1236,40 @@
                       <div style="display:flex; flex-direction:column; gap:12px;">
                         <div>
                           <label class="form-label" for="offer-layout-model">Modelo visual</label>
-                          <select class="form-select" id="offer-layout-model" onchange="aplicarModeloOferta(this.value)">
+                          <select class="form-select" id="offer-layout-model" onchange="aplicarModeloOferta(this.value); mostrarOpcoesModelo();">
                             <option value="classico">Clássico</option>
-                            <option value="bilhete">Bilhete (papel, medidor de chances)</option>
-                            <option value="turbo">Turbo (velocímetro de chances)</option>
-                            <option value="story">Story (vídeo em tela cheia)</option>
-                            <option value="ultima-chance">Última chance (downsell com relógio)</option>
-                            <option value="slot">Caça-níquel</option>
-                            <option value="holografica">Raspadinha holográfica</option>
+                            <option value="vsl">VSL em destaque (vídeo grande + números subindo)</option>
+                            <option value="stories">Stories (vídeo em tela cheia)</option>
+                            <option value="roleta">Roleta com vídeo (vídeo vira bolinha e libera a roleta)</option>
+                            <option value="raspadinha">Raspadinha com vídeo (vídeo vira bolinha e libera a raspadinha)</option>
+                            <option value="downsell">Downsell com anel do tempo</option>
                           </select>
-                          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Aplica cores, textos e mecânica do modelo. Os textos próprios do modelo são editados no Editor de páginas.</div>
+                          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Aplica cores, textos e mecânica do modelo. A cor de destaque é a <b>cor do botão</b> (em Cores). Os demais textos do modelo ficam no Editor de páginas.</div>
+                        </div>
+                        <div id="lx-opcoes" style="display:none; flex-direction:column; gap:12px;">
+                          <div>
+                            <label class="form-label" for="lx-fundo">Fundo do modelo</label>
+                            <select class="form-select" id="lx-fundo" onchange="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              <option value="">Sugerido pelo modelo</option><option value="grafite">Grafite</option><option value="azul-noite">Azul-noite</option><option value="vinho">Vinho</option><option value="roxo">Roxo</option><option value="claro">Claro</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label class="form-label" for="lx-botao">Estilo do botão</label>
+                            <select class="form-select" id="lx-botao" onchange="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              <option value="brilho">Brilho passando</option><option value="borda-viva">Borda viva (luz girando)</option><option value="pulso">Pulso</option><option value="3d">3D (aperta sozinho)</option>
+                            </select>
+                          </div>
+                          <div id="lx-opcoes-video" style="display:none; flex-direction:column; gap:12px;">
+                            <div>
+                              <label class="form-label" for="lx-unlock">Liberar a mecânica depois de (segundos)</label>
+                              <input type="number" class="form-input" id="lx-unlock" min="0" max="180" step="1" value="12" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Com vídeo, a tela abre no vídeo. Quando ele acaba (ou passa esse tempo), o vídeo vira uma bolinha no topo e a roleta/raspadinha destrava. Use 0 para liberar na hora.</div>
+                            </div>
+                            <div>
+                              <label class="form-label" for="lx-bubble">Balão ao lado da bolinha do vídeo</label>
+                              <input type="text" class="form-input" id="lx-bubble" maxlength="120" placeholder="Gira aí! Todo prêmio vira números na sua compra." oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                            </div>
+                          </div>
                         </div>
                         <div>
                           <label class="form-label">Mecânica de revelação</label>
@@ -1715,43 +1739,41 @@
                   <label class="form-label" for="inline-offer-layout" style="display:block;margin-top:12px;">Modelo visual</label>
                   <select id="inline-offer-layout" class="form-select" onchange="aplicarModeloVisual(this.value)">
                     <option value="classico">Clássico</option>
-                    <option value="bilhete">Bilhete (papel, medidor de chances)</option>
-                    <option value="turbo">Turbo (velocímetro de chances)</option>
-                    <option value="story">Story (vídeo em tela cheia)</option>
-                    <option value="ultima-chance">Última chance (downsell com relógio)</option>
-                    <option value="slot">Caça-níquel</option>
-                    <option value="holografica">Raspadinha holográfica</option>
+                    <option value="vsl">VSL em destaque</option>
+                    <option value="stories">Stories (vídeo em tela cheia)</option>
+                    <option value="roleta">Roleta com vídeo</option>
+                    <option value="raspadinha">Raspadinha com vídeo</option>
+                    <option value="downsell">Downsell com anel do tempo</option>
                   </select>
                   <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">Aplica cores, textos e mecânica do modelo. Tudo continua editável abaixo.</p>
-                  <div data-modelo-campos="bilhete turbo story ultima-chance slot holografica" hidden>
-                    <label class="form-label" for="inline-offer-eyebrow_template" style="display:block;margin-top:12px;">Linha do nome (use {nome})</label><input type="text" id="inline-offer-eyebrow_template" class="form-input" maxlength="120" oninput="atualizarOfertaInline('eyebrow_template')">
-                  </div>
-                  <div data-modelo-campos="bilhete turbo story slot holografica" hidden>
-                    <label class="form-label" for="inline-offer-urgency_label" style="display:block;margin-top:12px;">Texto do cronômetro</label><input type="text" id="inline-offer-urgency_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('urgency_label')">
-                  </div>
-                  <div data-modelo-campos="bilhete story slot holografica" hidden>
-                    <label class="form-label" for="inline-offer-chance_now_label" style="display:block;margin-top:12px;">Medidor: números de hoje</label><input type="text" id="inline-offer-chance_now_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_now_label')">
-                    <label class="form-label" for="inline-offer-chance_boost_label" style="display:block;margin-top:12px;">Medidor: números com a oferta</label><input type="text" id="inline-offer-chance_boost_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_boost_label')">
-                    <label class="form-label" for="inline-offer-chance_mult_label" style="display:block;margin-top:12px;">Medidor: texto do multiplicador</label><input type="text" id="inline-offer-chance_mult_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_mult_label')">
+                  <div data-modelo-campos="vsl stories roleta raspadinha downsell" hidden>
+                    <label class="form-label" for="inline-lx-cor" style="display:block;margin-top:12px;">Cor de destaque (botão)</label>
+                    <input type="color" id="inline-lx-cor" class="form-input" oninput="aplicarCorModeloInline(this.value)">
+                    <label class="form-label" for="inline-offer-lx_fundo" style="display:block;margin-top:12px;">Fundo</label>
+                    <select id="inline-offer-lx_fundo" class="form-select" onchange="atualizarOfertaInline('lx_fundo')"><option value="">Sugerido pelo modelo</option><option value="grafite">Grafite</option><option value="azul-noite">Azul-noite</option><option value="vinho">Vinho</option><option value="roxo">Roxo</option><option value="claro">Claro</option></select>
+                    <label class="form-label" for="inline-offer-lx_botao" style="display:block;margin-top:12px;">Estilo do botão</label>
+                    <select id="inline-offer-lx_botao" class="form-select" onchange="atualizarOfertaInline('lx_botao')"><option value="brilho">Brilho passando</option><option value="borda-viva">Borda viva (luz girando)</option><option value="pulso">Pulso</option><option value="3d">3D (aperta sozinho)</option></select>
+                    <label class="form-label" for="inline-offer-lx_meter_label" style="display:block;margin-top:12px;">Medidor: título</label><input type="text" id="inline-offer-lx_meter_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_meter_label')">
+                    <label class="form-label" for="inline-offer-chance_mult_label" style="display:block;margin-top:12px;">Medidor: texto depois do “12×”</label><input type="text" id="inline-offer-chance_mult_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_mult_label')">
+                    <label class="form-label" for="inline-offer-lx_price_note" style="display:block;margin-top:12px;">Texto acima do preço</label><input type="text" id="inline-offer-lx_price_note" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_price_note')">
                     <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">O medidor usa a quantidade de números que a rifa envia na venda. Sem ela, mostra só os números extras.</p>
                   </div>
-                  <div data-modelo-campos="bilhete" hidden>
-                    <label class="form-label" for="inline-offer-ticket_label" style="display:block;margin-top:12px;">Título do bilhete</label><input type="text" id="inline-offer-ticket_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('ticket_label')">
+                  <div data-modelo-campos="roleta raspadinha" hidden>
+                    <label class="form-label" for="inline-offer-lx_unlock_seconds" style="display:block;margin-top:12px;">Liberar a mecânica depois de (segundos)</label><input type="number" id="inline-offer-lx_unlock_seconds" class="form-input" min="0" max="180" step="1" oninput="atualizarOfertaInline('lx_unlock_seconds')">
+                    <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">Com vídeo, a tela abre no vídeo. Quando ele acaba (ou passa esse tempo), o vídeo vira uma bolinha no topo e a mecânica destrava. 0 libera na hora.</p>
+                    <label class="form-label" for="inline-offer-lx_lock_title" style="display:block;margin-top:12px;">Texto enquanto o vídeo toca</label><input type="text" id="inline-offer-lx_lock_title" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_lock_title')">
+                    <label class="form-label" for="inline-offer-lx_bubble_text" style="display:block;margin-top:12px;">Balão da bolinha (antes de girar/raspar)</label><input type="text" id="inline-offer-lx_bubble_text" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_bubble_text')">
+                    <label class="form-label" for="inline-offer-lx_bubble_offer" style="display:block;margin-top:12px;">Balão da bolinha (depois do prêmio)</label><input type="text" id="inline-offer-lx_bubble_offer" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_bubble_offer')">
                   </div>
-                  <div data-modelo-campos="turbo" hidden>
-                    <label class="form-label" for="inline-offer-gauge_label" style="display:block;margin-top:12px;">Texto do velocímetro</label><input type="text" id="inline-offer-gauge_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('gauge_label')">
-                  </div>
-                  <div data-modelo-campos="story" hidden>
+                  <div data-modelo-campos="stories" hidden>
                     <label class="form-label" for="inline-offer-kicker_label" style="display:block;margin-top:12px;">Nome no topo do story</label><input type="text" id="inline-offer-kicker_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('kicker_label')">
+                    <label class="form-label" for="inline-offer-lx_marquee" style="display:block;margin-top:12px;">Faixa de vantagens (separe com |)</label><input type="text" id="inline-offer-lx_marquee" class="form-input" maxlength="240" oninput="atualizarOfertaInline('lx_marquee')">
                   </div>
-                  <div data-modelo-campos="slot holografica" hidden>
-                    <label class="form-label" for="inline-offer-intro_chip" style="display:block;margin-top:12px;">Selo da primeira tela</label><input type="text" id="inline-offer-intro_chip" class="form-input" maxlength="120" oninput="atualizarOfertaInline('intro_chip')">
+                  <div data-modelo-campos="downsell" hidden>
+                    <label class="form-label" for="inline-offer-eyebrow_template" style="display:block;margin-top:12px;">Selo acima do título (use {{nome}})</label><input type="text" id="inline-offer-eyebrow_template" class="form-input" maxlength="120" oninput="atualizarOfertaInline('eyebrow_template')">
                   </div>
-                  <div data-modelo-campos="slot" hidden>
-                    <label class="form-label" for="inline-offer-wheel_note" style="display:block;margin-top:12px;">Aviso abaixo dos rolos</label><input type="text" id="inline-offer-wheel_note" class="form-input" maxlength="120" oninput="atualizarOfertaInline('wheel_note')">
-                  </div>
-                  <div data-modelo-campos="bilhete ultima-chance" hidden>
-                    <label class="form-label" for="inline-offer-anchor_price" style="display:block;margin-top:12px;">Preço "de" riscado (R$)</label><input type="number" id="inline-offer-anchor_price" class="form-input" min="0" step="0.01" oninput="atualizarOfertaInline('anchor_price')">
+                  <div data-modelo-campos="vsl stories downsell" hidden>
+                    <label class="form-label" for="inline-offer-anchor_price" style="display:block;margin-top:12px;">Preço "de" riscado (R$, opcional)</label><input type="number" id="inline-offer-anchor_price" class="form-input" min="0" step="0.01" oninput="atualizarOfertaInline('anchor_price')">
                   </div>
                   <label class="form-label" for="inline-offer-headline_start" style="display:block;margin-top:12px;">Título da raspadinha</label><input type="text" id="inline-offer-headline_start" class="form-input" oninput="atualizarOfertaInline('headline_start')">
                   <label class="form-label" for="inline-offer-headline_highlight" style="display:block;margin-top:12px;">Destaque da raspadinha</label><input type="text" id="inline-offer-headline_highlight" class="form-input" oninput="atualizarOfertaInline('headline_highlight')">
@@ -4895,13 +4917,24 @@
       var campos = { offer_headline_start: 'camp-offer-headline-start', offer_headline_highlight: 'camp-offer-headline-highlight', cta_label: 'camp-cta', cta_subtext: 'camp-cta-subtext', timer_minutes: 'camp-timer-minutes' };
       Object.keys(campos).forEach(function (k) { var el = document.getElementById(campos[k]); if (el && t[k] !== undefined) el.value = t[k]; });
       if (t.mechanic && document.getElementById('mechanic-type')) { document.getElementById('mechanic-type').value = t.mechanic; alternarMecanica(); }
+      var lxCampos = { lx_fundo: 'lx-fundo', lx_botao: 'lx-botao', lx_unlock_seconds: 'lx-unlock', lx_bubble_text: 'lx-bubble' };
+      Object.keys(lxCampos).forEach(function (k) { var el = document.getElementById(lxCampos[k]); if (el && t[k] !== undefined) el.value = t[k]; });
       var extras = {};
-      Object.keys(t).forEach(function (k) { if (!(k in cores) && !(k in campos) && k !== 'mechanic') extras[k] = t[k]; });
+      Object.keys(t).forEach(function (k) { if (!(k in cores) && !(k in campos) && !(k in lxCampos) && k !== 'mechanic') extras[k] = t[k]; });
       window.__extrasModeloOferta = extras;
       marcarEditorAlterado(); sincronizarPreviewEmTempoReal();
     }).catch(function () { showToast('Não foi possível carregar os modelos visuais.', 'error'); });
   }
 
+  var MODELOS_ANTIGOS_HUB = { bilhete: 'vsl', turbo: 'vsl', story: 'stories', 'ultima-chance': 'downsell', slot: 'roleta', holografica: 'raspadinha' };
+  function mostrarOpcoesModelo() {
+    var sel = document.getElementById('offer-layout-model'), box = document.getElementById('lx-opcoes');
+    if (!sel || !box) return;
+    var m = sel.value;
+    box.style.display = m && m !== 'classico' ? 'flex' : 'none';
+    document.getElementById('lx-opcoes-video').style.display = (m === 'roleta' || m === 'raspadinha') ? 'flex' : 'none';
+  }
+  window.mostrarOpcoesModelo = mostrarOpcoesModelo;
   function alternarMecanica() {
     var sel = document.getElementById('mechanic-type');
     var row = document.getElementById('scratch-texture-row');
@@ -5075,6 +5108,13 @@
     };
     // Textos e cores próprios do modelo escolhido agora (os demais ficam como estão salvos).
     if (window.__extrasModeloOferta) Object.assign(theme, window.__extrasModeloOferta);
+    // Opções dos modelos novos (fundo, botão, vídeo antes da mecânica)
+    if (document.getElementById('lx-fundo')) {
+      theme.lx_fundo = document.getElementById('lx-fundo').value;
+      theme.lx_botao = document.getElementById('lx-botao').value;
+      theme.lx_unlock_seconds = Math.max(0, Math.min(180, parseInt(document.getElementById('lx-unlock').value, 10) || 0));
+      theme.lx_bubble_text = document.getElementById('lx-bubble').value.trim();
+    }
 
     return {
       workspace_id: currentWsId || 1,
@@ -5227,7 +5267,14 @@
         document.getElementById('campaign-sound-enabled').checked = t.sound_enabled !== false;
         document.getElementById('campaign-sound-volume').value = Math.round((t.sound_volume === undefined ? .2 : Number(t.sound_volume))*100);
         window.__extrasModeloOferta = null;
-        if (document.getElementById('offer-layout-model')) document.getElementById('offer-layout-model').value = t.layout || 'classico';
+        if (document.getElementById('offer-layout-model')) document.getElementById('offer-layout-model').value = MODELOS_ANTIGOS_HUB[t.layout] || t.layout || 'classico';
+        if (document.getElementById('lx-fundo')) {
+          document.getElementById('lx-fundo').value = t.lx_fundo || '';
+          document.getElementById('lx-botao').value = t.lx_botao || 'brilho';
+          document.getElementById('lx-unlock').value = t.lx_unlock_seconds === undefined ? 12 : t.lx_unlock_seconds;
+          document.getElementById('lx-bubble').value = t.lx_bubble_text || '';
+        }
+        mostrarOpcoesModelo();
         if (t.mechanic && document.getElementById('mechanic-type')) {
           document.getElementById('mechanic-type').value = t.mechanic;
           alternarMecanica();
