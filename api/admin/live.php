@@ -52,7 +52,7 @@ $liveOffers = function () use ($pdo, $targetWsId, $campaignId): array {
     return $out;
 };
 $reload = function () use ($pdo, $targetWsId, $campaignId) { return LiveRoom::forCampaign($pdo, $targetWsId, $campaignId); };
-$respond = function (?string $message = null) use ($reload, $liveOffers, $pdo, $publicBase, $targetWsId) {
+$respond = function (?string $message = null) use ($reload, $liveOffers, $pdo, $publicBase, $targetWsId, $config) {
     $r = $reload();
     // Vendas de cada oferta da live (Pix gerados e pagos)
     $stats = [];
