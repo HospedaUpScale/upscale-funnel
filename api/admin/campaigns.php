@@ -106,7 +106,7 @@ if ($request->method() === 'GET') {
     foreach ($stmtDom->fetchAll(PDO::FETCH_ASSOC) as $dRow) $activeDomains[(int)$dRow['id']] = $dRow['domain'];
     $officialBaseUrl = $baseUrl;
 
-    $formatted = array_map(function($c) use ($officialBaseUrl, $activeDomains, $hasOwnDomain) {
+    $formatted = array_map(function($c) use ($officialBaseUrl, $activeDomains, $hasOwnDomain, $config) {
         $domainId = (int)($c['public_domain_id'] ?? 0);
         $baseUrl = ($domainId && isset($activeDomains[$domainId])) ? 'https://' . $activeDomains[$domainId] : $officialBaseUrl;
         $offerDraft = json_decode($c['offer_draft'] ?? '', true) ?: [];
