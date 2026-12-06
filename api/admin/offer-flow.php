@@ -59,7 +59,7 @@ $offersOf = function () use ($pdo, $targetWsId, $campaignId, $publicBase): array
             'mechanic' => (string)($t['mechanic'] ?? 'scratch'),
             'color' => (string)($t['cta_bg'] ?? ($t['primary_color'] ?? '#1764FF')),
             'has_video' => !empty($t['vturb_embed']) || !empty($t['video_src']),
-            'public_url' => $publicBase . '/o/' . $o['slug'],
+            'public_url' => \App\Support\PrivateAccess::previewUrl($config, $publicBase . '/o/' . $o['slug']),
             'pending' => (function () use ($o, $draft) {
                 // Rascunho com mudanças que ainda não estão na página publicada.
                 if (empty($o['is_published']) || !$draft) return false;

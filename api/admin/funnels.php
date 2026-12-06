@@ -104,7 +104,7 @@ if ($action === 'get_offers') {
         $off['price'] = (float)$off['price'];
         $off['quota_count'] = (int)$off['quota_count'];
         $off['is_published'] = (bool)$off['is_published'];
-        $off['public_url'] = !empty($off['slug']) ? $baseUrl . '/o/' . $off['slug'] : '';
+        $off['public_url'] = !empty($off['slug']) ? \App\Support\PrivateAccess::previewUrl($config, $baseUrl . '/o/' . $off['slug']) : '';
     }
 
     JsonResponse::success(['offers' => $offers]);
