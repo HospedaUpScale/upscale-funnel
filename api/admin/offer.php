@@ -205,7 +205,7 @@ if ($request->method() === 'GET') {
             'slug'                => $slug,
             'is_published'        => $isPublished,
             'published_at'        => $offer['published_at'] ?? null,
-            'public_url'          => $baseUrl . '/o/' . $slug,
+            'public_url'          => \App\Support\PrivateAccess::previewUrl($config, $baseUrl . '/o/' . $slug),
             'has_own_domain'      => \App\Support\PublicUrl::officialDomain($pdo, (int)$targetWsId) !== null,
             'theme'               => $mergedTheme,
             'draft_config'        => $draftConfig,
@@ -340,7 +340,7 @@ if ($request->method() === 'POST') {
             $offerId = (int)$pdo->lastInsertId();
         }
 
-        $publicUrl = getSystemBaseUrl() . '/o/' . $slug;
+        $publicUrl = \App\Support\PrivateAccess::previewUrl($config, getSystemBaseUrl() . '/o/' . $slug);
 
         JsonResponse::send([
             'status'       => 'success',
@@ -384,7 +384,7 @@ if ($request->method() === 'POST') {
             $offerId = (int)$pdo->lastInsertId();
         }
 
-        $publicUrl = getSystemBaseUrl() . '/o/' . $slug;
+        $publicUrl = \App\Support\PrivateAccess::previewUrl($config, getSystemBaseUrl() . '/o/' . $slug);
 
         JsonResponse::send([
             'status'       => 'success',

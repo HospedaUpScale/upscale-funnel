@@ -10,6 +10,8 @@ use App\Live\LiveRoom;
 $slug = strtolower(trim((string)($_GET['live_slug'] ?? '')));
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 if (preg_match('#^/l/([a-z0-9-]+)/?$#i', $path, $m)) $slug = strtolower($m[1]);
+// Domínio do cliente: só abre pelo link da compra (token) ou pela pré-visualização assinada do painel.
+if ($slug !== '') \App\Support\PrivateAccess::guard($pdo, $config, '/l/' . $slug);
 $room = LiveRoom::bySlug($pdo, $slug);
 header('Content-Type: text/html; charset=utf-8');
 if (!$room) {

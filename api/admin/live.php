@@ -65,7 +65,7 @@ $respond = function (?string $message = null) use ($reload, $liveOffers, $pdo, $
         'status' => 'success',
         'message' => $message,
         'room' => ['slug' => $r['slug'], 'title' => $r['title'], 'video' => (string)$r['video'], 'is_live' => (bool)$r['is_live'],
-            'public_url' => $publicBase . '/l/' . $r['slug']],
+            'public_url' => \App\Support\PrivateAccess::previewUrl($config, $publicBase . '/l/' . $r['slug'])],
         'state' => LiveRoom::state($pdo, $r),
         'offers' => $liveOffers(),
         'stats' => $stats,

@@ -138,7 +138,7 @@ if ($request->method() === 'GET') {
                 'quota_count'   => (int)($offerDraft['quota_count'] ?? $c['offer_quotas']),
                 'is_active'     => (bool)$c['offer_is_active'],
                 'checkout_mode' => $c['checkout_mode'],
-                'public_url' => !empty($c['offer_slug']) ? $baseUrl . '/o/' . $c['offer_slug'] : null,
+                'public_url' => !empty($c['offer_slug']) ? \App\Support\PrivateAccess::previewUrl($config, $baseUrl . '/o/' . $c['offer_slug']) : null,
                 'mechanic' => $offerTheme['mechanic'] ?? 'scratch'
             ] : null,
             'funnel'               => $c['funnel_id'] ? [
