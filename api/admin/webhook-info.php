@@ -65,6 +65,8 @@ if ($request->method() === 'POST') {
     // Pix de teste: liga por 24 horas (desliga sozinho) ou desliga na hora.
     if ($action === 'pix_test') {
         $enabled = filter_var($request->all()['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $autoIn = $request->all()['auto_seconds'] ?? null;
+        $auto = 0;
         try {
             if ($enabled) {
                 $until = date('c', strtotime(\App\Support\PixTestMode::enable($pdo, $targetWsId)));
@@ -75,12 +77,24 @@ if ($request->method() === 'POST') {
         } catch (\PDOException $e) {
             JsonResponse::error('Faça o deploy para liberar o Pix de teste (migração 0032).', 503);
         }
+        try {
+            // Desligar zera a confirmação automática; ligar mantém a escolha anterior se não vier nova.
+            if (!$enabled) {
+                \App\Support\PixTestMode::setAuto($pdo, $targetWsId, 0);
+            } elseif ($autoIn !== null) {
+                \App\Support\PixTestMode::setAuto($pdo, $targetWsId, (int)$autoIn);
+            }
+            $auto = \App\Support\PixTestMode::autoSeconds($pdo, $targetWsId);
+        } catch (\PDOException $e) {
+            $auto = 0; // banco ainda sem a migração 0042
+        }
         JsonResponse::send([
             'status'         => 'success',
             'pix_test_until' => $until,
-            'message'        => $enabled
-                ? 'Pix de teste ligado por ' . \App\Support\PixTestMode::HOURS . ' horas. A janela do Pix da oferta mostra "Simular pagamento aprovado".'
-                : 'Pix de teste desligado.',
+            'pix_test_auto'  => $auto,
+            'message'        => !$enabled ? 'Pix de teste desligado.' : ($auto > 0
+                ? 'Pix de teste ligado por ' . \App\Support\PixTestMode::HOURS . ' horas. Todo Pix gerado se confirma sozinho ' . $auto . ' segundos depois.'
+                : 'Pix de teste ligado por ' . \App\Support\PixTestMode::HOURS . ' horas. A janela do Pix da oferta mostra "Simular pagamento aprovado".'),
         ]);
     }
     if ($action !== 'rotate_token') {
@@ -110,6 +124,7 @@ JsonResponse::send([
     'has_own_domain' => $ownDomain !== null,
     'postback_signed' => (string)($config['postback_secret'] ?? '') !== '',
     'pix_test_until' => \App\Support\PixTestMode::untilIso($pdo, $targetWsId),
+    'pix_test_auto' => \App\Support\PixTestMode::autoSeconds($pdo, $targetWsId),
     'base_url'     => $base,
     'endpoints'    => [
         [
