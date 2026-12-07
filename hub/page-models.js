@@ -65,14 +65,14 @@
   function urlPrevia(id) {
     if (id === 'live') return '../live.php?modelo=1';
     if (id === 'blank') return '';
-    return '../modelo.php?layout=' + encodeURIComponent(id) + '&preview=1';
+    return '../modelo.php?layout=' + encodeURIComponent(id);
   }
   function atualizarPrevia() {
     var f = $('pm-prev-frame'), url = urlPrevia(st.sel), blank = $('pm-prev-blank'), load = $('pm-prev-load'), open = $('pm-prev-open');
     if (!f) return;
     blank.hidden = !!url; f.hidden = !url; open.hidden = !url;
     if (!url) { load.hidden = true; return; }
-    open.href = url.replace('&preview=1', '');
+    open.href = url;
     if (f.dataset.src === url) return;
     load.hidden = false; f.dataset.src = url;
     f.onload = function () { load.hidden = true; };

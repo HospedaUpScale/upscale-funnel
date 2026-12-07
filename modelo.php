@@ -17,11 +17,14 @@ $isDown = $layout === 'downsell';
 $title = $isDown ? 'Última chance' : 'Turbine seus números';
 $price = $isDown ? 45.0 : 90.0;
 $quotas = $isDown ? 50 : 110;
+$presetTheme['lx_unlock_seconds'] = 6; // na prévia, a roleta/raspadinha destrava mais rápido
 $theme = OfferTheme::fromInput(['theme' => $presetTheme], [], $title, $price);
 
 $payload = [
     'offer_role' => $isDown ? 'downsell' : 'upsell',
-    'live_url' => '', 'next_url' => '', 'downsell_url' => '',
+    'live_url' => '', 'next_url' => '',
+    // O "não quero" leva à prévia do downsell, como no fluxo real.
+    'downsell_url' => $isDown ? '' : '/o/modelo-downsell',
     'id' => 0,
     'workspace_id' => 0,
     'title' => $title,

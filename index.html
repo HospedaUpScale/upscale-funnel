@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=4">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=5">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -756,6 +756,7 @@
       <div class="offer-badge" id="offer-badge">OFERTA DESBLOQUEADA</div>
       <h1 class="offer-headline"><span id="offer-headline-start">Seu Booster está</span><br><span id="offer-headline-highlight">pronto para ativar.</span></h1>
       <p class="offer-intro" id="offer-intro">Confira os detalhes da sua oferta no vídeo abaixo.</p>
+      <p class="lx-offer-sub" id="lx-offer-sub"></p>
     </div>
     <div class="lx-marquee" id="lx-marquee" aria-hidden="true"><div class="lx-marquee-track" id="lx-marquee-track"></div></div>
     <div class="lx-meter" id="lx-meter">
@@ -873,6 +874,8 @@
   }
 
   var isEditorPreview = param(['preview']) === '1';
+  // Prévia de modelo (/modelo.php, tela "Nova página"): fluxo real na tela, sem Pix de verdade.
+  var isModelo = !!(window.__INITIAL_OFFER_DATA__ && window.__INITIAL_OFFER_DATA__.modelo);
 
   /* ══ IFRAME NA PÁGINA DA RIFA: avisa a altura para o site ajustar o iframe (sem barra de rolagem) ══ */
   (function () {
@@ -1282,12 +1285,19 @@
     var svg = $('wheel-svg');
     if (!svg) return;
     var segs = (CONFIG.wheelSegments && CONFIG.wheelSegments.length) ? CONFIG.wheelSegments : CONFIG.wheelSegments;
+    if (CONFIG.layout && segs && segs.length) {
+      // A fatia vencedora vira a primeira (começa no alto, à direita do ponteiro) e mostra os números da oferta.
+      var w0 = indiceVencedor();
+      if (w0 > 0) { segs = segs.slice(w0).concat(segs.slice(0, w0)); CONFIG.wheelSegments = segs; }
+      var qWin = Number(CONFIG.quotaCount) || 0;
+      if (qWin > 0) segs[0] = { label: '+' + inteiro(qWin), is_win: true };
+    }
     var n = segs.length;
     var cx = 100, cy = 100, r = 100;
     var step = 360 / n;
     var cores = [CONFIG.primaryColor || '#1764FF', CONFIG.cardColor || '#0C2247'];
     var winCor = CONFIG.accentColor || '#9FE870';
-    if (CONFIG.layout) { cores = [CONFIG.lxAc, '#15171C']; winCor = CONFIG.lxAc; }
+    if (CONFIG.layout) { cores = [CONFIG.lxAc, '#15171C']; winCor = null; }
     var colorida = false;
     var paleta = [];
     var ns = 'http://www.w3.org/2000/svg';
@@ -1304,7 +1314,9 @@
       var path = document.createElementNS(ns, 'path');
       path.setAttribute('d', 'M' + cx + ',' + cy + ' L' + x0.toFixed(2) + ',' + y0.toFixed(2) +
         ' A' + r + ',' + r + ' 0 ' + large + ' 1 ' + x1.toFixed(2) + ',' + y1.toFixed(2) + ' Z');
-      path.setAttribute('fill', colorida ? (seg.is_win ? winCor : paleta[i % paleta.length]) : (seg.is_win ? winCor : cores[i % 2]));
+      // Número ímpar de fatias: a última ganha um tom próprio para não encostar na primeira com a mesma cor.
+      var impar = CONFIG.layout && n % 2 === 1 && i === n - 1;
+      path.setAttribute('fill', colorida ? (seg.is_win ? winCor : paleta[i % paleta.length]) : (impar ? '#2A2D36' : (seg.is_win && winCor ? winCor : cores[i % 2])));
       path.setAttribute('stroke', colorida ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.12)');
       path.setAttribute('stroke-width', '0.8');
       svg.appendChild(path);
@@ -1314,14 +1326,16 @@
       var txt = document.createElementNS(ns, 'text');
       txt.setAttribute('x', cx);
       txt.setAttribute('y', cy - r * 0.58);
-      txt.setAttribute('transform', 'rotate(' + rot + ' ' + cx + ' ' + cy + ')');
+      // Fatias da metade de baixo: o rótulo vira 180° para ser lido de pé.
+      var deCabeca = CONFIG.layout && rot > 90 && rot < 270 && !seg.is_win;
+      txt.setAttribute('transform', 'rotate(' + rot + ' ' + cx + ' ' + cy + ')' + (deCabeca ? ' rotate(180 ' + cx + ' ' + (cy - r * 0.58) + ')' : ''));
       txt.setAttribute('text-anchor', 'middle');
       txt.setAttribute('dominant-baseline', 'middle');
       txt.setAttribute('font-size', '11');
       txt.setAttribute('font-weight', '800');
       txt.setAttribute('font-family', "'Sora', sans-serif");
       txt.setAttribute('fill', colorida ? '#FFFFFF' : (seg.is_win ? (CONFIG.buttonText || '#FFFFFF') : (CONFIG.textColor || '#FFFFFF')));
-      if (CONFIG.layout) { txt.setAttribute('fill', (seg.is_win || i % 2 === 0) ? CONFIG.lxOn : '#FFFFFF'); txt.setAttribute('font-family', "'Unbounded', 'Sora', sans-serif"); txt.setAttribute('font-size', n > 8 ? '9' : '10.5'); }
+      if (CONFIG.layout) { txt.setAttribute('fill', i % 2 === 0 && !(n % 2 === 1 && i === n - 1) ? CONFIG.lxOn : '#FFFFFF'); txt.setAttribute('font-family', "'Unbounded', 'Sora', sans-serif"); txt.setAttribute('font-size', n > 8 ? '9' : '10.5'); }
       if (colorida) { txt.setAttribute('stroke', 'rgba(0,0,0,0.35)'); txt.setAttribute('stroke-width', '2.2'); txt.setAttribute('paint-order', 'stroke'); txt.setAttribute('font-size', n > 10 ? '8.5' : '10.5'); txt.setAttribute('font-family', "'Archivo', 'Sora', sans-serif"); }
       txt.textContent = seg.label;
       svg.appendChild(txt);
@@ -1370,7 +1384,7 @@
     var vw = $('view-wheel');
     if (usarRoleta) {
       if (vs) vs.style.display = 'none';
-      if (vw) vw.classList.add('on');
+      if (vw) vw.classList.toggle('on', !revelado);
       construirRoleta();
     } else {
       if (vw) vw.classList.remove('on');
@@ -1477,6 +1491,7 @@
     texto('lx-m-label', theme.lx_meter_label || 'Seus números agora');
     texto('lx-m-only', theme.lx_price_note || 'só nesta tela');
     texto('lx-cta-sub', theme.cta_subtext || '');
+    texto('lx-offer-sub', theme.lx_offer_sub || (modelo === 'downsell' ? 'Última chance: some quando você sair desta tela.' : 'Confirma no Pix e os números entram na compra que você acabou de fazer.'));
     // Faixa de vantagens (Stories)
     var track = $('lx-marquee-track');
     if (track) {
@@ -1593,7 +1608,7 @@
     var mult = temBase ? total / base : 0;
     var multTxt = mult >= 10 ? Math.round(mult) + '×' : (Math.round(mult * 10) / 10).toString().replace('.', ',') + '×';
     texto('lx-m-now', temBase ? inteiro(base) + ' hoje' : '');
-    texto('lx-m-mult', temBase ? multTxt + ' ' + (CONFIG.multLabel || 'mais números no sorteio') : 'números extras no sorteio');
+    texto('lx-m-mult', temBase ? multTxt + ' ' + (CONFIG.multLabel || 'mais números no sorteio') : 'a mais na sua compra');
     var alvo = temBase ? total : extra;
     var cheio = animar || isEditorPreview || $('view-offer').classList.contains('on');
     if (animar) contar($('lx-m-total'), temBase ? base : 0, alvo);
@@ -1624,7 +1639,7 @@
       }
     }
 
-    if (d.quota_count !== undefined) {CONFIG.quotaCount=Number(d.quota_count)||1;$('under-prize').textContent=CONFIG.quotaCount+'X';}
+    if (d.quota_count !== undefined) {CONFIG.quotaCount=Number(d.quota_count)||1;$('under-tag').textContent='Você ganhou';$('under-prize').textContent='+'+inteiro(CONFIG.quotaCount);$('under-sub').textContent=CONFIG.quotaCount===1?'número na sua compra':'números na sua compra';}
 
     if (d.subtitle) {
       CONFIG.subtitle = d.subtitle;
@@ -1684,6 +1699,7 @@
       var alternativeUrl=new URL(alternative,location.origin);
       ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','nome','name','first_name','customer_name','telefone','phone','celular','email','cpf','order_id','pedido_id','id','token','workspace','workspace_id'].forEach(function(key){var value=new URLSearchParams(location.search).get(key);if(value)alternativeUrl.searchParams.set(key,value);});
       decline.href=alternativeUrl.pathname+alternativeUrl.search;
+      if(isModelo)decline.href='/modelo.php?layout=downsell';
       if(!isEditorPreview)decline.onclick=function(){avisarRifa('recusada');};
     }else{decline.hidden=true;decline.removeAttribute('href');}
 
@@ -1893,6 +1909,7 @@
     if(!/^[a-zA-Z0-9_-]+$/.test(player))player='';
     var source=player?'vturb':CONFIG.videoSrc?'mp4':'none';
     $('offer-intro').hidden = source === 'none';
+    if (source === 'none' && isModelo && CONFIG.layout) source = 'modelo';
     lx.temVideo = source !== 'none';
     document.documentElement.classList.toggle('lx-video', lx.temVideo);
     var stage = $('media-stage');
@@ -1904,6 +1921,11 @@
     mediaBox.replaceChildren();
     mediaBox.classList.toggle('hidden',source==='none');
     if(source==='none')return;
+    if(source==='modelo'){
+      var demo=document.createElement('div');demo.className='lx-demo-video';
+      demo.innerHTML='<span class="lx-demo-play" aria-hidden="true"></span><b>Seu vídeo aparece aqui</b><small>VTurb, YouTube ou arquivo de vídeo</small>';
+      mediaBox.appendChild(demo);return;
+    }
     mediaBox.style.aspectRatio='16 / 9';mediaBox.style.maxWidth='';mediaBox.style.marginLeft='';mediaBox.style.marginRight='';
     if(player){
       var smart=/\/v[0-9]+\/player\.js$/.test(scriptUrl);
@@ -1965,11 +1987,11 @@
   }
 
   function mostrarCheckoutPreview(){
-    if(!isEditorPreview)return;
+    if(!isEditorPreview&&!isModelo)return;
     $('step-2').className='step-item inactive';$('step-3').className='step-item active';
     var external=CONFIG.checkoutMode==='external_redirect';
     $('pix-modal-title').textContent=external?'Prévia do checkout externo':'Prévia do pagamento via Pix';
-    $('pix-modal-description').textContent='Demonstração no editor. Nenhuma cobrança foi gerada.';
+    $('pix-modal-description').textContent=isModelo?'Prévia do modelo. Nenhuma cobrança foi gerada.':'Demonstração no editor. Nenhuma cobrança foi gerada.';
     $('pix-qr-img').style.display='none';$('pix-btn-copy').disabled=true;
     $('pix-code-input').value=external?(CONFIG.legacyUrl||'Configure o endereço do checkout'):'QR Code e código Pix aparecem após a ativação na página publicada.';
     $('pix-status-info').textContent='Valor da oferta: '+moeda(CONFIG.price)+' · Apenas demonstração';
@@ -1987,7 +2009,7 @@
 
   $('btn-cta').addEventListener('click', function (e) {
     e.preventDefault();
-    if(isEditorPreview){mostrarCheckoutPreview();return;}
+    if(isEditorPreview||isModelo){mostrarCheckoutPreview();return;}
 
     if (CONFIG.checkoutMode === 'external_redirect' && CONFIG.legacyUrl) {
       window.top.location.href = CONFIG.legacyUrl;

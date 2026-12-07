@@ -19,7 +19,7 @@
 
 /* Peças dos modelos: ocultas no visual clássico */
 .lx-top, .lx-balloon, .lx-lock, .lx-story-bar, .lx-marquee, .lx-meter, .lx-lights, .lx-ring,
-.intro-chip, .lx-note, .lx-eyebrow, .offer-anchor, #lx-cta-sub { display: none; }
+.intro-chip, .lx-note, .lx-eyebrow, .offer-anchor, #lx-cta-sub, .lx-offer-sub { display: none; }
 /* Clássico: o palco do vídeo só aparece com a oferta aberta */
 #rp:not(.offer-mode) > .media-stage, #rp.reserva-mode > .media-stage { display: none; }
 
@@ -44,13 +44,13 @@ html.lx .offer-price-line, html.lx .timer-box, html.lx .cta-subtext, html.lx .of
 
 html.lx #rp, html.lx #rp.offer-mode {
   position: relative; box-sizing: border-box; width: 100%; max-width: 440px; margin: 0 auto;
-  padding: 0 14px 18px; height: 100vh; height: 100dvh; min-height: 560px;
+  padding: 0 14px 12px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; height: 100vh; height: 100dvh; min-height: 560px;
   display: flex; flex-direction: column; align-items: stretch; overflow: hidden; text-align: left;
 }
 html.lx.embutido #rp { height: auto; min-height: 0; overflow: visible; }
 html.lx #rp *, html.lx #rp *::before, html.lx #rp *::after { box-sizing: border-box; }
 html.lx #experience-sound-toggle {
-  position: absolute !important; right: 10px; bottom: 4px; z-index: 8; margin: 0 !important; padding: 4px 9px !important;
+  position: static !important; flex: none; align-self: center; z-index: 8; margin: 10px auto 0 !important; padding: 4px 10px !important;
   font: 700 10.5px var(--lx-text) !important; background: transparent !important; border-color: var(--lx-line) !important; color: var(--lx-soft) !important; opacity: .75;
 }
 
@@ -98,6 +98,9 @@ html.lx .lx-eyebrow:not(:empty) { display: block; margin: 0 0 8px; font-size: 12
 html.lx .offer-headline { margin: 0; font-family: var(--lx-display); font-weight: 900; font-size: clamp(24px, 7.4vw, 32px); line-height: 1.04; letter-spacing: -.045em; color: var(--lx-ink); text-wrap: balance; }
 html.lx #offer-headline-highlight { color: var(--lx-ac); -webkit-text-fill-color: var(--lx-ac); }
 html.lx .offer-intro { display: none !important; margin: 8px 0 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--lx-soft); }
+html.lx .lx-offer-sub:not(:empty) { display: block; margin: 10px 0 0; max-width: 32ch; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--lx-soft); }
+html.lx[data-layout="downsell"] .lx-offer-sub { margin-left: auto; margin-right: auto; text-align: center; }
+html.lx.lx-video[data-layout="vsl"] .lx-offer-sub, html.lx.lx-video[data-layout="stories"] .lx-offer-sub { display: none; }
 
 /* ── Medidor de números (cartão de vidro com feixe de luz na borda) ── */
 html.lx[data-lx-fase="oferta"] .lx-meter { display: block; }
@@ -199,8 +202,8 @@ html.lx[data-layout="stories"].lx-video .view-offer { --lx-ink: #fff; --lx-soft:
 html.lx[data-layout="stories"] .lx-story-bar { display: block; position: absolute !important; z-index: 6 !important; left: 12px; right: 12px; top: 12px; }
 .lx-story-seg { display: flex; gap: 4px; }
 .lx-story-seg i { position: relative; flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .3); overflow: hidden; }
-.lx-story-seg i:first-child { background: #fff; }
-.lx-story-seg i:nth-child(2)::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: left; animation: lx-seg 7s linear infinite; }
+.lx-story-seg i:not(:first-child) { display: none; }
+.lx-story-seg i:first-child::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: left; animation: lx-seg 15s linear forwards; }
 .lx-story-who { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: #fff; }
 .lx-story-avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; padding: 2px; background: conic-gradient(from var(--lx-ang), var(--lx-ac), var(--lx-ac2), #fff, var(--lx-ac)); animation: lx-ang 3s linear infinite; }
 .lx-story-avatar span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #111; border: 2px solid #000; font: 800 13px var(--lx-display); }
@@ -255,12 +258,17 @@ html.lx .wheel-pointer { z-index: 3; filter: drop-shadow(0 4px 6px rgba(0, 0, 0,
 html.lx .wheel-hub { z-index: 2; background: radial-gradient(circle at 35% 30%, var(--lx-ach), var(--lx-ac) 60%, var(--lx-acd)) !important; color: var(--lx-on) !important; border: 0 !important; box-shadow: 0 8px 20px rgba(0, 0, 0, .5), inset 0 2px 0 rgba(255, 255, 255, .5) !important; }
 html.lx .lx-note:not(:empty) { display: block; margin: 8px 0 0; font-size: 11px; color: var(--lx-soft); }
 html.lx #view-scratch { display: flex; flex-direction: column; }
-html.lx .ticket-wrapper { width: 100%; margin: 18px 0 12px; padding: 10px; border-radius: 24px; background: repeating-linear-gradient(45deg, var(--lx-ac) 0 10px, var(--lx-acd) 10px 20px); box-shadow: 0 24px 50px -20px var(--lx-glow); border: 0; }
+html.lx .ticket-wrapper { width: 100%; max-width: none; aspect-ratio: auto; margin: 18px 0 12px; padding: 10px; border-radius: 24px; background: repeating-linear-gradient(45deg, var(--lx-ac) 0 10px, var(--lx-acd) 10px 20px); box-shadow: 0 24px 50px -20px var(--lx-glow); border: 0; }
 html.lx .ticket { width: 100% !important; max-width: none !important; height: min(200px, 26dvh) !important; border-radius: 16px; background: radial-gradient(80% 90% at 50% 50%, #1b1e25, #0b0c10); border: 0; }
 html.lx .under-tag { color: rgba(255, 255, 255, .6); font-family: var(--lx-text); letter-spacing: .14em; }
 html.lx .under-prize { font-family: var(--lx-display); color: var(--lx-ac); text-shadow: 0 0 30px var(--lx-glow); }
 html.lx .under-sub { color: #fff; font-family: var(--lx-display); }
 html.lx .btn-reveal-all { margin: auto auto 0; background: none; border: 0; color: var(--lx-soft); font: 700 13px var(--lx-text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Uma tela por vez: com a oferta (ou a reserva) aberta, a mecânica some */
+html.lx[data-lx-fase="oferta"] #view-scratch, html.lx[data-lx-fase="oferta"] .view-wheel,
+html.lx[data-lx-fase="reserva"] #view-scratch, html.lx[data-lx-fase="reserva"] .view-wheel { display: none !important; }
+html.lx:not([data-lx-fase="oferta"]) .view-offer.on .lx-meter { display: none; }
 
 /* Fase "video": vídeo grande, mecânica travada */
 html.lx[data-lx-fase="video"] #view-scratch, html.lx[data-lx-fase="video"] .view-wheel { display: none !important; }
@@ -367,4 +375,24 @@ html.lx-claro .lx-lights::before { background: linear-gradient(145deg, #4a505c, 
 
 @media (prefers-reduced-motion: reduce) {
   html.lx *, html.lx *::before, html.lx *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Prévia do modelo sem vídeo: mostra onde o vídeo entra */
+.lx-demo-video { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px; text-align: center;
+  background: radial-gradient(70% 50% at 50% 40%, color-mix(in srgb, var(--lx-ac) 22%, #14161c), #07080b 75%); color: #fff; }
+.lx-demo-play { width: 58px; height: 58px; border-radius: 50%; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); position: relative; margin-bottom: 4px; }
+.lx-demo-play::after { content: ""; position: absolute; left: 23px; top: 18px; border-left: 17px solid #fff; border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
+.lx-demo-video b { font: 800 14px/1.2 var(--lx-display); letter-spacing: -.02em; }
+.lx-demo-video small { font-size: 11.5px; font-weight: 700; color: rgba(255, 255, 255, .65); }
+html.lx.lx-video:not([data-lx-fase="video"])[data-layout="roleta"] .lx-demo-video b,
+html.lx.lx-video:not([data-lx-fase="video"])[data-layout="raspadinha"] .lx-demo-video b,
+html.lx.lx-video:not([data-lx-fase="video"]) .lx-demo-video small { display: none; }
+html.lx[data-layout="stories"] .lx-demo-video { justify-content: flex-start; padding-top: 34%; }
+html.lx[data-layout="downsell"] .lx-demo-video b { font-size: 12px; }
+html.lx[data-layout="downsell"] .lx-demo-video small, html.lx[data-layout="downsell"] .lx-demo-play { display: none; }
+/* Celulares baixos: roleta e raspadinha menores para caber tudo sem cortar */
+@media (max-height: 700px) {
+  html.lx .wheel-wrap { width: min(250px, 33dvh, 100%); margin: 14px auto 12px; }
+  html.lx .ticket { height: min(170px, 24dvh) !important; }
+  html.lx .lx-note:not(:empty) { margin-top: 4px; }
 }

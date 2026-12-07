@@ -295,7 +295,7 @@ html,body{margin:0;height:100%;color:var(--ink);font-family:Manrope,system-ui,sa
     }
     $('wait').hidden = true; $('offer').hidden = false;
     $('cta').hidden = false; $('cta').disabled = !B.token;
-    $('note').hidden = !!B.token; $('note').textContent = 'Para comprar, entre pela página da sua compra na rifa.';
+    $('note').hidden = !!B.token; $('note').textContent = B.demo ? 'Prévia do modelo: o comprador vê esta sala depois do Pix.' : 'Para comprar, entre pela página da sua compra na rifa.';
     if (nova) { reanimar($('card')); reanimar($('cta')); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); }
     clearInterval(tick); tick = setInterval(relogio, 500); relogio();
   }
