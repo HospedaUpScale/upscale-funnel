@@ -2,7 +2,7 @@
 
 /* ─── Tela Nova página ─── */
 #view-new-page.active { display: block; padding-bottom: 96px; }
-.pm-wrap { max-width: 1180px; margin: 0 auto; }
+.pm-wrap { max-width: 1440px; margin: 0 auto; }
 .pm-back { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; padding: 4px 0; margin-bottom: 14px; }
 .pm-back:hover { color: var(--text-main); }
 .pm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
@@ -144,3 +144,32 @@
 /* Editor de páginas em HTML: sem as etapas antigas (raspadinha/oferta/checkout) e sem os títulos de grupo no menu recolhido */
 html[data-ui="novo"] body.in-editor #builder-funnel-stages { display: none !important; }
 html[data-ui="novo"] body.in-editor .nav-group-label { display: none !important; }
+
+/* Celular da prévia, ao lado dos modelos */
+.pm-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+.pm-preview { position: sticky; top: 16px; margin-top: 34px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 16px; border-radius: var(--radius-xl);
+  background: var(--ds-card, var(--bg-surface)); border: 1px solid var(--border-light); box-shadow: var(--ds-shadow-card, var(--shadow-sm)); -webkit-backdrop-filter: var(--ds-blur, none); backdrop-filter: var(--ds-blur, none); }
+.pm-preview-head { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pm-preview-head strong { font-size: 14px; color: var(--text-main); }
+.pm-preview-head a { font-size: 12px; color: var(--ds-link, var(--primary)); text-decoration: none; }
+.pm-preview-head a[hidden] { display: none; }
+.pm-device { position: relative; width: 273px; height: 578px; padding: 9px; border-radius: 44px; background: #05070d;
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.06), 0 30px 60px -24px rgba(0,0,0,.9); }
+.pm-device-notch { position: absolute; top: 15px; left: 50%; width: 82px; height: 22px; margin-left: -41px; border-radius: 12px; background: #000; z-index: 3; }
+.pm-device-screen { position: relative; width: 255px; height: 560px; border-radius: 36px; overflow: hidden; background: #0b0d10; }
+.pm-device-screen iframe { position: absolute; top: 0; left: 0; width: 390px; height: 856px; border: 0; transform: scale(.6539); transform-origin: top left; background: #0b0d10; }
+.pm-device-screen iframe[hidden] { display: none; }
+.pm-device-load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #A3AECF; background: #0b0d10; z-index: 2; }
+.pm-device-load[hidden] { display: none; }
+.pm-device-blank { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; background: #0d1530; color: #F5F7FF; }
+.pm-device-blank[hidden] { display: none; }
+.pm-device-blank span { font: 800 30px var(--font-mono, monospace); color: #8A9DF7; }
+.pm-device-blank small { color: #A3AECF; font-size: 12px; }
+.pm-preview-note { margin: 0; font-size: 11.5px; color: var(--text-subtle); text-align: center; line-height: 1.45; }
+.pm-models .pm-grid { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); }
+@media (max-width: 1180px) {
+  .pm-body { grid-template-columns: minmax(0, 1fr); }
+  .pm-preview { position: static; margin-top: 0; }
+}
+@media (max-width: 640px) { .pm-preview { padding: 14px 10px; } }
+@media (max-width: 640px) { .pm-models .pm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

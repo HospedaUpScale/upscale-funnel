@@ -53,6 +53,32 @@
     return '<div class="pm-phone pm-phone-' + esc(layout) + '" aria-hidden="true"><div class="pm-phone-in">' + corpo + '</div></div>';
   }
 
+  /* ─── Celular com a página real do modelo escolhido ─── */
+  function previa() {
+    return '<aside class="pm-preview" aria-label="Prévia no celular"><div class="pm-preview-head"><strong>Como fica no celular</strong>' +
+      '<a id="pm-prev-open" href="#" target="_blank" rel="noopener">Abrir em tela cheia ↗</a></div>' +
+      '<div class="pm-device"><div class="pm-device-notch"></div><div class="pm-device-screen"><iframe id="pm-prev-frame" title="Prévia do modelo no celular" loading="lazy"></iframe>' +
+      '<div class="pm-device-blank" id="pm-prev-blank" hidden><span>&lt;/&gt;</span><strong>Página em HTML</strong><small>Você monta do zero no editor de código.</small></div>' +
+      '<div class="pm-device-load" id="pm-prev-load">Carregando prévia…</div></div></div>' +
+      '<p class="pm-preview-note">Página real do modelo com dados de exemplo. Pode tocar: girar, raspar e avançar.</p></aside>';
+  }
+  function urlPrevia(id) {
+    if (id === 'live') return '../live.php?modelo=1';
+    if (id === 'blank') return '';
+    return '../modelo.php?layout=' + encodeURIComponent(id) + '&preview=1';
+  }
+  function atualizarPrevia() {
+    var f = $('pm-prev-frame'), url = urlPrevia(st.sel), blank = $('pm-prev-blank'), load = $('pm-prev-load'), open = $('pm-prev-open');
+    if (!f) return;
+    blank.hidden = !!url; f.hidden = !url; open.hidden = !url;
+    if (!url) { load.hidden = true; return; }
+    open.href = url.replace('&preview=1', '');
+    if (f.dataset.src === url) return;
+    load.hidden = false; f.dataset.src = url;
+    f.onload = function () { load.hidden = true; };
+    f.src = url;
+  }
+
   /* ═════════════ Tela "Nova página" ═════════════ */
   function montarTela() {
     var pane = $('view-new-page');
@@ -64,11 +90,12 @@
       { titulo: 'Ao vivo', sub: 'Quem compra cai na sua live depois do Pix.', ids: ['live'] },
       { titulo: 'Livre', sub: 'Página em HTML para qualquer outro uso.', ids: ['blank'] }
     ];
-    var html = '<div class="pm-wrap">' +
+    var html = '<div class="pm-wrap pm-body"><div class="pm-models">' +
       '<button type="button" class="pm-back" onclick="voltarNovaPagina()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Voltar</button>' +
       '<div class="pm-head"><div><span class="pm-eyebrow">Nova página</span><h1>Escolha o modelo</h1>' +
       '<p>Páginas que o comprador vê depois de pagar as cotas. Saem no domínio do cliente e só abrem pelo link da compra.</p></div>' +
-      '<label class="pm-camp"><span>Campanha</span><select id="pm-campanha" class="form-select" onchange="pmTrocarCampanha(this.value)"><option value="">Carregando…</option></select></label></div>';
+      '<label class="pm-camp"><span>Campanha</span><select id="pm-campanha" class="form-select" onchange="pmTrocarCampanha(this.value)"><option value="">Carregando…</option></select></label></div>' +
+      '';
     grupos.forEach(function (g) {
       html += '<section class="pm-group"><h2>' + esc(g.titulo) + '</h2><p>' + esc(g.sub) + '</p><div class="pm-grid">';
       g.ids.forEach(function (id) {
@@ -81,7 +108,7 @@
       });
       html += '</div></section>';
     });
-    html += '</div><div class="pm-foot"><div><span>Modelo escolhido</span><strong id="pm-sel-nome">—</strong><small id="pm-aviso" role="status"></small></div>' +
+    html += '</div>' + previa() + '</div><div class="pm-foot"><div><span>Modelo escolhido</span><strong id="pm-sel-nome">—</strong><small id="pm-aviso" role="status"></small></div>' +
       '<div class="pm-foot-act"><button type="button" class="btn-secondary" onclick="voltarNovaPagina()">Cancelar</button>' +
       '<button type="button" class="btn-primary" id="pm-criar" onclick="pmCriar()">Criar página</button></div></div>';
     pane.innerHTML = html;
@@ -96,6 +123,7 @@
     $('pm-sel-nome').textContent = m ? m.nome : '—';
     $('pm-criar').textContent = st.sel === 'live' ? 'Abrir a Live' : 'Criar página';
     $('pm-aviso').textContent = '';
+    atualizarPrevia();
   }
 
   function carregarCampanhas() {
