@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=5">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=7">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -1913,7 +1913,8 @@
     lx.temVideo = source !== 'none';
     document.documentElement.classList.toggle('lx-video', lx.temVideo);
     var stage = $('media-stage');
-    function proporcao(r) { if (stage && r > 0) stage.style.setProperty('--lx-ratio', String(r)); }
+    // Vídeo deitado (16:9) e vídeo em pé (9:16) usam arranjos diferentes de tela.
+    function proporcao(r) { if (stage && r > 0) { stage.style.setProperty('--lx-ratio', String(r)); document.documentElement.classList.toggle('lx-horizontal', r > 1); } }
     if (player) { var ar = CONFIG.vturbAspectRatio; proporcao(100 / (ar >= 1 && ar <= 400 ? ar : 56.25)); }
     var signature=JSON.stringify([source,player,CONFIG.vturbAccount,scriptUrl,CONFIG.videoSrc,CONFIG.vturbAspectRatio]);
     if(mediaBox.dataset.mediaSignature===signature)return;
@@ -1923,7 +1924,7 @@
     if(source==='none')return;
     if(source==='modelo'){
       var demo=document.createElement('div');demo.className='lx-demo-video';
-      demo.innerHTML='<span class="lx-demo-play" aria-hidden="true"></span><b>Seu vídeo aparece aqui</b><small>VTurb, YouTube ou arquivo de vídeo</small>';
+      demo.innerHTML='<span class="lx-demo-play" aria-hidden="true"></span><b>Seu vídeo do VTurb aparece aqui</b><small>em pé (9:16) ou deitado (16:9)</small>';
       mediaBox.appendChild(demo);return;
     }
     mediaBox.style.aspectRatio='16 / 9';mediaBox.style.maxWidth='';mediaBox.style.marginLeft='';mediaBox.style.marginRight='';

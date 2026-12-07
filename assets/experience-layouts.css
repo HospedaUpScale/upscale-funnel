@@ -396,3 +396,32 @@ html.lx[data-layout="downsell"] .lx-demo-video small, html.lx[data-layout="downs
   html.lx .ticket { height: min(170px, 24dvh) !important; }
   html.lx .lx-note:not(:empty) { margin-top: 4px; }
 }
+
+/* ── Vídeo deitado (16:9): o vídeo fica no alto e o título ocupa o espaço de baixo ── */
+html.lx.lx-video.lx-horizontal[data-layout="vsl"] .media-stage,
+html.lx.lx-video.lx-horizontal[data-layout="stories"] .media-stage,
+html.lx.lx-video.lx-horizontal[data-layout="roleta"][data-lx-fase="video"] .media-stage,
+html.lx.lx-video.lx-horizontal[data-layout="raspadinha"][data-lx-fase="video"] .media-stage {
+  position: relative; inset: auto; flex: 0 0 auto; margin: 58px 0 0; border-radius: 20px; aspect-ratio: var(--lx-ratio); container-type: normal; overflow: hidden;
+}
+html.lx.lx-video.lx-horizontal[data-layout="stories"] .media-stage { margin-top: 84px; }
+html.lx.lx-video.lx-horizontal[data-layout="vsl"] .media-box,
+html.lx.lx-video.lx-horizontal[data-layout="stories"] .media-box,
+html.lx.lx-video.lx-horizontal[data-layout="roleta"][data-lx-fase="video"] .media-box,
+html.lx.lx-video.lx-horizontal[data-layout="raspadinha"][data-lx-fase="video"] .media-box {
+  position: relative !important; left: auto; top: auto; transform: none; width: 100% !important;
+}
+html.lx.lx-video.lx-horizontal[data-layout="stories"] #rp::after { display: none; }
+html.lx.lx-video.lx-horizontal[data-layout="vsl"] .view-offer.on, html.lx.lx-video.lx-horizontal[data-layout="stories"] .view-offer.on { flex: 1 1 auto; margin-top: 0; }
+html.lx.lx-video.lx-horizontal[data-layout="vsl"] .offer-hero, html.lx.lx-video.lx-horizontal[data-layout="stories"] .offer-hero { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; }
+html.lx.lx-video.lx-horizontal[data-layout="vsl"] .lx-offer-sub, html.lx.lx-video.lx-horizontal[data-layout="stories"] .lx-offer-sub { display: block; }
+html.lx.lx-video.lx-horizontal[data-layout="vsl"] .lx-meter { margin-top: 14px; }
+html.lx.lx-video.lx-horizontal[data-layout="roleta"][data-lx-fase="video"] .media-stage,
+html.lx.lx-video.lx-horizontal[data-layout="raspadinha"][data-lx-fase="video"] .media-stage { margin-top: auto; }
+html.lx.lx-video.lx-horizontal[data-lx-fase="video"] .lx-lock { margin-bottom: auto; }
+
+/* Stories com vídeo em pé: sombra no alto para o nome e o tempo ficarem legíveis */
+html.lx[data-layout="stories"].lx-video:not(.lx-horizontal) #rp::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 130px; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .6), transparent);
+}
