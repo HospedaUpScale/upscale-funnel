@@ -413,7 +413,7 @@
   function abrirComunidade() {
     selecionar(null); st.sel = null; st.edit = null;
     var c = Object.assign({ enabled: false, group_url: '', group_name: 'Comunidade VIP', headline: '{nome}, você ganhou acesso à Comunidade VIP',
-      prize_label: 'Sorteio exclusivo', prize: 'iPhone 18 Pro Max', subtitle: 'Só para quem está no grupo', button: 'Entrar no grupo VIP', messages: '', members: 2847, timer_minutes: 10, image_url: '', auto_seconds: 0 }, st.flow.community || {});
+      prize_label: 'Concorra a um', prize: 'iPhone 18 Pro Max', subtitle: 'Sorteio exclusivo para quem está no grupo', button: 'Entrar no grupo VIP', messages: '', members: 2847, timer_minutes: 10, image_url: '', auto_seconds: 0 }, st.flow.community || {});
     var campo = function (id, rot, v, extra) { return '<label>' + rot + '<input type="text" id="ofb-c-' + id + '" value="' + esc(v) + '"' + (extra || '') + '></label>'; };
     $('ofb-insp').innerHTML =
       '<div class="ofb-insp-h"><div><small>Depois da última oferta</small><b>Comunidade VIP</b></div><button class="ofb-btn ghost" type="button" data-c-act="fechar">✕</button></div>' +
@@ -421,9 +421,9 @@
         '<label class="ofb-check"><input type="checkbox" id="ofb-c-enabled"' + (c.enabled ? ' checked' : '') + '> <span><b>Ligar a página da Comunidade VIP</b><br>Pagou ou recusou a última oferta: o comprador cai na página verde e entra no grupo.</span></label>' +
         campo('group_url', 'Link do grupo (WhatsApp)', c.group_url, ' placeholder="https://chat.whatsapp.com/..."') +
         campo('group_name', 'Nome do grupo', c.group_name, ' maxlength="80"') +
-        campo('headline', 'Título ({nome} = nome do comprador)', c.headline, ' maxlength="160"') +
-        '<div class="ofb-g2">' + campo('prize_label', 'Selo acima do prêmio', c.prize_label, ' maxlength="80"') + campo('prize', 'Prêmio', c.prize, ' maxlength="80"') + '</div>' +
-        campo('subtitle', 'Frase abaixo do prêmio', c.subtitle, ' maxlength="220"') +
+        campo('headline', 'Frase acima do título ({nome} = nome do comprador)', c.headline, ' maxlength="160"') +
+        '<div class="ofb-g2">' + campo('prize_label', 'Título (antes do prêmio)', c.prize_label, ' maxlength="80"') + campo('prize', 'Prêmio (em destaque)', c.prize, ' maxlength="80"') + '</div>' +
+        campo('subtitle', 'Frase abaixo do título', c.subtitle, ' maxlength="220"') +
         campo('button', 'Texto do botão', c.button, ' maxlength="60"') +
         '<div class="ofb-g2"><label>Membros no grupo<input type="number" id="ofb-c-members" min="0" value="' + Number(c.members || 0) + '"></label>' +
         '<label>Convite expira em (min)<input type="number" id="ofb-c-timer_minutes" min="0" max="120" value="' + Number(c.timer_minutes || 0) + '"></label></div>' +
