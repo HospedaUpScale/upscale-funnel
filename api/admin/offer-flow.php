@@ -72,6 +72,12 @@ $offersOf = function () use ($pdo, $targetWsId, $campaignId, $publicBase, $confi
     return $out;
 };
 
+// Link de prévia da Comunidade VIP (abre no domínio do cliente sem precisar de compra)
+$communityUrlOf = function (?array $flow) use ($config, $publicBase): string {
+    if (!$flow || empty($flow['community_slug'])) return '';
+    return \App\Support\PrivateAccess::previewUrl($config, $publicBase . '/g/' . $flow['community_slug']);
+};
+
 if ($request->method() === 'GET') {
     $flow = OfferFlow::load($pdo, $targetWsId, $campaignId);
     $offers = $offersOf();
@@ -82,9 +88,10 @@ if ($request->method() === 'GET') {
             if ($o['role'] === 'upsell' && !$up) $up = $o['id'];
             if ($o['role'] === 'downsell' && !$down) $down = $o['id'];
         }
-        $flow = ['id' => 0, 'campaign_id' => $campaignId, 'steps' => $up ? [['upsell' => $up, 'downsell' => $down]] : [], 'no_repeat' => true, 'is_active' => false];
+        $flow = ['id' => 0, 'campaign_id' => $campaignId, 'steps' => $up ? [['upsell' => $up, 'downsell' => $down]] : [], 'no_repeat' => true, 'is_active' => false,
+            'community' => \App\Campaigns\Community::defaults(), 'community_slug' => ''];
     }
-    JsonResponse::send(['status' => 'success', 'flow' => $flow, 'offers' => $offers, 'max_steps' => OfferFlow::MAX_STEPS,
+    JsonResponse::send(['status' => 'success', 'flow' => $flow, 'offers' => $offers, 'max_steps' => OfferFlow::MAX_STEPS, 'community_url' => $communityUrlOf($flow),
         'campaign' => ['id' => (int)$campaign['id'], 'title' => (string)$campaign['title']]]);
 }
 
@@ -113,7 +120,21 @@ if ($action === 'save') {
         $pdo->prepare('INSERT INTO offer_flows (workspace_id, campaign_id, steps, no_repeat, is_active) VALUES (?, ?, ?, ?, ?)')
             ->execute([$targetWsId, $campaignId, $json, $noRepeat, $isActive]);
     }
-    JsonResponse::send(['status' => 'success', 'message' => 'Fluxo salvo.', 'flow' => OfferFlow::load($pdo, $targetWsId, $campaignId)]);
+    // Comunidade VIP no fim do fluxo (página verde com o link do grupo)
+    if (is_array($input['community'] ?? null)) {
+        $current = OfferFlow::load($pdo, $targetWsId, $campaignId);
+        $community = \App\Campaigns\Community::sanitize($input['community'], $current['community'] ?? []);
+        $cslug = (string)($current['community_slug'] ?? '');
+        if ($cslug === '') $cslug = 'vip-' . bin2hex(random_bytes(5));
+        try {
+            $pdo->prepare('UPDATE offer_flows SET community = ?, community_slug = ? WHERE workspace_id = ? AND campaign_id = ?')
+                ->execute([json_encode($community, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $cslug, $targetWsId, $campaignId]);
+        } catch (\PDOException $e) {
+            JsonResponse::error('O servidor ainda não tem a atualização da Comunidade VIP. Faça a implantação e tente de novo.', 500);
+        }
+    }
+    $saved = OfferFlow::load($pdo, $targetWsId, $campaignId);
+    JsonResponse::send(['status' => 'success', 'message' => 'Fluxo salvo.', 'flow' => $saved, 'community_url' => $communityUrlOf($saved)]);
 }
 
 if ($action === 'create_offer') {

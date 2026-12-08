@@ -246,6 +246,14 @@ if ($offerFlow) {
 // Sala da live no ar: depois do Pix (e no fim do fluxo) o comprador vai para a live.
 $liveUrl = \App\Live\LiveRoom::urlIfLive($pdo, (int)$offer['workspace_id'], !empty($offer['campaign_id']) ? (int)$offer['campaign_id'] : null, trim((string)$request->get('token', '')));
 if ($liveUrl !== '' && $downsellUrl === '' && ($offerFlow || ($offer['offer_role'] ?? 'upsell') === 'downsell')) $downsellUrl = $liveUrl;
+// Fim do fluxo com a Comunidade VIP ligada: pagou ou recusou a última oferta → página do grupo.
+if ($offerFlow) {
+    $communityUrl = \App\Campaigns\Community::urlFor($offerFlow, isset($flowCard) && $flowCard ? $flowToken : '');
+    if ($communityUrl !== '') {
+        if ($nextUrl === '') $nextUrl = $communityUrl;
+        if ($downsellUrl === '') $downsellUrl = $communityUrl;
+    }
+}
 
 $payloadForHtml = [
     'offer_role'          => (string)($offer['offer_role'] ?? 'upsell'),
