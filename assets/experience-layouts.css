@@ -835,3 +835,38 @@ html.lx[data-layout="raspadinha"] .ticket.ganhou .under-tag::after { content: " 
 @keyframes lx-scr-glow { to { filter: brightness(1.08) saturate(1.2); transform: scale(1.03); } }
 /* Headline sobre o vídeo: destaque clareado para não sumir no azul */
 html.lx.lx-palco #rp #offer-headline-highlight { color: color-mix(in srgb, var(--lx-ac) 40%, #fff); -webkit-text-fill-color: color-mix(in srgb, var(--lx-ac) 40%, #fff); }
+
+/* ══ Cartão do Booster de vidro com destaques (feedback de 08/12, 20:43) ══
+   Vidro de verdade (o vídeo aparece borrado atrás), com tinta escura só o bastante para ler,
+   borda de luz na cor do botão, título brilhante e faixa do preço em destaque. */
+html.lx.lx-palco #rp .lx-booster {
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--lx-ac) 26%, transparent), transparent 60%),
+    linear-gradient(165deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .06) 45%, rgba(4, 8, 22, .42));
+  -webkit-backdrop-filter: blur(22px) saturate(1.6) brightness(.85); backdrop-filter: blur(22px) saturate(1.6) brightness(.85);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .32), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -24px 40px -20px rgba(0, 0, 0, .35),
+    0 24px 50px -16px rgba(0, 0, 0, .55), 0 0 46px -10px var(--lx-glow);
+}
+html.lx.lx-palco #rp .lx-booster::before { padding: 2px; background: conic-gradient(from var(--lx-ang), transparent 0 50%, var(--lx-ac2) 66%, #fff 76%, var(--lx-ac) 84%, transparent 96%); }
+html.lx.lx-palco #rp .lx-bst-rays { opacity: .22; }
+/* Selo em destaque: pílula sólida na cor do botão */
+html.lx.lx-palco #rp .lx-bst-tag { background: var(--lx-ac); color: var(--lx-on); box-shadow: 0 6px 18px -6px var(--lx-glow); }
+/* Título branco brilhante com contorno de luz */
+html.lx.lx-palco #rp .lx-bst-title {
+  font-size: clamp(28px, 8.6vw, 36px);
+  background-image: linear-gradient(100deg, #fff 0%, #fff 34%, var(--lx-ach) 46%, #fff 58%, #fff 100%);
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .25)) drop-shadow(0 0 18px var(--lx-glow));
+}
+html.lx.lx-palco #rp .lx-bst-nums { color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .45); }
+html.lx.lx-palco #rp .lx-bst-nums em { display: inline-block; padding: 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, .92); color: #0b1020; text-shadow: none; font-size: 16px; }
+html.lx.lx-palco #rp .lx-bst-chance { background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); text-shadow: none; }
+/* Faixa do preço: lado do preço em vidro escuro, lado da economia em destaque sólido */
+html.lx.lx-palco #rp .lx-bst-deal { background: rgba(3, 7, 20, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+html.lx.lx-palco #rp .lx-bst-save { background: linear-gradient(160deg, #fff, var(--lx-ach) 30%, var(--lx-ac) 75%); color: var(--lx-on); }
+html.lx-claro.lx-palco #rp .lx-bst-save, html.lx.lx-palco #rp .lx-bst-save b { text-shadow: none; }
+/* Economia sempre em destaque, mesmo quando a cor do botão é igual à do degradê */
+html.lx.lx-palco #rp .lx-bst-save { background: linear-gradient(170deg, #ffffff, #eef2ff); color: #0b1020; }
+html.lx.lx-palco #rp .lx-bst-save span { color: #3b4256; opacity: 1; }
+html.lx.lx-palco #rp .lx-bst-save b { color: #0b1020; }
+html.lx.lx-palco #rp .lx-bst-save i { background: var(--lx-ac); color: var(--lx-on); box-shadow: 0 4px 12px -4px var(--lx-glow); }
