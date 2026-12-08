@@ -412,8 +412,8 @@
   /* ═════════════ Comunidade VIP (fim do fluxo) ═════════════ */
   function abrirComunidade() {
     selecionar(null); st.sel = null; st.edit = null;
-    var c = Object.assign({ enabled: false, group_url: '', group_name: 'Comunidade VIP', headline: '{nome}, você acabou de ganhar acesso à nossa Comunidade VIP',
-      prize_label: 'Sorteio exclusivo valendo um', prize: 'iPhone 18 Pro Max', subtitle: '', button: 'ENTRAR NA COMUNIDADE VIP', messages: '', members: 2847, timer_minutes: 10, image_url: '', auto_seconds: 0 }, st.flow.community || {});
+    var c = Object.assign({ enabled: false, group_url: '', group_name: 'Comunidade VIP', headline: '{nome}, você ganhou acesso à Comunidade VIP',
+      prize_label: 'Sorteio exclusivo', prize: 'iPhone 18 Pro Max', subtitle: 'Só para quem está no grupo', button: 'Entrar no grupo VIP', messages: '', members: 2847, timer_minutes: 10, image_url: '', auto_seconds: 0 }, st.flow.community || {});
     var campo = function (id, rot, v, extra) { return '<label>' + rot + '<input type="text" id="ofb-c-' + id + '" value="' + esc(v) + '"' + (extra || '') + '></label>'; };
     $('ofb-insp').innerHTML =
       '<div class="ofb-insp-h"><div><small>Depois da última oferta</small><b>Comunidade VIP</b></div><button class="ofb-btn ghost" type="button" data-c-act="fechar">✕</button></div>' +
@@ -422,10 +422,9 @@
         campo('group_url', 'Link do grupo (WhatsApp)', c.group_url, ' placeholder="https://chat.whatsapp.com/..."') +
         campo('group_name', 'Nome do grupo', c.group_name, ' maxlength="80"') +
         campo('headline', 'Título ({nome} = nome do comprador)', c.headline, ' maxlength="160"') +
-        '<div class="ofb-g2">' + campo('prize_label', 'Texto antes do prêmio', c.prize_label, ' maxlength="80"') + campo('prize', 'Prêmio', c.prize, ' maxlength="80"') + '</div>' +
+        '<div class="ofb-g2">' + campo('prize_label', 'Selo acima do prêmio', c.prize_label, ' maxlength="80"') + campo('prize', 'Prêmio', c.prize, ' maxlength="80"') + '</div>' +
         campo('subtitle', 'Frase abaixo do prêmio', c.subtitle, ' maxlength="220"') +
         campo('button', 'Texto do botão', c.button, ' maxlength="60"') +
-        '<label>Mensagens que aparecem no grupo (uma por linha)<textarea id="ofb-c-messages" rows="4" maxlength="800">' + esc(c.messages) + '</textarea></label>' +
         '<div class="ofb-g2"><label>Membros no grupo<input type="number" id="ofb-c-members" min="0" value="' + Number(c.members || 0) + '"></label>' +
         '<label>Convite expira em (min)<input type="number" id="ofb-c-timer_minutes" min="0" max="120" value="' + Number(c.timer_minutes || 0) + '"></label></div>' +
         campo('image_url', 'Foto do prêmio (opcional, link da Mídia)', c.image_url, ' placeholder="/uploads/... ou https://..."') +
@@ -437,7 +436,7 @@
   }
   function salvarComunidade() {
     var v = function (k) { var el = $('ofb-c-' + k); return el ? (el.type === 'checkbox' ? el.checked : el.value) : ''; };
-    var com = {}; ['enabled', 'group_url', 'group_name', 'headline', 'prize_label', 'prize', 'subtitle', 'button', 'messages', 'members', 'timer_minutes', 'image_url', 'auto_seconds'].forEach(function (k) { com[k] = v(k); });
+    var com = {}; ['enabled', 'group_url', 'group_name', 'headline', 'prize_label', 'prize', 'subtitle', 'button', 'members', 'timer_minutes', 'image_url', 'auto_seconds'].forEach(function (k) { com[k] = v(k); });
     if (com.enabled && !/^https:\/\//i.test(String(com.group_url).trim())) { toast('Coloque o link do grupo (começa com https://).', 'error'); return; }
     var btn = document.querySelector('#ofb-insp [data-c-act="salvar"]'); if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
     var body = { workspace_id: ws(), campaign_id: st.campanha, steps: st.flow.steps, no_repeat: st.flow.no_repeat !== false, is_active: !!st.flow.is_active, community: com };
