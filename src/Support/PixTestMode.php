@@ -8,10 +8,14 @@ use PDO;
  * Pix de teste por workspace: enquanto ligado, a janela do Pix da oferta mostra o botão
  * "Simular pagamento aprovado", que liquida o Pix pelo mesmo caminho de um pagamento real
  * (cotas, eventos e aviso upsell.quotas_paid para a rifa). Desliga sozinho depois de HOURS horas.
+ * Opcional: confirmação automática alguns segundos depois de gerar o Pix (AUTO_OPTIONS), para testar
+ * o fluxo inteiro sem clicar em nada.
  */
 class PixTestMode
 {
     public const HOURS = 24;
+    /** Segundos aceitos para a confirmação automática (0 = só pelo botão). */
+    public const AUTO_OPTIONS = [0, 5, 15, 30];
 
     /** Horário em que o modo de teste desliga, ou null se estiver desligado. */
     public static function until(PDO $pdo, int $workspaceId): ?string
@@ -52,6 +56,29 @@ class PixTestMode
     public static function disable(PDO $pdo, int $workspaceId): void
     {
         $pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$workspaceId]);
+    }
+
+    /** Segundos até confirmar sozinho (0 = desligado ou só pelo botão). Só vale com o modo de teste ligado. */
+    public static function autoSeconds(PDO $pdo, int $workspaceId): int
+    {
+        if (!self::active($pdo, $workspaceId)) {
+            return 0;
+        }
+        try {
+            $st = $pdo->prepare('SELECT pix_test_auto_seconds FROM workspaces WHERE id = ?');
+            $st->execute([$workspaceId]);
+            $s = (int)$st->fetchColumn();
+        } catch (\PDOException $e) {
+            return 0; // banco ainda sem a migração 0042
+        }
+        return in_array($s, self::AUTO_OPTIONS, true) ? $s : 0;
+    }
+
+    public static function setAuto(PDO $pdo, int $workspaceId, int $seconds): int
+    {
+        $seconds = in_array($seconds, self::AUTO_OPTIONS, true) ? $seconds : 0;
+        $pdo->prepare('UPDATE workspaces SET pix_test_auto_seconds = ? WHERE id = ?')->execute([$seconds ?: null, $workspaceId]);
+        return $seconds;
     }
 
     /** Pix gerado pelo gateway de demonstração (sem cobrança real que o gateway confirme sozinho). */

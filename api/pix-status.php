@@ -30,6 +30,25 @@ if (!$order || (int)$order['workspace_id'] !== $workspace->id) {
 $currentStatus = $tx['status'];
 $now = time();
 
+// Pix de teste com confirmação automática: passado o tempo escolhido no painel, o Pix de demonstração
+// é liquidado pelo mesmo caminho de um pagamento real (cotas, eventos e aviso à rifa).
+// A troca de 'pending' para 'paid' é atômica: duas consultas ao mesmo tempo não liquidam duas vezes.
+if ($currentStatus === 'pending' && \App\Support\PixTestMode::isTestTransaction($tx)) {
+    $auto = \App\Support\PixTestMode::autoSeconds($pdo, $workspace->id);
+    // Hora de criação tirada do vencimento (os dois saem do PHP, no mesmo fuso; o created_at vem do banco).
+    $vence = !empty($tx['expires_at']) ? strtotime((string)$tx['expires_at']) : 0;
+    $criado = $vence > 0 ? $vence - (int)($config['pix']['expiry_minutes'] ?? 15) * 60 : 0;
+    if ($auto > 0 && $criado > 0 && $now - $criado >= $auto && ($vence === 0 || $now < $vence)) {
+        $claim = $pdo->prepare("UPDATE transactions SET status = 'paid', paid_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'");
+        $claim->execute([$txId]);
+        if ($claim->rowCount() === 1) {
+            \App\Support\PaymentSettlement::settle($pdo, $config, $order, $tx, 'pix_test', ['simulated' => true, 'auto' => true]);
+            $tx = $txRepo->find($txId) ?: $tx;
+            $currentStatus = $tx['status'];
+        }
+    }
+}
+
 // 1. If already paid
 if ($currentStatus === 'paid') {
     // Reserva das cotas extras para o card mostrar (quantidade e números que a rifa reservou).

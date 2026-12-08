@@ -3235,8 +3235,16 @@
               <h3 class="card-title-clean">Pix de teste</h3>
               <span class="badge badge-neutral" id="pix-test-badge" style="font-size:11px;">Desligado</span>
             </div>
-            <p class="card-subtitle-clean" style="margin-bottom:12px;">Para testar o fluxo inteiro sem pagar: com o Pix de teste ligado, a janela do Pix da oferta mostra o botão <strong>Simular pagamento aprovado</strong>. Ele confirma o Pix pelo mesmo caminho de um pagamento real, inclusive o aviso de cotas pagas para a rifa. Desliga sozinho em 24 horas. <strong>Desligue antes de vender de verdade</strong>: enquanto ligado, qualquer pessoa com o link consegue simular o pagamento.</p>
+            <p class="card-subtitle-clean" style="margin-bottom:12px;">Para testar o fluxo inteiro sem pagar: com o Pix de teste ligado, a janela do Pix da oferta mostra o botão <strong>Simular pagamento aprovado</strong>. Ele confirma o Pix pelo mesmo caminho de um pagamento real, inclusive o aviso de cotas pagas para a rifa. Com a confirmação <strong>sozinha</strong>, todo Pix gerado se paga sozinho depois dos segundos escolhidos, sem clicar em nada. Desliga sozinho em 24 horas. <strong>Desligue antes de vender de verdade</strong>: enquanto ligado, qualquer pessoa com o link consegue simular o pagamento.</p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <label style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text-muted);">Confirmação
+                <select class="form-select" id="pix-test-auto" style="min-height:34px; width:auto;" onchange="mudarAutoPixTeste(this.value)">
+                  <option value="0">Pelo botão na oferta</option>
+                  <option value="5">Sozinha em 5 segundos</option>
+                  <option value="15">Sozinha em 15 segundos</option>
+                  <option value="30">Sozinha em 30 segundos</option>
+                </select>
+              </label>
               <button type="button" class="btn-primary" id="pix-test-on" onclick="alternarPixTeste(true)">Ligar por 24 horas</button>
               <button type="button" class="btn-secondary" id="pix-test-off" onclick="alternarPixTeste(false)" hidden>Desligar agora</button>
               <span id="pix-test-until" style="font-size:12px; color:var(--text-muted);"></span>
@@ -6921,7 +6929,7 @@
       webhooksCarregadosWs = data.workspace_id;
       var sb = document.getElementById('postback-sign-badge');
       if (sb) { sb.textContent = data.postback_signed ? 'Assinado (POSTBACK_SECRET)' : 'Retorno automático pela venda'; sb.className = 'badge ' + (data.postback_signed ? 'badge-success' : 'badge-neutral'); }
-      mostrarPixTeste(data.pix_test_until || null);
+      mostrarPixTeste(data.pix_test_until || null, data.pix_test_auto || 0);
       box.innerHTML = (data.endpoints || []).map(function(ep) {
         var queryUrl = ep.auth_query || '';
         var copyQuery = queryUrl ? `<button type="button" class="btn-secondary" style="font-size:12px; padding:6px 10px;" onclick="copiarUrlComToken('${queryUrl.replace(/'/g, "\\'")}')">Copiar URL com ?token=</button>` : '';
@@ -6962,13 +6970,15 @@
   }
 
   // Pix de teste: liga por 24 horas ou desliga. O estado vem do servidor (webhook-info).
-  function mostrarPixTeste(ate) {
+  function mostrarPixTeste(ate, auto) {
     var badge = document.getElementById('pix-test-badge');
+    var sel = document.getElementById('pix-test-auto');
+    if (sel && auto !== undefined) sel.value = String(auto || 0);
     var on = document.getElementById('pix-test-on'), off = document.getElementById('pix-test-off');
     var info = document.getElementById('pix-test-until');
     if (!badge) return;
     var ligado = !!ate;
-    badge.textContent = ligado ? 'LIGADO' : 'Desligado';
+    badge.textContent = ligado ? (Number(auto) > 0 ? 'LIGADO · AUTOMÁTICO' : 'LIGADO') : 'Desligado';
     badge.className = 'badge ' + (ligado ? 'badge-warning' : 'badge-neutral');
     on.textContent = ligado ? 'Renovar por 24 horas' : 'Ligar por 24 horas';
     off.hidden = !ligado;
@@ -6981,13 +6991,19 @@
   function alternarPixTeste(ligar) {
     apiFetch('../api/admin/webhook-info.php?workspace_id=' + (currentWsId || 1), {
       method: 'POST',
-      body: JSON.stringify({ action: 'pix_test', enabled: ligar, workspace_id: currentWsId || 1 })
+      body: JSON.stringify({ action: 'pix_test', enabled: ligar, auto_seconds: Number((document.getElementById('pix-test-auto') || {}).value || 0), workspace_id: currentWsId || 1 })
     })
     .then(function(d) {
       showToast(d.message || (d.status === 'success' ? 'Pronto.' : 'Não foi possível alterar o Pix de teste.'), d.status === 'success' ? (ligar ? 'warning' : 'success') : 'error');
-      if (d.status === 'success') mostrarPixTeste(d.pix_test_until || null);
+      if (d.status === 'success') mostrarPixTeste(d.pix_test_until || null, d.pix_test_auto || 0);
     })
     .catch(function(e) { showToast('Erro: ' + e.message, 'error'); });
+  }
+
+  // Trocar a confirmação com o modo ligado já salva (e renova as 24 horas); desligado, vale na próxima vez que ligar.
+  function mudarAutoPixTeste(v) {
+    var ligado = !document.getElementById('pix-test-off').hidden;
+    if (ligado) alternarPixTeste(true);
   }
 
   // Copia a URL já com o token real (o token só aparece logo depois de gerado).
