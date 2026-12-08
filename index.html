@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=11">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=13">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -840,22 +840,32 @@
 </div>
 
 <!-- DIALOG MODAL PIX NATIVO -->
-<dialog class="pix-dialog" id="pix-modal">
-  <button class="pix-close-btn" id="pix-close-btn" type="button">×</button>
-  <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(23, 100, 255, 0.15); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; color: var(--primary-color);">
-    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></svg>
+<dialog class="pix-dialog pxv2" id="pix-modal" aria-labelledby="pix-modal-title">
+  <span class="px-grab" aria-hidden="true"></span>
+  <button class="pix-close-btn" id="pix-close-btn" type="button" aria-label="Fechar">×</button>
+  <div class="px-head">
+    <span class="px-status"><i aria-hidden="true"></i><span id="pix-status-info">Aguardando pagamento</span></span>
+    <p class="px-label" id="pix-modal-title">Total a pagar</p>
+    <p class="px-amount" id="px-amount">R$ 0,00</p>
+    <p class="px-item" id="pix-modal-description"></p>
   </div>
-  <h2 id="pix-modal-title" style="font-family: var(--font-heading); font-size: 20px; font-weight: 800; margin-bottom: 6px;">Pague via Pix</h2>
-  <p id="pix-modal-description" style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">Escaneie o QR Code ou copie a chave Pix abaixo</p>
-
-  <img id="pix-qr-img" src="" alt="QR Code Pix" style="width: 180px; height: 180px; margin: 0 auto 12px; display: block; background: #fff; padding: 6px; border-radius: 8px;" />
-
-  <div class="pix-input-box">
-    <input type="text" id="pix-code-input" class="pix-input" readonly value="" />
-    <button type="button" class="pix-btn-copy" id="pix-btn-copy">COPIAR</button>
-  </div>
-
-  <p style="font-size: 12px; color: var(--accent-color); font-weight: 600;" id="pix-status-info">Aguardando confirmação do pagamento...</p>
+  <div class="px-exp" id="px-exp-box"><span>O código expira em <b id="px-exp">15:00</b></span><div class="px-exp-bar"><i id="px-exp-bar"></i></div></div>
+  <button type="button" class="pix-btn-copy px-copy" id="pix-btn-copy">
+    <svg class="px-ico-copy" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+    <svg class="px-ico-ok" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+    <span id="px-copy-txt">Copiar código Pix</span>
+  </button>
+  <input type="text" id="pix-code-input" class="pix-input px-code" readonly value="" aria-label="Código Pix copia e cola" />
+  <ol class="px-steps">
+    <li><b>1</b><span>Toque em <strong>Copiar código Pix</strong></span></li>
+    <li><b>2</b><span>No app do seu banco, escolha <strong>Pix Copia e Cola</strong></span></li>
+    <li><b>3</b><span>Pague. Seus números entram <strong>na hora</strong>, sem fazer mais nada</span></li>
+  </ol>
+  <details class="px-qr" id="px-qr">
+    <summary>Pagar com QR Code <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <img id="pix-qr-img" src="" alt="QR Code Pix" />
+    <p>Abra o app do banco no outro celular e aponte a câmera.</p>
+  </details>
 
   <!-- Pix de teste (ligado no painel): simula o pagamento pelo mesmo caminho de um pagamento real -->
   <div class="pix-teste" id="pix-teste" hidden>
@@ -863,9 +873,8 @@
     <button type="button" class="pix-teste-btn" id="pix-teste-btn">✓ Simular pagamento aprovado</button>
     <p class="pix-teste-msg" id="pix-teste-msg" role="status"></p>
   </div>
+  <p class="px-safe"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8H4v-8a2 2 0 0 1 2-2h1zm2 0h6V7a3 3 0 0 0-6 0v3z"/></svg> Pagamento seguro via Pix · confirmação automática</p>
 </dialog>
-
-<!-- DIALOG MODAL PAGAMENTO CONFIRMADO -->
 <dialog class="pix-dialog" id="pix-paid-modal">
   <div style="width: 52px; height: 52px; border-radius: 50%; background: rgba(16, 185, 129, 0.2); display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; color: var(--accent-color);">
     <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
@@ -1256,7 +1265,7 @@
       iniciarTimerOferta();
       iniciarMedia();
       renderChances(true);
-    }, direto ? 0 : (CONFIG.layout === 'raspadinha' ? 1500 : 600));
+    }, direto ? 0 : (CONFIG.layout === 'raspadinha' ? 2800 : 600));
   }
 
   /* ══ NOME DO COMPRADOR + SAUDAÇÃO PERSONALIZADA ══ */
@@ -2140,7 +2149,7 @@
         if(yt&&/\/shorts\//.test(src))mediaBox.style.aspectRatio='9 / 16';
         mediaBox.appendChild(frame);
       }else{
-        var video=document.createElement('video');video.id='offer-video';video.playsInline=true;video.controls=true;video.muted=true;video.preload='metadata';video.src=src;
+        var video=document.createElement('video');video.id='offer-video';video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');video.controls=!CONFIG.layout;video.muted=true;video.preload='auto';video.src=src;
         video.style.objectFit='contain';video.style.background='#000';
         // Vídeo em pé (gravado no celular): a moldura segue o formato do arquivo, sem cortar.
         video.addEventListener('loadedmetadata',function(){if(video.videoWidth&&video.videoHeight){proporcao(video.videoWidth/video.videoHeight);mediaBox.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;if(video.videoHeight>video.videoWidth){mediaBox.style.maxWidth='420px';mediaBox.style.marginLeft='auto';mediaBox.style.marginRight='auto';}}});
@@ -2156,7 +2165,15 @@
           // Modelos com roleta/raspadinha: o fim do vídeo libera a mecânica na hora.
           video.addEventListener('ended',function(){if(lx.fase==='video')liberarMecanica();});
           mediaBox.appendChild(som);
-          var tocar=video.play();if(tocar&&tocar.catch)tocar.catch(function(){if(som.parentNode)som.textContent='▶ Toque para assistir';});
+          // Se a pessoa já tocou na página (raspou/girou), tenta começar COM som; o navegador recusando, segue sem som.
+          var tocouAntes=!!(navigator.userActivation&&navigator.userActivation.hasBeenActive);
+          var semSom=function(){video.muted=true;var t2=video.play();if(t2&&t2.catch)t2.catch(function(){if(som.parentNode)som.textContent='▶ Toque para assistir';});};
+          if(tocouAntes){video.muted=false;video.volume=1;var t1=video.play();if(t1&&t1.then)t1.then(function(){if(som.parentNode)som.remove();},semSom);else semSom();}
+          else semSom();
+          // Qualquer toque na tela também dá o play (celular em modo economia bloqueia o automático).
+          document.addEventListener('pointerdown',function(){if(video.paused&&!video.ended){var t3=video.play();if(t3&&t3.catch)t3.catch(function(){});}},{passive:true});
+          // Nos modelos, um toque no vídeo liga o som (sem a barra de controles por cima).
+          if(CONFIG.layout)video.addEventListener('click',function(){if(video.muted){video.muted=false;video.volume=1;}if(video.paused)video.play();});
         }
       }
     }
@@ -2168,15 +2185,49 @@
     var external=CONFIG.checkoutMode==='external_redirect';
     $('pix-modal-title').textContent=external?'Prévia do checkout externo':'Prévia do pagamento via Pix';
     $('pix-modal-description').textContent=isModelo?'Prévia do modelo. Nenhuma cobrança foi gerada.':'Demonstração no editor. Nenhuma cobrança foi gerada.';
+    prepararModalPix(null);
     $('pix-qr-img').style.display='none';$('pix-btn-copy').disabled=true;
-    $('pix-code-input').value=external?(CONFIG.legacyUrl||'Configure o endereço do checkout'):'QR Code e código Pix aparecem após a ativação na página publicada.';
-    $('pix-status-info').textContent='Valor da oferta: '+moeda(CONFIG.price)+' · Apenas demonstração';
+    $('pix-code-input').value=external?(CONFIG.legacyUrl||'Configure o endereço do checkout'):'00020126580014br.gov.bcb.pix0136-exemplo-do-codigo-pix-aparece-aqui';
+    $('pix-status-info').textContent='Apenas demonstração';
     $('pix-modal').showModal();
   }
   if(isEditorPreview){
     $('decline-offer').addEventListener('click',function(e){e.preventDefault();window.parent.parent.postMessage({type:'upscale:edit-downsell'},location.origin);});
     var editFields={'scratch-title-start':'headline_start','highlight-booster':'headline_highlight','main-subtitle':'subtitle_text','wheel-title-start':'wheel_heading','wheel-highlight':'wheel_highlight','wheel-subtitle':'wheel_subtitle','offer-title':'title','offer-subtitle':'subtitle','offer-price':'price','offer-headline-start':'offer_headline_start','offer-headline-highlight':'offer_headline_highlight','cta-subtext':'cta_subtext'};
     Object.keys(editFields).forEach(function(id){var el=$(id);if(!el)return;el.style.cursor='text';el.title='Clique para editar este conteúdo';el.addEventListener('click',function(){var target=window.parent.parent;target.postMessage({type:'upscale:edit-offer-field',field:editFields[id]},window.location.origin);});});
+  }
+
+  /* ══ MODAL DO PIX: valor em destaque, copiar em 1 toque, passos e QR Code recolhido no celular ══ */
+  var pixExpTimer = null;
+  function prepararModalPix(pix) {
+    texto('px-amount', moeda(parseFloat(CONFIG.price) || 0));
+    var titulo = CONFIG.boosterTitulo || CONFIG.title || 'Sua oferta';
+    var q = Number(CONFIG.quotaCount) || 0;
+    texto('pix-modal-description', titulo + (q ? ' · +' + inteiro(q) + (q === 1 ? ' número' : ' números') : ''));
+    texto('pix-modal-title', 'Total a pagar');
+    texto('pix-status-info', 'Aguardando pagamento');
+    var btn = $('pix-btn-copy'); btn.disabled = false; btn.classList.remove('copied'); texto('px-copy-txt', 'Copiar código Pix');
+    $('pix-qr-img').style.display = '';
+    var qr = $('px-qr');
+    if (qr) qr.open = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    // Contagem até o código expirar (expires_at do servidor; sem ele, 15 minutos)
+    clearInterval(pixExpTimer);
+    var fim = 0, agora = Date.now();
+    if (pix && pix.expires_at) {
+      var bruto = String(pix.expires_at).replace(' ', 'T');
+      [Date.parse(bruto), Date.parse(bruto + 'Z')].forEach(function (t) { if (!fim && isFinite(t) && t - agora > 30000 && t - agora < 3600000) fim = t; });
+    }
+    if (!fim) fim = agora + 15 * 60000;
+    var total = fim - agora;
+    function desenhar() {
+      var resta = Math.max(0, fim - Date.now()), seg = Math.ceil(resta / 1000);
+      texto('px-exp', ('0' + Math.floor(seg / 60)).slice(-2) + ':' + ('0' + (seg % 60)).slice(-2));
+      var bar = $('px-exp-bar'); if (bar) bar.style.width = (resta / total * 100) + '%';
+      $('px-exp-box').classList.toggle('acabando', seg <= 120);
+      if (!resta) { clearInterval(pixExpTimer); texto('pix-status-info', 'Código expirado: feche e gere outro'); }
+    }
+    desenhar();
+    pixExpTimer = setInterval(desenhar, 1000);
   }
 
   /* ══ CHECKOUT PIX NATIVO 1-CLIQUE ══ */
@@ -2239,6 +2290,7 @@
 
       currentTxId = data.transaction_id;
       avisarRifa('pix_gerado', { transacao: data.transaction_id });
+      prepararModalPix(data.pix);
       $('pix-qr-img').src = data.pix.qr_base64;
       $('pix-code-input').value = data.pix.copy_paste;
       $('pix-teste').hidden = !data.test_mode;
@@ -2262,12 +2314,15 @@
     var input = $('pix-code-input');
     var btn = $('pix-btn-copy');
     function aviso(texto) {
-      btn.classList.toggle('copied', texto === 'COPIADO!');
-      btn.textContent = texto;
-      setTimeout(function () {
+      var ok = texto === 'COPIADO!';
+      btn.classList.toggle('copied', ok);
+      $('px-copy-txt').textContent = ok ? 'Código copiado! Agora cole no app do banco' : 'Código selecionado: copie e cole no banco';
+      if (ok) { try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) {} }
+      clearTimeout(aviso.t);
+      aviso.t = setTimeout(function () {
         btn.classList.remove('copied');
-        btn.textContent = 'COPIAR';
-      }, 2500);
+        $('px-copy-txt').textContent = 'Copiar código Pix';
+      }, 4000);
     }
     function copiarAntigo() {
       input.focus();
