@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=10">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=11">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -784,11 +784,12 @@
       <span class="lx-bst-tag" id="lx-bst-tag">Liberado pra você</span>
       <b class="lx-bst-title" id="lx-bst-title">Booster</b>
       <p class="lx-bst-nums"><em id="lx-bst-n">+0</em> <span id="lx-bst-txt">números na sua compra</span></p>
+      <p class="lx-bst-chance" id="lx-bst-chance"></p>
       <div class="lx-bst-deal" id="lx-bst-deal">
         <div class="lx-bst-pay">
           <span class="lx-bst-de"><s id="lx-bst-de"></s><span id="lx-bst-de-por"></span></span>
           <span class="lx-bst-price"><small>R$</small><b id="lx-bst-price">0</b><small id="lx-bst-cents"></small></span>
-          <span class="lx-bst-pix">à vista no Pix</span>
+          <span class="lx-bst-pix" id="lx-bst-pix">à vista no Pix</span>
         </div>
         <div class="lx-bst-save" id="lx-bst-save">
           <span id="lx-bst-save-lbl">Você economiza</span>
@@ -874,7 +875,7 @@
   <button type="button" class="btn-cta" id="pix-paid-close" style="min-height: 48px; font-size: 15px;">Concluir e Ver Meus Números</button>
 </dialog>
 
-<script src="/assets/experience-sounds.js?v=1"></script>
+<script src="/assets/experience-sounds.js?v=2"></script>
 <script>
 (function () {
   'use strict';
@@ -1557,6 +1558,15 @@
     lx.ctaEm = segundosTema(theme.lx_cta_at, 7);
     CONFIG.boosterTitulo = theme.lx_booster_title || '';
     CONFIG.boosterTag = theme.lx_booster_tag || '';
+    CONFIG.boosterTextos = {
+      numeros: theme.lx_booster_numbers_text || '',
+      chance: theme.lx_booster_chance === undefined ? 'Você tem {numeros}x mais chance de ganhar' : theme.lx_booster_chance,
+      pix: theme.lx_booster_pix_text || 'à vista no Pix',
+      economia: theme.lx_booster_save_text || 'Você economiza',
+      porNumero: theme.lx_booster_unit_text || 'Cada número sai'
+    };
+    CONFIG.timerSegundos = Number(theme.lx_timer_seconds) > 0 ? Math.min(3600, Math.round(Number(theme.lx_timer_seconds))) : 0;
+    CONFIG.timerSom = theme.lx_timer_sound !== false;
     var azul = corRgb(theme.lx_gradient_color) || [23, 100, 255];
     document.documentElement.style.setProperty('--lx-palco', 'rgb(' + azul.join(',') + ')');
     var segs = Number(theme.lx_unlock_seconds);
@@ -1642,7 +1652,11 @@
     texto('lx-bst-title', titulo);
     texto('lx-bst-tag', CONFIG.boosterTag || 'Liberado pra você');
     var q = Number(CONFIG.quotaCount) || 0;
-    texto('lx-bst-txt', q === 1 ? 'número na sua compra' : 'números na sua compra');
+    var tx = CONFIG.boosterTextos || {};
+    texto('lx-bst-txt', tx.numeros || (q === 1 ? 'número na sua compra' : 'números na sua compra'));
+    var chance = String(tx.chance === undefined ? '' : tx.chance).replace(/\{numeros\}/gi, inteiro(q)).replace(/\{nome\}/gi, primeiroNome(CONFIG.buyerName) || '').trim();
+    texto('lx-bst-chance', chance);
+    texto('lx-bst-pix', tx.pix || 'à vista no Pix');
     var el = $('lx-bst-n');
     if (el && !document.documentElement.classList.contains('lx-palco-booster')) el.textContent = '+0';
     else if (el) el.textContent = '+' + inteiro(q);
@@ -1653,17 +1667,17 @@
     var de = parseFloat(CONFIG.anchorPrice) || 0;
     var economia = de > preco ? de - preco : 0;
     texto('lx-bst-de', economia ? 'De ' + moeda(de).replace(',00', '') : '');
-    texto('lx-bst-de-por', economia ? ' por' : 'Tudo isso por');
+    texto('lx-bst-de-por', economia ? ' por' : '');
     var box = $('lx-bst-save');
     if (economia) {
       box.classList.remove('por-numero');
-      texto('lx-bst-save-lbl', 'Você economiza');
+      texto('lx-bst-save-lbl', tx.economia || 'Você economiza');
       texto('lx-bst-save-val', moeda(economia).replace(',00', ''));
       texto('lx-bst-save-pct', Math.round(economia / de * 100) + '% OFF');
     } else {
       // Sem preço "de": mostra quanto sai cada número
       box.classList.add('por-numero');
-      texto('lx-bst-save-lbl', 'Cada número sai');
+      texto('lx-bst-save-lbl', tx.porNumero || 'Cada número sai');
       texto('lx-bst-save-val', q ? moeda(preco / q) : '');
       texto('lx-bst-save-pct', q ? 'só nesta tela' : '');
     }
@@ -2034,7 +2048,8 @@
   var offerTimer = null;
   function iniciarTimerOferta() {
     clearInterval(offerTimer);
-    var total = Math.max(60, Math.round(CONFIG.timerMinutes * 60));
+    // Cronômetro em segundos (lx_timer_seconds) quando definido; senão, em minutos.
+    var total = CONFIG.layout && CONFIG.timerSegundos ? CONFIG.timerSegundos : Math.max(60, Math.round(CONFIG.timerMinutes * 60));
     var resta = total;
     var el = $('timer-clock');
     el.textContent = ('0' + Math.floor(resta / 60)).slice(-2) + ':' + ('0' + (resta % 60)).slice(-2);
@@ -2050,6 +2065,10 @@
       var m = ('0' + Math.floor(resta / 60)).slice(-2);
       var s = ('0' + (resta % 60)).slice(-2);
       el.textContent = m + ':' + s;
+      var urgente = resta <= 10;
+      document.documentElement.classList.toggle('lx-timer-urgente', !!CONFIG.layout && urgente);
+      if (CONFIG.layout && CONFIG.timerSom && !isEditorPreview && window.upscaleSounds && upscaleSounds.tick && lx.fase === 'oferta') upscaleSounds.tick(urgente);
+      var pill = document.querySelector('.lx-pill-timer'); if (pill) { pill.classList.remove('bate'); void pill.offsetWidth; pill.classList.add('bate'); }
       document.documentElement.style.setProperty('--lx-left', String(resta / total));
       texto('lx-clock', m + ':' + s);
     }, 1000);

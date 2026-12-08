@@ -26,7 +26,8 @@ class OfferTheme
     public const LAYOUT_TEXT_KEYS = ['kicker_label', 'eyebrow_template', 'intro_chip', 'urgency_label', 'wheel_note',
         'ticket_label', 'chance_now_label', 'chance_boost_label', 'chance_mult_label', 'gauge_label',
         'lx_bubble_text', 'lx_bubble_offer', 'lx_lock_title', 'lx_meter_label', 'lx_price_note',
-        'lx_booster_title', 'lx_booster_tag'];
+        'lx_booster_title', 'lx_booster_tag', 'lx_booster_numbers_text', 'lx_booster_chance', 'lx_booster_pix_text',
+        'lx_booster_save_text', 'lx_booster_unit_text'];
 
     /** Cores editáveis no Hub. */
     public const COLOR_KEYS = [
@@ -166,6 +167,13 @@ class OfferTheme
             'lx_booster_title'      => '',        // título do cartão ('' = nome da oferta, ex.: Booster 110X)
             'lx_booster_tag'        => 'Liberado pra você',
             'lx_gradient_color'     => '#1764FF', // degradê de baixo pra cima sobre o vídeo
+            'lx_booster_numbers_text' => '',      // '' = "números na sua compra"
+            'lx_booster_chance'     => 'Você tem {numeros}x mais chance de ganhar',
+            'lx_booster_pix_text'   => 'à vista no Pix',
+            'lx_booster_save_text'  => 'Você economiza',
+            'lx_booster_unit_text'  => 'Cada número sai',
+            'lx_timer_seconds'      => 59,        // cronômetro do topo em segundos (0 = usa timer_minutes)
+            'lx_timer_sound'        => true,      // tique-taque do cronômetro
             'lx_bubble_text'        => '',        // balão ao lado da bolinha do vídeo (antes de girar/raspar)
             'lx_bubble_offer'       => '',        // balão depois do prêmio
             'lx_lock_title'         => 'Assista ao recado',
@@ -281,6 +289,8 @@ class OfferTheme
         $out['lx_skip_mechanic'] = filter_var($out['lx_skip_mechanic'], FILTER_VALIDATE_BOOLEAN);
         $out['lx_booster_at'] = round(max(0, min(600, (float)$out['lx_booster_at'])), 1);
         $out['lx_cta_at'] = round(max(0, min(600, (float)$out['lx_cta_at'])), 1);
+        $out['lx_timer_seconds'] = max(0, min(3600, (int)$out['lx_timer_seconds']));
+        $out['lx_timer_sound'] = filter_var($out['lx_timer_sound'], FILTER_VALIDATE_BOOLEAN);
         $out['lx_gradient_color'] = self::color((string)$out['lx_gradient_color'], '#1764FF', false);
         $out['lx_marquee'] = mb_substr(strip_tags((string)$out['lx_marquee']), 0, 240);
         foreach (self::LAYOUT_TEXT_KEYS as $key) {

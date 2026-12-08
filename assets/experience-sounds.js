@@ -153,7 +153,16 @@
     if (document.hidden) stop();
   });
   window.addEventListener("pagehide", stop);
+  // Navegadores só liberam som depois de um toque: o primeiro toque na página já libera.
+  ["pointerdown", "touchstart", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, function () { activate(); }, { once: true, passive: true });
+  });
+  function tick(urgent) {
+    tone(urgent ? 1480 : 1180, 0.045, 0, "square");
+    if (urgent) tone(1480, 0.03, 0.12, "square");
+  }
   window.upscaleSounds = {
+    tick: tick,
     activate: activate,
     scratch: scratch,
     spin: spin,
