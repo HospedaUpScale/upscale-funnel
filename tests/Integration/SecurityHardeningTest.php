@@ -266,6 +266,69 @@ class SecurityHardeningTest extends TestCase
         }
     }
 
+    public function testPixTestModeCanConfirmByItselfAfterChosenSeconds(): void
+    {
+        $wsId = self::$ws['sec-a']['id'];
+        $adminA = ['Authorization: Bearer adm_' . self::$ws['sec-a']['api_token']];
+        $hook = '/api/admin/webhook-info.php?workspace_id=' . $wsId;
+        self::$pdo->prepare("INSERT INTO upsell_offers (workspace_id, title, price, quota_count, slug, is_active, is_published, published_config) VALUES (?, 'Oferta auto', 9, 7, ?, 1, 1, ?)")
+            ->execute([$wsId, 'pix-auto-' . bin2hex(random_bytes(4)), json_encode(['title' => 'Oferta auto', 'price' => 9, 'quota_count' => 7])]);
+        $offerId = (int)self::$pdo->lastInsertId();
+        $novoPix = function () use ($offerId) {
+            [, $sale] = $this->http('POST', '/api/v1/webhook.php', ['order_id' => 'pa_' . bin2hex(random_bytes(4)), 'amount' => 20, 'status' => 'paid', 'customer' => ['name' => 'Comprador Auto']],
+                ['Authorization: Bearer ' . self::$ws['sec-a']['api_token']]);
+            [$status, $data] = $this->http('POST', '/api/pix-upsell.php', ['offer_id' => $offerId, 'token' => $sale['token']], ['Host: sec-a']);
+            $this->assertEquals(201, $status);
+            return $data;
+        };
+        // Faz de conta que o Pix foi gerado há $s segundos (o vencimento anda junto).
+        $envelhecer = function (int $txId, int $s) {
+            self::$pdo->prepare('UPDATE transactions SET expires_at = ? WHERE id = ?')->execute([date('Y-m-d H:i:s', time() + 15 * 60 - $s), $txId]);
+        };
+        $consultar = fn(int $txId) => $this->http('GET', '/api/pix-status.php?tx_id=' . $txId, null, ['Host: sec-a'])[1];
+        try {
+            // Só valem 0, 5, 15 e 30 segundos.
+            [, $bad] = $this->http('POST', $hook, ['action' => 'pix_test', 'enabled' => true, 'auto_seconds' => 7, 'workspace_id' => $wsId], $adminA);
+            $this->assertEquals(0, $bad['pix_test_auto']);
+            [$on, $onData] = $this->http('POST', $hook, ['action' => 'pix_test', 'enabled' => true, 'auto_seconds' => 5, 'workspace_id' => $wsId], $adminA);
+            $this->assertEquals(200, $on);
+            $this->assertEquals(5, $onData['pix_test_auto']);
+            $this->assertStringContains('sozinho 5 segundos', $onData['message']);
+            [, $info] = $this->http('GET', $hook, null, $adminA);
+            $this->assertEquals(5, $info['pix_test_auto']);
+
+            // Antes do tempo, segue pendente; depois, a consulta do Pix liquida pelo caminho real.
+            $pix = $novoPix();
+            $this->assertFalse($consultar($pix['transaction_id'])['paid']);
+            $envelhecer($pix['transaction_id'], 6);
+            $st = $consultar($pix['transaction_id']);
+            $this->assertTrue($st['paid']);
+            $this->assertEquals(7, $st['quotas']);
+            $this->assertTrue($consultar($pix['transaction_id'])['paid']);
+            $ev = self::$pdo->prepare("SELECT COUNT(*) FROM conversion_events WHERE order_id = ? AND event_name = 'pix_paid' AND metadata LIKE '%pix_test%'");
+            $ev->execute([$pix['order_id']]);
+            $pagos = (int)$ev->fetchColumn();
+            $ev->closeCursor();
+            $this->assertEquals(1, $pagos, 'Liquida uma vez só, marcado como Pix de teste.');
+
+            // Pix de gateway real nunca se confirma sozinho.
+            $real = $novoPix();
+            self::$pdo->prepare("UPDATE transactions SET gateway = 'efi', pix_copy_paste = '00020126REAL' WHERE id = ?")->execute([$real['transaction_id']]);
+            $envelhecer($real['transaction_id'], 60);
+            $this->assertFalse($consultar($real['transaction_id'])['paid']);
+
+            // Desligar zera a confirmação automática.
+            [, $offData] = $this->http('POST', $hook, ['action' => 'pix_test', 'enabled' => false, 'workspace_id' => $wsId], $adminA);
+            $this->assertEquals(0, $offData['pix_test_auto']);
+            $depois = $novoPix();
+            $envelhecer($depois['transaction_id'], 60);
+            $this->assertFalse($consultar($depois['transaction_id'])['paid']);
+        } finally {
+            self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL, pix_test_auto_seconds = NULL WHERE id = ?')->execute([$wsId]);
+            self::$pdo->prepare('DELETE FROM upsell_offers WHERE id = ?')->execute([$offerId]);
+        }
+    }
+
     public function testCampaignSupportsMultipleIndependentPagesAndExplicitPrimary(): void
     {
         $wsId = self::$ws['sec-a']['id'];
