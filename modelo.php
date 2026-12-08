@@ -17,7 +17,7 @@ $isDown = $layout === 'downsell';
 $title = $isDown ? 'Última chance' : 'Turbine seus números';
 $price = $isDown ? 45.0 : 90.0;
 $quotas = $isDown ? 50 : 110;
-$presetTheme['lx_unlock_seconds'] = 6; // na prévia, a roleta/raspadinha destrava mais rápido
+$presetTheme['lx_booster_title'] = $isDown ? 'Booster 50X' : 'Booster 110X'; // prévia: cartão com um nome de exemplo
 $theme = OfferTheme::fromInput(['theme' => $presetTheme], [], $title, $price);
 
 $payload = [

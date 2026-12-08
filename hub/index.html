@@ -46,7 +46,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
   <script src="pressel-premium-builder.js?v=2.4" defer></script>
   <script src="landing-enxuta-template.js?v=1" defer></script>
-  <script src="elementor-builder.js?v=4.7" defer></script>
+  <script src="elementor-builder.js?v=4.8" defer></script>
   <script src="offer-flow.js?v=2" defer></script>
   <script src="live-panel.js?v=1" defer></script>
   <script src="super-admin.js?v=1" defer></script>
@@ -1229,8 +1229,8 @@
                           <select class="form-select" id="offer-layout-model" onchange="aplicarModeloOferta(this.value); mostrarOpcoesModelo();">
                             <option value="vsl">VSL em destaque (vídeo grande + números subindo)</option>
                             <option value="stories">Stories (vídeo em tela cheia)</option>
-                            <option value="roleta">Roleta com vídeo (vídeo vira bolinha e libera a roleta)</option>
-                            <option value="raspadinha">Raspadinha com vídeo (vídeo vira bolinha e libera a raspadinha)</option>
+                            <option value="roleta">Roleta (gira e cai na tela do vídeo)</option>
+                            <option value="raspadinha">Raspadinha (raspa e cai na tela do vídeo)</option>
                             <option value="downsell">Downsell com anel do tempo</option>
                           </select>
                           <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Aplica cores, textos e mecânica do modelo. A cor de destaque é a <b>cor do botão</b> (em Cores). Os demais textos do modelo ficam no Editor de páginas.</div>
@@ -1249,14 +1249,35 @@
                             </select>
                           </div>
                           <div id="lx-opcoes-video" style="display:none; flex-direction:column; gap:12px;">
-                            <div>
-                              <label class="form-label" for="lx-unlock">Liberar a mecânica depois de (segundos)</label>
-                              <input type="number" class="form-input" id="lx-unlock" min="0" max="180" step="1" value="12" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
-                              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Com vídeo, a tela abre no vídeo. Quando ele acaba (ou passa esse tempo), o vídeo vira uma bolinha no topo e a roleta/raspadinha destrava. Use 0 para liberar na hora.</div>
+                            <label style="display:flex; gap:8px; align-items:flex-start; font-size:13px; cursor:pointer;">
+                              <input type="checkbox" id="lx-skip" onchange="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();" style="margin-top:3px;">
+                              <span><b>Pular a roleta/raspadinha</b> e abrir direto na tela do vídeo</span>
+                            </label>
+                          </div>
+                          <div style="border-top:1px solid var(--border-color); padding-top:12px; display:flex; flex-direction:column; gap:12px;">
+                            <div style="font-size:13px; font-weight:700;">Tela do vídeo (VTurb)</div>
+                            <div style="font-size:12px; color:var(--text-muted); margin-top:-6px;">Headline com o nome no alto, vídeo grande com degradê de baixo pra cima, depois o cartão do Booster e o botão. Conta a partir de quando a tela abre.</div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                              <div>
+                                <label class="form-label" for="lx-booster-at">Booster aparece em (s)</label>
+                                <input type="number" class="form-input" id="lx-booster-at" min="0" max="600" step="0.5" value="4" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              </div>
+                              <div>
+                                <label class="form-label" for="lx-cta-at">Botão aparece em (s)</label>
+                                <input type="number" class="form-input" id="lx-cta-at" min="0" max="600" step="0.5" value="7" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              </div>
                             </div>
                             <div>
-                              <label class="form-label" for="lx-bubble">Balão ao lado da bolinha do vídeo</label>
-                              <input type="text" class="form-input" id="lx-bubble" maxlength="120" placeholder="Gira aí! Todo prêmio vira números na sua compra." oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              <label class="form-label" for="lx-booster-title">Título do cartão</label>
+                              <input type="text" class="form-input" id="lx-booster-title" maxlength="120" placeholder="Vazio = nome da oferta (ex.: Booster 110X)" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                            </div>
+                            <div>
+                              <label class="form-label" for="lx-booster-tag">Selo do cartão</label>
+                              <input type="text" class="form-input" id="lx-booster-tag" maxlength="120" value="Liberado pra você" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                            </div>
+                            <div>
+                              <label class="form-label" for="lx-gradient">Cor do degradê sobre o vídeo</label>
+                              <input type="color" id="lx-gradient" value="#1764FF" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();" style="width:64px; height:34px; border:0; background:none; cursor:pointer;">
                             </div>
                           </div>
                         </div>
@@ -1814,13 +1835,18 @@
                     <label class="form-label" for="inline-offer-chance_mult_label" style="display:block;margin-top:12px;">Medidor: texto depois do “12×”</label><input type="text" id="inline-offer-chance_mult_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_mult_label')">
                     <label class="form-label" for="inline-offer-lx_price_note" style="display:block;margin-top:12px;">Texto acima do preço</label><input type="text" id="inline-offer-lx_price_note" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_price_note')">
                     <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">O medidor usa a quantidade de números que a rifa envia na venda. Sem ela, mostra só os números extras.</p>
+                    <p style="font-size:13px;font-weight:700;margin:16px 0 0;">Tela do vídeo (VTurb)</p>
+                    <p style="font-size:12px;line-height:1.5;margin:4px 0 0;color:var(--text-muted);">Headline com o nome no alto, vídeo grande com degradê de baixo pra cima, depois o cartão do Booster e o botão. Os tempos contam de quando a tela abre.</p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+                      <div><label class="form-label" for="inline-offer-lx_booster_at">Booster em (s)</label><input type="number" id="inline-offer-lx_booster_at" class="form-input" min="0" max="600" step="0.5" oninput="atualizarOfertaInline('lx_booster_at')"></div>
+                      <div><label class="form-label" for="inline-offer-lx_cta_at">Botão em (s)</label><input type="number" id="inline-offer-lx_cta_at" class="form-input" min="0" max="600" step="0.5" oninput="atualizarOfertaInline('lx_cta_at')"></div>
+                    </div>
+                    <label class="form-label" for="inline-offer-lx_booster_title" style="display:block;margin-top:12px;">Título do cartão</label><input type="text" id="inline-offer-lx_booster_title" class="form-input" maxlength="120" placeholder="Vazio = nome da oferta" oninput="atualizarOfertaInline('lx_booster_title')">
+                    <label class="form-label" for="inline-offer-lx_booster_tag" style="display:block;margin-top:12px;">Selo do cartão</label><input type="text" id="inline-offer-lx_booster_tag" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_booster_tag')">
+                    <label class="form-label" for="inline-offer-lx_gradient_color" style="display:block;margin-top:12px;">Cor do degradê</label><input type="color" id="inline-offer-lx_gradient_color" oninput="atualizarOfertaInline('lx_gradient_color')" style="width:64px;height:34px;border:0;background:none;cursor:pointer;">
                   </div>
                   <div data-modelo-campos="roleta raspadinha" hidden>
-                    <label class="form-label" for="inline-offer-lx_unlock_seconds" style="display:block;margin-top:12px;">Liberar a mecânica depois de (segundos)</label><input type="number" id="inline-offer-lx_unlock_seconds" class="form-input" min="0" max="180" step="1" oninput="atualizarOfertaInline('lx_unlock_seconds')">
-                    <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">Com vídeo, a tela abre no vídeo. Quando ele acaba (ou passa esse tempo), o vídeo vira uma bolinha no topo e a mecânica destrava. 0 libera na hora.</p>
-                    <label class="form-label" for="inline-offer-lx_lock_title" style="display:block;margin-top:12px;">Texto enquanto o vídeo toca</label><input type="text" id="inline-offer-lx_lock_title" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_lock_title')">
-                    <label class="form-label" for="inline-offer-lx_bubble_text" style="display:block;margin-top:12px;">Balão da bolinha (antes de girar/raspar)</label><input type="text" id="inline-offer-lx_bubble_text" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_bubble_text')">
-                    <label class="form-label" for="inline-offer-lx_bubble_offer" style="display:block;margin-top:12px;">Balão da bolinha (depois do prêmio)</label><input type="text" id="inline-offer-lx_bubble_offer" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_bubble_offer')">
+                    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:13px;cursor:pointer;"><input type="checkbox" id="inline-offer-lx_skip_mechanic" onchange="atualizarOfertaInline('lx_skip_mechanic')" style="margin-top:3px;"><span><b>Pular a mecânica</b> e abrir direto na tela do vídeo</span></label>
                   </div>
                   <div data-modelo-campos="stories" hidden>
                     <label class="form-label" for="inline-offer-kicker_label" style="display:block;margin-top:12px;">Nome no topo do story</label><input type="text" id="inline-offer-kicker_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('kicker_label')">
@@ -4900,8 +4926,8 @@
       var campos = { offer_headline_start: 'camp-offer-headline-start', offer_headline_highlight: 'camp-offer-headline-highlight', cta_label: 'camp-cta', cta_subtext: 'camp-cta-subtext', timer_minutes: 'camp-timer-minutes' };
       Object.keys(campos).forEach(function (k) { var el = document.getElementById(campos[k]); if (el && t[k] !== undefined) el.value = t[k]; });
       if (t.mechanic && document.getElementById('mechanic-type')) { document.getElementById('mechanic-type').value = t.mechanic; alternarMecanica(); }
-      var lxCampos = { lx_fundo: 'lx-fundo', lx_botao: 'lx-botao', lx_unlock_seconds: 'lx-unlock', lx_bubble_text: 'lx-bubble' };
-      Object.keys(lxCampos).forEach(function (k) { var el = document.getElementById(lxCampos[k]); if (el && t[k] !== undefined) el.value = t[k]; });
+      var lxCampos = { lx_fundo: 'lx-fundo', lx_botao: 'lx-botao', lx_booster_at: 'lx-booster-at', lx_cta_at: 'lx-cta-at', lx_booster_title: 'lx-booster-title', lx_booster_tag: 'lx-booster-tag', lx_gradient_color: 'lx-gradient', lx_skip_mechanic: 'lx-skip' };
+      Object.keys(lxCampos).forEach(function (k) { var el = document.getElementById(lxCampos[k]); if (!el || t[k] === undefined) return; if (el.type === 'checkbox') el.checked = !!t[k]; else el.value = t[k]; });
       var extras = {};
       Object.keys(t).forEach(function (k) { if (!(k in cores) && !(k in campos) && !(k in lxCampos) && k !== 'mechanic') extras[k] = t[k]; });
       window.__extrasModeloOferta = extras;
@@ -5095,8 +5121,13 @@
     if (document.getElementById('lx-fundo')) {
       theme.lx_fundo = document.getElementById('lx-fundo').value;
       theme.lx_botao = document.getElementById('lx-botao').value;
-      theme.lx_unlock_seconds = Math.max(0, Math.min(180, parseInt(document.getElementById('lx-unlock').value, 10) || 0));
-      theme.lx_bubble_text = document.getElementById('lx-bubble').value.trim();
+      var seg = function (id, padrao) { var v = parseFloat(document.getElementById(id).value); return isFinite(v) ? Math.max(0, Math.min(600, Math.round(v * 10) / 10)) : padrao; };
+      theme.lx_booster_at = seg('lx-booster-at', 4);
+      theme.lx_cta_at = seg('lx-cta-at', 7);
+      theme.lx_booster_title = document.getElementById('lx-booster-title').value.trim();
+      theme.lx_booster_tag = document.getElementById('lx-booster-tag').value.trim();
+      theme.lx_gradient_color = document.getElementById('lx-gradient').value || '#1764FF';
+      theme.lx_skip_mechanic = document.getElementById('lx-skip').checked;
     }
 
     return {
@@ -5257,8 +5288,12 @@
         if (document.getElementById('lx-fundo')) {
           document.getElementById('lx-fundo').value = t.lx_fundo || '';
           document.getElementById('lx-botao').value = t.lx_botao || 'brilho';
-          document.getElementById('lx-unlock').value = t.lx_unlock_seconds === undefined ? 12 : t.lx_unlock_seconds;
-          document.getElementById('lx-bubble').value = t.lx_bubble_text || '';
+          document.getElementById('lx-booster-at').value = t.lx_booster_at === undefined ? 4 : t.lx_booster_at;
+          document.getElementById('lx-cta-at').value = t.lx_cta_at === undefined ? 7 : t.lx_cta_at;
+          document.getElementById('lx-booster-title').value = t.lx_booster_title || '';
+          document.getElementById('lx-booster-tag').value = t.lx_booster_tag === undefined ? 'Liberado pra você' : t.lx_booster_tag;
+          document.getElementById('lx-gradient').value = /^#[0-9a-f]{6}$/i.test(t.lx_gradient_color || '') ? t.lx_gradient_color : '#1764FF';
+          document.getElementById('lx-skip').checked = !!t.lx_skip_mechanic;
         }
         mostrarOpcoesModelo();
         if (t.mechanic && document.getElementById('mechanic-type')) {
