@@ -12,7 +12,12 @@ $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 if (preg_match('#^/l/([a-z0-9-]+)/?$#i', $path, $m)) $slug = strtolower($m[1]);
 // Domínio do cliente: só abre pelo link da compra (token) ou pela pré-visualização assinada do painel.
 if ($slug !== '') \App\Support\PrivateAccess::guard($pdo, $config, '/l/' . $slug);
-$room = LiveRoom::bySlug($pdo, $slug);
+// Prévia do modelo na tela "Nova página" (/live.php?modelo=1): sala de exemplo, sem banco e sem Pix.
+$demo = $slug === '' && ($_GET['modelo'] ?? '') === '1';
+$room = $demo
+    ? ['slug' => 'modelo', 'title' => 'Horário premiado', 'workspace_id' => 0, 'video' => '', 'is_live' => 1]
+    : LiveRoom::bySlug($pdo, $slug);
+if ($demo) header('X-Robots-Tag: noindex, nofollow');
 header('Content-Type: text/html; charset=utf-8');
 if (!$room) {
     http_response_code(404);
@@ -20,7 +25,12 @@ if (!$room) {
     exit;
 }
 $video = LiveRoom::video($room['video']);
-$state = LiveRoom::state($pdo, $room);
+$state = $demo
+    ? ['is_live' => true, 'title' => 'Horário premiado', 'server_time' => time(), 'offer' => [
+        'id' => 0, 'ends_at' => time() + 600, 'mode' => 'qty', 'badge' => 'Oferta ao vivo', 'title' => 'Números em dobro',
+        'subtitle' => 'Só enquanto a live estiver no ar', 'price' => 0, 'quotas' => 0, 'unit_price' => 0.5, 'min' => 10, 'max' => 1000,
+        'packages' => [10, 50, 100, 200], 'highlight' => 50, 'duration_min' => 10, 'cta' => 'Comprar no Pix', 'color' => '#C6FF3D']]
+    : LiveRoom::state($pdo, $room);
 $token = trim((string)($_GET['token'] ?? ''));
 if (!preg_match('/^[A-Za-z0-9_\-]{8,64}$/', $token)) $token = '';
 $buyer = '';
@@ -42,6 +52,7 @@ $boot = [
     'back_url' => $backUrl,
     'video' => $video,
     'state' => $state,
+    'demo' => $demo,
 ];
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 ?><!doctype html>
@@ -284,7 +295,7 @@ html,body{margin:0;height:100%;color:var(--ink);font-family:Manrope,system-ui,sa
     }
     $('wait').hidden = true; $('offer').hidden = false;
     $('cta').hidden = false; $('cta').disabled = !B.token;
-    $('note').hidden = !!B.token; $('note').textContent = 'Para comprar, entre pela página da sua compra na rifa.';
+    $('note').hidden = !!B.token; $('note').textContent = B.demo ? 'Prévia do modelo: o comprador vê esta sala depois do Pix.' : 'Para comprar, entre pela página da sua compra na rifa.';
     if (nova) { reanimar($('card')); reanimar($('cta')); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); }
     clearInterval(tick); tick = setInterval(relogio, 500); relogio();
   }
@@ -320,7 +331,7 @@ html,body{margin:0;height:100%;color:var(--ink);font-family:Manrope,system-ui,sa
       .catch(function () {});
   }
   aplicarEstado(B.state);
-  setInterval(consultar, 3000);
+  if (!B.demo) setInterval(consultar, 3000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { consultar(); if (txAtual) verificar(); } });
 
   $('cta').addEventListener('click', function () {

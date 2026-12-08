@@ -157,8 +157,8 @@
       "badge_bg": "",
       "badge_text": "#FFB020",
       "border_color": "#FFB020",
-      "headline_start": "Raspe e libere seu",
-      "headline_highlight": "bônus de números",
+      "headline_start": "Raspe e libere",
+      "headline_highlight": "mais números",
       "subtitle_text": "O que aparecer vira números na sua compra.",
       "lx_unlock_seconds": 12,
       "lx_lock_title": "Assista ao recado",
@@ -168,7 +168,7 @@
       "offer_headline_highlight": "mais números!",
       "cta_label": "Liberar meus números",
       "cta_subtext": "confirma no Pix",
-      "decline_label": "Não quero o bônus",
+      "decline_label": "Agora não",
       "timer_minutes": 5,
       "anchor_price": 0
     }

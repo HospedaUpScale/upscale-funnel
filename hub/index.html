@@ -30,9 +30,11 @@
   <!-- Novo Design System Oficial -->
   <link rel="stylesheet" href="hub-redesign.css?v=2.10">
   <link rel="stylesheet" href="elementor-builder.css?v=4.3">
+  <link rel="stylesheet" href="elementor-builder-dark.css?v=1">
   <link rel="stylesheet" href="theme-upscale.css?v=2.0">
   <link rel="stylesheet" href="financeiro.css?v=1">
   <link rel="stylesheet" href="offer-flow.css?v=2">
+  <link rel="stylesheet" href="page-models.css?v=2">
 
   <!-- CodeMirror para o Editor de Código do Funil -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
@@ -44,7 +46,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
   <script src="pressel-premium-builder.js?v=2.4" defer></script>
   <script src="landing-enxuta-template.js?v=1" defer></script>
-  <script src="elementor-builder.js?v=4.7" defer></script>
+  <script src="elementor-builder.js?v=4.9" defer></script>
   <script src="offer-flow.js?v=2" defer></script>
   <script src="live-panel.js?v=1" defer></script>
   <script src="super-admin.js?v=1" defer></script>
@@ -52,6 +54,7 @@
   <script src="list-pagination.js?v=1" defer></script>
 <script src="pages-manager.js?v=6" defer></script>
   <script src="editor-workspace.js?v=6" defer></script>
+  <script src="page-models.js?v=4" defer></script>
 </head>
 <body>
         <dialog id="password-dialog" aria-labelledby="password-dialog-title">
@@ -345,8 +348,6 @@
 
       <button class="nav-item-btn" id="nav-btn-live" onclick="navigate('live')" title="Live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg><span>Live</span></button>
       <button class="nav-item-btn" id="nav-btn-flows" onclick="navigate('flows')" title="Fluxo de ofertas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="10" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><path d="M6.5 8v8M10 5.5h4.5a2 2 0 0 1 2 2V10M10 18.5h4.5a2 2 0 0 0 2-2V15"/></svg><span>Fluxo de ofertas</span></button>
-      <button class="nav-item-btn" id="nav-btn-funnels" onclick="navigate('funnels')" title="Funis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg><span>Funis</span></button>
-      <button class="nav-item-btn" id="nav-btn-page-editor" onclick="navigate('page-editor')" title="Editor de páginas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 4h10v4H8v12H4zM12 17l7-10 3 2-7 10-4 1z"/></svg><span>Editor de páginas</span></button>
       <!-- 7. Integrações -->
       <button class="nav-item-btn" id="nav-btn-integrations" onclick="navigate('integrations')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg>
@@ -538,13 +539,13 @@
         <div id="rev-root" class="uf-wrap"></div>
 
         <!-- SEÇÃO DO MEIO (GRÁFICO PRINCIPAL + DISTRIBUIÇÃO DE RECEITA) -->
-        <div class="dash-middle-grid">
+        <div class="dash-middle-grid dash-middle-single">
           <!-- CARD GRÁFICO PRINCIPAL -->
           <div class="card chart-card-wrapper">
             <div class="card-header-clean">
               <div>
                 <h3 class="card-title-clean">Receita adicional</h3>
-                <p class="card-subtitle-clean">Evolução do faturamento obtido pelo booster de cotas.</p>
+                <p class="card-subtitle-clean">Faturamento das páginas pós-compra no período.</p>
               </div>
             </div>
 
@@ -556,52 +557,7 @@
             <div id="chart-bars-wrap" style="display:none;"></div>
           </div>
 
-          <!-- CARD DISTRIBUIÇÃO DE RECEITA (SPLIT) -->
-          <div class="card">
-            <div class="card-header-clean">
-              <div>
-                <h3 class="card-title-clean">Distribuição de receita</h3>
-                <p class="card-subtitle-clean">Regras de rateio automático por transação.</p>
-              </div>
-            </div>
-
-            <div class="revenue-split-list">
-              <div class="split-item-row">
-                <div class="split-item-labels">
-                  <span class="split-item-name">Cliente</span>
-                  <span class="split-item-pct">85%</span>
-                </div>
-                <div class="split-progress-track">
-                  <div class="split-progress-bar primary" style="width:85%;"></div>
-                </div>
-              </div>
-
-              <div class="split-item-row">
-                <div class="split-item-labels">
-                  <span class="split-item-name">upScale</span>
-                  <span class="split-item-pct">10%</span>
-                </div>
-                <div class="split-progress-track">
-                  <div class="split-progress-bar slate" style="width:10%;"></div>
-                </div>
-              </div>
-
-              <div class="split-item-row">
-                <div class="split-item-labels">
-                  <span class="split-item-name">Parceiro</span>
-                  <span class="split-item-pct">5%</span>
-                </div>
-                <div class="split-progress-track">
-                  <div class="split-progress-bar slate" style="width:5%;"></div>
-                </div>
-              </div>
-            </div>
-
-            <div style="margin-top:22px; padding-top:16px; border-top:1px solid var(--border-light); display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted);">
-              <span>Taxa SaaS: <strong id="kpi-split-saas" style="color:var(--text-main);">R$ 0,00</strong></span>
-              <span>Parceiro: <strong id="kpi-split-partner" style="color:var(--text-main);">R$ 0,00</strong></span>
-            </div>
-          </div>
+          <span id="kpi-split-saas" hidden></span><span id="kpi-split-partner" hidden></span>
         </div>
 
         <!-- FUNIL DE CONVERSÃO DO PERÍODO -->
@@ -609,7 +565,7 @@
           <div class="card-header-clean">
             <div>
               <h3 class="card-title-clean">Funil de conversão</h3>
-              <p class="card-subtitle-clean">Visitas → raspadinha → Pix gerado → pago, no período escolhido.</p>
+              <p class="card-subtitle-clean">Visitas → oferta revelada → Pix gerado → pago, no período escolhido.</p>
             </div>
           </div>
           <div class="funnel-flow" id="dash-funnel-flow"></div>
@@ -753,7 +709,7 @@
           </div>
           <div class="page-header-actions">
             <button type="button" class="btn-ghost-clean" id="detail-btn-finalize" onclick="abrirModalFinalizarAcao(selectedCampaignId)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> Finalizar</button>
-            <button type="button" class="btn-secondary" onclick="abrirEscolhaFunil(selectedCampaignId)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 6a3 3 0 0 0-3 3v1a3 3 0 0 1-3 3H9"/><circle cx="18" cy="6" r="3"/></svg> Página e funil</button>
+            <button type="button" class="btn-secondary" onclick="abrirEscolhaFunil(selectedCampaignId)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 6a3 3 0 0 0-3 3v1a3 3 0 0 1-3 3H9"/><circle cx="18" cy="6" r="3"/></svg> Páginas</button>
             <button type="button" class="btn-secondary" onclick="abrirEditorOferta(selectedCampaignId)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg> Editar oferta</button>
             <button type="button" class="btn-primary" id="detail-btn-publish" onclick="publicarAcaoAtual()"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg> Publicar alterações</button>
           </div>
@@ -772,7 +728,7 @@
           <div class="kpi-grid-4 camp-kpis">
             <div class="kpi-stat-card kpi-revenue">
               <div class="kpi-stat-header">
-                <span class="kpi-stat-title">Faturamento do Booster</span><span class="kpi-live-badge" id="camp-live-badge" hidden>Live</span>
+                <span class="kpi-stat-title">Faturamento das páginas</span><span class="kpi-live-badge" id="camp-live-badge" hidden>Live</span>
               </div>
               <div class="kpi-stat-value" id="hero-stat-revenue">—</div>
               <div class="kpi-trend-pill" id="camp-trend-revenue"><span class="kpi-trend-sub">carregando...</span></div>
@@ -788,7 +744,7 @@
             </div>
             <div class="kpi-stat-card kpi-conversion">
               <div class="kpi-stat-header">
-                <span class="kpi-stat-title">Aceite do Booster</span>
+                <span class="kpi-stat-title">Conversão da oferta</span>
               </div>
               <div class="kpi-stat-value" id="hero-stat-accept">—</div>
               <div class="kpi-trend-pill" id="camp-trend-conversion"><span class="kpi-trend-sub">carregando...</span></div>
@@ -809,7 +765,7 @@
               <div class="card-header-clean">
                 <div>
                   <h3 class="card-title-clean">Funil desta campanha</h3>
-                  <p class="card-subtitle-clean">Pressel → raspadinha → Pix gerado → pago</p>
+                  <p class="card-subtitle-clean">Visitas → oferta revelada → Pix gerado → pago</p>
                 </div>
                 <select class="form-select camp-period-select" id="camp-period-select" onchange="carregarMetricasCampanha(selectedCampaignId)">
                   <option value="7" selected>Últimos 7 dias</option>
@@ -827,21 +783,21 @@
             <div class="card camp-booster-card">
               <div class="card-header-clean">
                 <div>
-                  <h3 class="card-title-clean">Configuração do Booster</h3>
-                  <p class="card-subtitle-clean">Cotas, valor promocional e gatilho.</p>
+                  <h3 class="card-title-clean">Oferta principal</h3>
+                  <p class="card-subtitle-clean">A primeira oferta que o comprador vê. As outras ficam no Fluxo de ofertas.</p>
                 </div>
                 <span class="camp-booster-state" id="camp-booster-state"><span class="camp-switch"></span><span>Ativo</span></span>
               </div>
               <dl class="camp-kv-list">
                 <div><dt>Título da oferta</dt><dd id="detail-offer-title-display">—</dd></div>
                 <div><dt>Preço promocional</dt><dd id="detail-offer-price-display">—</dd></div>
-                <div><dt>Cotas extras</dt><dd id="detail-offer-quotas-display" class="camp-kv-accent">—</dd></div>
+                <div><dt>Números da oferta</dt><dd id="detail-offer-quotas-display" class="camp-kv-accent">—</dd></div>
                 <div><dt>Cota base da rifa</dt><dd id="hero-meta-price">—</dd></div>
-                <div><dt>Mecânica</dt><dd id="detail-offer-mechanic-display">—</dd></div>
+                <div><dt>Modelo</dt><dd id="detail-offer-mechanic-display">—</dd></div>
                 <div><dt>Checkout</dt><dd id="detail-offer-checkout-display">—</dd></div>
               </dl>
               <div class="camp-booster-actions">
-                <button type="button" class="btn-secondary" onclick="abrirModalEditarCampanha(selectedCampaignId)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg> Editar campanha e Booster</button>
+                <button type="button" class="btn-secondary" onclick="abrirModalEditarCampanha(selectedCampaignId)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg> Editar campanha</button>
                 <a class="btn-ghost-clean" id="camp-view-offer-link" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> Ver oferta</a>
               </div>
             </div>
@@ -889,7 +845,7 @@
           <div class="page-header-row">
             <div>
               <h3 class="card-title-clean">Identidade visual da campanha</h3>
-              <p class="card-subtitle-clean">Escolha um tema e ele é aplicado em todos os modelos desta campanha: oferta, raspadinha, roleta, downsell, pressel e landing.</p>
+              <p class="card-subtitle-clean">Escolha um tema e ele é aplicado em todas as páginas desta campanha.</p>
             </div>
             <span class="badge badge-neutral" id="campaign-identity-current">Sem tema definido</span>
           </div>
@@ -929,13 +885,10 @@
         <!-- Conteúdo Aba 4: Publicação (páginas, pressel e experiências) -->
         <div id="camp-subtab-publicacao" class="subtab-pane">
         <section class="card" id="campaign-page-settings" style="margin:0 0 20px;">
-          <div class="page-header-row"><div><h3 class="card-title-clean">Páginas desta campanha</h3><p class="card-subtitle-clean">A pressel apresenta a campanha e leva ao checkout da rifa. As páginas de upsell formam o link da campanha; a principal é escolhida só entre elas.</p></div><button type="button" class="btn-primary" onclick="criarPaginaDaCampanha(selectedCampaignId)">+ Nova página nesta campanha</button></div>
+          <div class="page-header-row"><div><h3 class="card-title-clean">Páginas desta campanha</h3><p class="card-subtitle-clean">Ofertas que o comprador vê depois de pagar. A ordem fica no Fluxo de ofertas.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn-secondary" onclick="pmAbrirFluxo(selectedCampaignId)">Abrir o Fluxo</button><button type="button" class="btn-primary" onclick="criarPaginaDaCampanha(selectedCampaignId)">+ Nova página nesta campanha</button></div></div>
           <a id="campaign-offer-link" class="btn-secondary" target="_blank" rel="noopener" hidden>Abrir link principal da campanha ↗</a>
-          <div class="campaign-experience-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0;"><button type="button" class="btn-secondary" onclick="editarExperienciaCampanha(selectedCampaignId,'scratch')">Editar raspadinha real</button><button type="button" class="btn-secondary" onclick="editarExperienciaCampanha(selectedCampaignId,'wheel')">Editar roleta real</button><button type="button" class="btn-secondary" onclick="editarExperienciaCampanha(selectedCampaignId,'direct')">Editar oferta real</button></div>
-          <h4 class="campaign-pages-group-title">Pressel</h4>
-          <div id="campaign-pressels-list" style="overflow-x:auto;"></div>
-          <h4 class="campaign-pages-group-title">Páginas de upsell</h4>
-          <div id="campaign-pages-list" style="overflow-x:auto;"></div>
+          <div id="campaign-pages-list" style="margin-top:16px;"></div>
+          <div id="campaign-pressels-list" hidden></div>
           <select id="campaign-flow-type" hidden><option value="scratch">Raspadinha</option><option value="wheel">Roleta</option><option value="direct">Direto</option></select>
         </section>
         </div>
@@ -1052,7 +1005,7 @@
                 <!-- Tema Base -->
                 <div class="theme-base-group">
                   <div class="theme-base-label">Tema base</div>
-                  <p style="font-size:12px; color:var(--text-muted); margin:0 0 10px;">O tema escolhido vale para toda a campanha: oferta, raspadinha, roleta, downsell, pressel e landing. Para ajustar só esta oferta, use as cores abaixo.</p>
+                  <p style="font-size:12px; color:var(--text-muted); margin:0 0 10px;">O tema escolhido vale para todas as páginas da campanha. Para ajustar só esta oferta, use as cores abaixo.</p>
                   <div class="identity-grid compact" id="offer-identity-presets"></div>
                 </div>
 
@@ -1276,8 +1229,8 @@
                           <select class="form-select" id="offer-layout-model" onchange="aplicarModeloOferta(this.value); mostrarOpcoesModelo();">
                             <option value="vsl">VSL em destaque (vídeo grande + números subindo)</option>
                             <option value="stories">Stories (vídeo em tela cheia)</option>
-                            <option value="roleta">Roleta com vídeo (vídeo vira bolinha e libera a roleta)</option>
-                            <option value="raspadinha">Raspadinha com vídeo (vídeo vira bolinha e libera a raspadinha)</option>
+                            <option value="roleta">Roleta (gira e cai na tela do vídeo)</option>
+                            <option value="raspadinha">Raspadinha (raspa e cai na tela do vídeo)</option>
                             <option value="downsell">Downsell com anel do tempo</option>
                           </select>
                           <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Aplica cores, textos e mecânica do modelo. A cor de destaque é a <b>cor do botão</b> (em Cores). Os demais textos do modelo ficam no Editor de páginas.</div>
@@ -1296,14 +1249,50 @@
                             </select>
                           </div>
                           <div id="lx-opcoes-video" style="display:none; flex-direction:column; gap:12px;">
-                            <div>
-                              <label class="form-label" for="lx-unlock">Liberar a mecânica depois de (segundos)</label>
-                              <input type="number" class="form-input" id="lx-unlock" min="0" max="180" step="1" value="12" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
-                              <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Com vídeo, a tela abre no vídeo. Quando ele acaba (ou passa esse tempo), o vídeo vira uma bolinha no topo e a roleta/raspadinha destrava. Use 0 para liberar na hora.</div>
+                            <label style="display:flex; gap:8px; align-items:flex-start; font-size:13px; cursor:pointer;">
+                              <input type="checkbox" id="lx-skip" onchange="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();" style="margin-top:3px;">
+                              <span><b>Pular a roleta/raspadinha</b> e abrir direto na tela do vídeo</span>
+                            </label>
+                          </div>
+                          <div style="border-top:1px solid var(--border-color); padding-top:12px; display:flex; flex-direction:column; gap:12px;">
+                            <div style="font-size:13px; font-weight:700;">Tela do vídeo (VTurb)</div>
+                            <div style="font-size:12px; color:var(--text-muted); margin-top:-6px;">Headline com o nome no alto, vídeo grande com degradê de baixo pra cima, depois o cartão do Booster e o botão. Conta a partir de quando a tela abre.</div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                              <div>
+                                <label class="form-label" for="lx-booster-at">Booster aparece em (s)</label>
+                                <input type="number" class="form-input" id="lx-booster-at" min="0" max="600" step="0.5" value="4" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              </div>
+                              <div>
+                                <label class="form-label" for="lx-cta-at">Botão aparece em (s)</label>
+                                <input type="number" class="form-input" id="lx-cta-at" min="0" max="600" step="0.5" value="7" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              </div>
                             </div>
                             <div>
-                              <label class="form-label" for="lx-bubble">Balão ao lado da bolinha do vídeo</label>
-                              <input type="text" class="form-input" id="lx-bubble" maxlength="120" placeholder="Gira aí! Todo prêmio vira números na sua compra." oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                              <label class="form-label" for="lx-booster-title">Título do cartão</label>
+                              <input type="text" class="form-input" id="lx-booster-title" maxlength="120" placeholder="Vazio = nome da oferta (ex.: Booster 110X)" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                            </div>
+                            <div>
+                              <label class="form-label" for="lx-booster-tag">Selo do cartão</label>
+                              <input type="text" class="form-input" id="lx-booster-tag" maxlength="120" value="Liberado pra você" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                            </div>
+                            <div>
+                              <label class="form-label" for="lx-booster-chance">Frase da chance <span style="font-weight:400;color:var(--text-muted);">({numeros} = quantidade; vazio = sem frase)</span></label>
+                              <input type="text" class="form-input" id="lx-booster-chance" maxlength="120" value="Você tem {numeros}x mais chance de ganhar" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                              <div><label class="form-label" for="lx-booster-numbers">Texto dos números</label><input type="text" class="form-input" id="lx-booster-numbers" maxlength="120" placeholder="números na sua compra" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <div><label class="form-label" for="lx-booster-pix">Texto abaixo do preço</label><input type="text" class="form-input" id="lx-booster-pix" maxlength="120" value="à vista no Pix" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <div><label class="form-label" for="lx-booster-save">Título da economia</label><input type="text" class="form-input" id="lx-booster-save" maxlength="120" value="Você economiza" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <div><label class="form-label" for="lx-booster-unit">Sem preço "de"</label><input type="text" class="form-input" id="lx-booster-unit" maxlength="120" value="Cada número sai" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                            </div>
+                            <div style="font-size:12px; color:var(--text-muted); margin-top:-4px;">A economia usa o <b>Preço "de" riscado</b> da oferta. Sem ele, o cartão mostra quanto sai cada número.</div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end;">
+                              <div><label class="form-label" for="lx-timer-seconds">Cronômetro do topo (s)</label><input type="number" class="form-input" id="lx-timer-seconds" min="0" max="3600" step="1" value="59" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <label style="display:flex; gap:8px; align-items:center; font-size:13px; cursor:pointer; padding-bottom:10px;"><input type="checkbox" id="lx-timer-sound" checked onchange="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"> Som do relógio</label>
+                            </div>
+                            <div>
+                              <label class="form-label" for="lx-gradient">Cor do degradê sobre o vídeo</label>
+                              <input type="color" id="lx-gradient" value="#1764FF" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();" style="width:64px; height:34px; border:0; background:none; cursor:pointer;">
                             </div>
                           </div>
                         </div>
@@ -1656,13 +1645,18 @@
       <div id="view-flows" class="view-pane"></div>
 
       <div id="view-pages" class="view-pane">
-        <div class="page-header-row"><div class="page-header-info"><h1>Todas as páginas</h1><p>Gerencie as páginas e os funis de cada campanha.</p></div><button type="button" class="btn-primary" onclick="abrirTelaSelecaoModelos('pages')">+ Nova página</button></div>
-        <section class="card"><div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
-          <label class="form-label">Buscar<input id="pages-search" class="form-input" type="search" placeholder="Nome ou endereço" oninput="filtrarPaginasGerenciador()"></label>
+        <div class="page-header-row"><div class="page-header-info"><h1>Páginas</h1><p>Tudo o que o comprador vê depois de pagar as cotas.</p></div><button type="button" class="btn-primary" onclick="abrirTelaSelecaoModelos('pages')">+ Nova página</button></div>
+        <div class="pm-filters">
+          <label class="form-label">Buscar<input id="pages-search" class="form-input" type="search" placeholder="Nome ou campanha" oninput="filtrarPaginasGerenciador()"></label>
           <label class="form-label">Campanha<select id="pages-campaign-filter" class="form-select" onchange="filtrarPaginasGerenciador()"><option value="">Todas as campanhas</option></select></label>
           <label class="form-label">Status<select id="pages-status-filter" class="form-select" onchange="filtrarPaginasGerenciador()"><option value="">Todos</option><option value="draft">Rascunho</option><option value="published">Publicada</option></select></label>
-        </div><p id="pages-manager-status" role="status"></p><div id="pages-manager-list" style="overflow-x:auto;"></div><h2 style="font-size:18px;margin:24px 0 12px;">Telas reais das campanhas</h2><div id="pages-native-experiences"></div></section>
+          <p id="pages-manager-status" class="pm-count" role="status"></p>
+        </div>
+        <section class="pm-sec"><div class="pm-sec-head"><h2>Ofertas pós-compra</h2><p>Upsell e downsell. A ordem em que aparecem para o comprador fica no Fluxo de ofertas.</p></div><div id="pm-ofertas" class="pm-items"></div></section>
+        <section class="pm-sec" id="pm-html-sec" hidden><div class="pm-sec-head"><h2>Páginas em HTML</h2><p>Páginas livres e páginas antigas da campanha.</p></div><div id="pm-html" class="pm-rows"></div></section>
       </div>
+
+      <div id="view-new-page" class="view-pane"></div>
 
       <div id="view-sites" class="view-pane">
         <div class="page-header-row">
@@ -1856,13 +1850,25 @@
                     <label class="form-label" for="inline-offer-chance_mult_label" style="display:block;margin-top:12px;">Medidor: texto depois do “12×”</label><input type="text" id="inline-offer-chance_mult_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('chance_mult_label')">
                     <label class="form-label" for="inline-offer-lx_price_note" style="display:block;margin-top:12px;">Texto acima do preço</label><input type="text" id="inline-offer-lx_price_note" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_price_note')">
                     <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">O medidor usa a quantidade de números que a rifa envia na venda. Sem ela, mostra só os números extras.</p>
+                    <p style="font-size:13px;font-weight:700;margin:16px 0 0;">Tela do vídeo (VTurb)</p>
+                    <p style="font-size:12px;line-height:1.5;margin:4px 0 0;color:var(--text-muted);">Headline com o nome no alto, vídeo grande com degradê de baixo pra cima, depois o cartão do Booster e o botão. Os tempos contam de quando a tela abre.</p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+                      <div><label class="form-label" for="inline-offer-lx_booster_at">Booster em (s)</label><input type="number" id="inline-offer-lx_booster_at" class="form-input" min="0" max="600" step="0.5" oninput="atualizarOfertaInline('lx_booster_at')"></div>
+                      <div><label class="form-label" for="inline-offer-lx_cta_at">Botão em (s)</label><input type="number" id="inline-offer-lx_cta_at" class="form-input" min="0" max="600" step="0.5" oninput="atualizarOfertaInline('lx_cta_at')"></div>
+                    </div>
+                    <label class="form-label" for="inline-offer-lx_booster_title" style="display:block;margin-top:12px;">Título do cartão</label><input type="text" id="inline-offer-lx_booster_title" class="form-input" maxlength="120" placeholder="Vazio = nome da oferta" oninput="atualizarOfertaInline('lx_booster_title')">
+                    <label class="form-label" for="inline-offer-lx_booster_tag" style="display:block;margin-top:12px;">Selo do cartão</label><input type="text" id="inline-offer-lx_booster_tag" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_booster_tag')">
+                    <label class="form-label" for="inline-offer-lx_booster_chance" style="display:block;margin-top:12px;">Frase da chance ({numeros} = quantidade)</label><input type="text" id="inline-offer-lx_booster_chance" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_booster_chance')">
+                    <label class="form-label" for="inline-offer-lx_booster_numbers_text" style="display:block;margin-top:12px;">Texto dos números</label><input type="text" id="inline-offer-lx_booster_numbers_text" class="form-input" maxlength="120" placeholder="números na sua compra" oninput="atualizarOfertaInline('lx_booster_numbers_text')">
+                    <label class="form-label" for="inline-offer-lx_booster_pix_text" style="display:block;margin-top:12px;">Texto abaixo do preço</label><input type="text" id="inline-offer-lx_booster_pix_text" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_booster_pix_text')">
+                    <label class="form-label" for="inline-offer-lx_booster_save_text" style="display:block;margin-top:12px;">Título da economia</label><input type="text" id="inline-offer-lx_booster_save_text" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_booster_save_text')">
+                    <label class="form-label" for="inline-offer-lx_booster_unit_text" style="display:block;margin-top:12px;">Sem preço "de" (por número)</label><input type="text" id="inline-offer-lx_booster_unit_text" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_booster_unit_text')">
+                    <label class="form-label" for="inline-offer-lx_timer_seconds" style="display:block;margin-top:12px;">Cronômetro do topo (s)</label><input type="number" id="inline-offer-lx_timer_seconds" class="form-input" min="0" max="3600" step="1" oninput="atualizarOfertaInline('lx_timer_seconds')">
+                    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;cursor:pointer;"><input type="checkbox" id="inline-offer-lx_timer_sound" onchange="atualizarOfertaInline('lx_timer_sound')"> Som do relógio</label>
+                    <label class="form-label" for="inline-offer-lx_gradient_color" style="display:block;margin-top:12px;">Cor do degradê</label><input type="color" id="inline-offer-lx_gradient_color" oninput="atualizarOfertaInline('lx_gradient_color')" style="width:64px;height:34px;border:0;background:none;cursor:pointer;">
                   </div>
                   <div data-modelo-campos="roleta raspadinha" hidden>
-                    <label class="form-label" for="inline-offer-lx_unlock_seconds" style="display:block;margin-top:12px;">Liberar a mecânica depois de (segundos)</label><input type="number" id="inline-offer-lx_unlock_seconds" class="form-input" min="0" max="180" step="1" oninput="atualizarOfertaInline('lx_unlock_seconds')">
-                    <p style="font-size:12px;line-height:1.5;margin:6px 0 0;color:var(--text-muted);">Com vídeo, a tela abre no vídeo. Quando ele acaba (ou passa esse tempo), o vídeo vira uma bolinha no topo e a mecânica destrava. 0 libera na hora.</p>
-                    <label class="form-label" for="inline-offer-lx_lock_title" style="display:block;margin-top:12px;">Texto enquanto o vídeo toca</label><input type="text" id="inline-offer-lx_lock_title" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_lock_title')">
-                    <label class="form-label" for="inline-offer-lx_bubble_text" style="display:block;margin-top:12px;">Balão da bolinha (antes de girar/raspar)</label><input type="text" id="inline-offer-lx_bubble_text" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_bubble_text')">
-                    <label class="form-label" for="inline-offer-lx_bubble_offer" style="display:block;margin-top:12px;">Balão da bolinha (depois do prêmio)</label><input type="text" id="inline-offer-lx_bubble_offer" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_bubble_offer')">
+                    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:13px;cursor:pointer;"><input type="checkbox" id="inline-offer-lx_skip_mechanic" onchange="atualizarOfertaInline('lx_skip_mechanic')" style="margin-top:3px;"><span><b>Pular a mecânica</b> e abrir direto na tela do vídeo</span></label>
                   </div>
                   <div data-modelo-campos="stories" hidden>
                     <label class="form-label" for="inline-offer-kicker_label" style="display:block;margin-top:12px;">Nome no topo do story</label><input type="text" id="inline-offer-kicker_label" class="form-input" maxlength="120" oninput="atualizarOfertaInline('kicker_label')">
@@ -3090,7 +3096,7 @@
             <p>Acompanhamento de rede white-label, rateio de receitas e subcontas.</p>
           </div>
           <div class="page-header-actions">
-            <button type="button" class="btn-primary" onclick="abrirModalNovaSubconta()">
+            <button type="button" class="btn-primary" onclick="abrirModalNovoWorkspace()">
               + Nova Subconta
             </button>
           </div>
@@ -3160,17 +3166,17 @@
               <h3 class="card-title-clean">Webhooks de Rifas</h3>
               <span class="badge badge-success"><span class="badge-dot-indicator"></span> Conectado</span>
             </div>
-            <p class="card-subtitle-clean" style="margin-bottom:14px;">Recepção de eventos de pedidos do SorteiMe, Play55 e Sorteamos.</p>
+            <p class="card-subtitle-clean" style="margin-bottom:14px;">Recebe as vendas das plataformas de rifa e devolve o link da oferta.</p>
             <button type="button" class="btn-secondary" style="width:100%;" onclick="navigate('settings')">Ver Endpoint e Secret</button>
           </div>
 
           <!-- Card Gateways Pix -->
           <div class="card">
             <div class="card-header-clean">
-              <h3 class="card-title-clean">Gateway Pix & Split</h3>
-              <span class="badge badge-success"><span class="badge-dot-indicator"></span> Operante</span>
+              <h3 class="card-title-clean">Gateway Pix</h3>
+              <span class="badge badge-warning"><span class="badge-dot-indicator"></span> Pendente</span>
             </div>
-            <p class="card-subtitle-clean" style="margin-bottom:14px;">Geração dinâmica de QR Code e Copia-e-Cola com conciliação bancária.</p>
+            <p class="card-subtitle-clean" style="margin-bottom:14px;">Hoje o Pix é gerado sem banco conectado: o pagamento é confirmado no painel. Falta integrar o gateway para a baixa automática.</p>
             <button type="button" class="btn-secondary" style="width:100%;" onclick="navigate('settings')">Configurar Credenciais</button>
           </div>
 
@@ -4403,6 +4409,7 @@
       flows: 'Fluxo de ofertas',
       live: 'Live',
       'page-editor': 'Editor de páginas',
+      'new-page': 'Nova página',
       integrations: 'Central de Integrações',
       settings: 'Configurações',
       history: 'Histórico'
@@ -4446,7 +4453,7 @@
     if (!camp) return;
     var brl = function(v) { return (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
 
-    document.getElementById('detail-booster-summary').textContent = camp.offer ? '' : 'Configure o Booster em "Editar campanha e Booster".';
+    document.getElementById('detail-booster-summary').textContent = camp.offer ? '' : 'Crie a primeira página em Páginas → Nova página.';
     document.getElementById('detail-camp-title').textContent = camp.title;
     document.getElementById('detail-camp-id').textContent = camp.id;
     document.getElementById('detail-camp-platform').textContent = formatarPlataforma(camp.external_platform) || '—';
@@ -4476,7 +4483,7 @@
     var mechanic = o && o.mechanic || 'scratch';
     document.getElementById('detail-offer-title-display').textContent = o ? o.title : '—';
     document.getElementById('detail-offer-price-display').textContent = o ? brl(o.price) : '—';
-    document.getElementById('detail-offer-quotas-display').textContent = o ? '+' + (o.quota_count || 0) + ' cotas' : '—';
+    document.getElementById('detail-offer-quotas-display').textContent = o ? (o.quota_count || 0).toLocaleString('pt-BR') + ' números' : '—';
     document.getElementById('hero-meta-price').textContent = brl(camp.ticket_price);
     document.getElementById('detail-offer-mechanic-display').textContent = MECANICAS_ROTULO[mechanic] || mechanic;
     document.getElementById('detail-offer-checkout-display').textContent = o ? (CHECKOUT_ROTULO[o.checkout_mode] || o.checkout_mode || '—') : '—';
@@ -4596,7 +4603,7 @@
     renderizarSparkline('camp-spark-paid', s.map(function(d) { return d.paid; }), 'dots');
     renderizarSparkline('camp-spark-conversion', s.map(function(d) { return d.conversion_rate || 0; }), 'markers');
     renderizarSparkline('camp-spark-ticket', s.map(function(d) { return d.average_ticket; }), 'lime');
-    renderizarFunilPainel(p.current, 'camp-funnel-flow', 'camp-funnel-total', ['Visitas', 'Raspadinha', 'Pix gerado', 'Pago']);
+    renderizarFunilPainel(p.current, 'camp-funnel-flow', 'camp-funnel-total', ['Visitas', 'Oferta revelada', 'Pix gerado', 'Pago']);
   }
 
   function carregarListaPaginasCompacta(campId) {
@@ -4612,6 +4619,7 @@
   function renderizarPaginasCompactas() {
     var box = document.getElementById('camp-pages-compact');
     if (!box) return;
+    if (window.pmRenderCompacto) { window.pmRenderCompacto(box, selectedCampaignId); return; }
     var camp = allCampaignsData.find(function(c) { return c.id === selectedCampaignId; });
     var visitas = (metricasCampanhaAtual && metricasCampanhaAtual.page_visits) || {};
     var linhas = [];
@@ -4723,7 +4731,7 @@
     var preset = identityPresets.filter(function(p) { return p.id === presetId; })[0];
     var nome = preset ? preset.name : 'Personalizado';
     var noEditor = document.getElementById('view-offer-editor') && document.getElementById('view-offer-editor').classList.contains('active');
-    var aviso = 'Aplicar o tema "' + nome + '" em todos os modelos desta campanha (oferta, raspadinha, roleta, downsell, pressel e landing)?\n\nAs cores das páginas publicadas também mudam.';
+    var aviso = 'Aplicar o tema "' + nome + '" em todas as páginas desta campanha?\n\nAs cores das páginas publicadas também mudam.';
     if (noEditor && temAlteracoesPendentes) aviso += '\n\nAs alterações não salvas no editor serão descartadas.';
     if (!confirm(aviso)) return;
     var body = Object.assign({ campaign_id: selectedCampaignId, workspace_id: currentWsId || 1, preset: presetId }, extra || {});
@@ -4940,8 +4948,8 @@
       var campos = { offer_headline_start: 'camp-offer-headline-start', offer_headline_highlight: 'camp-offer-headline-highlight', cta_label: 'camp-cta', cta_subtext: 'camp-cta-subtext', timer_minutes: 'camp-timer-minutes' };
       Object.keys(campos).forEach(function (k) { var el = document.getElementById(campos[k]); if (el && t[k] !== undefined) el.value = t[k]; });
       if (t.mechanic && document.getElementById('mechanic-type')) { document.getElementById('mechanic-type').value = t.mechanic; alternarMecanica(); }
-      var lxCampos = { lx_fundo: 'lx-fundo', lx_botao: 'lx-botao', lx_unlock_seconds: 'lx-unlock', lx_bubble_text: 'lx-bubble' };
-      Object.keys(lxCampos).forEach(function (k) { var el = document.getElementById(lxCampos[k]); if (el && t[k] !== undefined) el.value = t[k]; });
+      var lxCampos = { lx_fundo: 'lx-fundo', lx_botao: 'lx-botao', lx_booster_at: 'lx-booster-at', lx_cta_at: 'lx-cta-at', lx_booster_title: 'lx-booster-title', lx_booster_tag: 'lx-booster-tag', lx_gradient_color: 'lx-gradient', lx_skip_mechanic: 'lx-skip', lx_booster_chance: 'lx-booster-chance', lx_booster_numbers_text: 'lx-booster-numbers', lx_booster_pix_text: 'lx-booster-pix', lx_booster_save_text: 'lx-booster-save', lx_booster_unit_text: 'lx-booster-unit', lx_timer_seconds: 'lx-timer-seconds', lx_timer_sound: 'lx-timer-sound' };
+      Object.keys(lxCampos).forEach(function (k) { var el = document.getElementById(lxCampos[k]); if (!el || t[k] === undefined) return; if (el.type === 'checkbox') el.checked = !!t[k]; else el.value = t[k]; });
       var extras = {};
       Object.keys(t).forEach(function (k) { if (!(k in cores) && !(k in campos) && !(k in lxCampos) && k !== 'mechanic') extras[k] = t[k]; });
       window.__extrasModeloOferta = extras;
@@ -5135,8 +5143,20 @@
     if (document.getElementById('lx-fundo')) {
       theme.lx_fundo = document.getElementById('lx-fundo').value;
       theme.lx_botao = document.getElementById('lx-botao').value;
-      theme.lx_unlock_seconds = Math.max(0, Math.min(180, parseInt(document.getElementById('lx-unlock').value, 10) || 0));
-      theme.lx_bubble_text = document.getElementById('lx-bubble').value.trim();
+      var seg = function (id, padrao) { var v = parseFloat(document.getElementById(id).value); return isFinite(v) ? Math.max(0, Math.min(600, Math.round(v * 10) / 10)) : padrao; };
+      theme.lx_booster_at = seg('lx-booster-at', 4);
+      theme.lx_cta_at = seg('lx-cta-at', 7);
+      theme.lx_booster_title = document.getElementById('lx-booster-title').value.trim();
+      theme.lx_booster_tag = document.getElementById('lx-booster-tag').value.trim();
+      theme.lx_gradient_color = document.getElementById('lx-gradient').value || '#1764FF';
+      theme.lx_skip_mechanic = document.getElementById('lx-skip').checked;
+      theme.lx_booster_chance = document.getElementById('lx-booster-chance').value.trim();
+      theme.lx_booster_numbers_text = document.getElementById('lx-booster-numbers').value.trim();
+      theme.lx_booster_pix_text = document.getElementById('lx-booster-pix').value.trim();
+      theme.lx_booster_save_text = document.getElementById('lx-booster-save').value.trim();
+      theme.lx_booster_unit_text = document.getElementById('lx-booster-unit').value.trim();
+      theme.lx_timer_seconds = Math.max(0, Math.min(3600, parseInt(document.getElementById('lx-timer-seconds').value, 10) || 0));
+      theme.lx_timer_sound = document.getElementById('lx-timer-sound').checked;
     }
 
     return {
@@ -5297,8 +5317,19 @@
         if (document.getElementById('lx-fundo')) {
           document.getElementById('lx-fundo').value = t.lx_fundo || '';
           document.getElementById('lx-botao').value = t.lx_botao || 'brilho';
-          document.getElementById('lx-unlock').value = t.lx_unlock_seconds === undefined ? 12 : t.lx_unlock_seconds;
-          document.getElementById('lx-bubble').value = t.lx_bubble_text || '';
+          document.getElementById('lx-booster-at').value = t.lx_booster_at === undefined ? 4 : t.lx_booster_at;
+          document.getElementById('lx-cta-at').value = t.lx_cta_at === undefined ? 7 : t.lx_cta_at;
+          document.getElementById('lx-booster-title').value = t.lx_booster_title || '';
+          document.getElementById('lx-booster-tag').value = t.lx_booster_tag === undefined ? 'Liberado pra você' : t.lx_booster_tag;
+          document.getElementById('lx-gradient').value = /^#[0-9a-f]{6}$/i.test(t.lx_gradient_color || '') ? t.lx_gradient_color : '#1764FF';
+          document.getElementById('lx-skip').checked = !!t.lx_skip_mechanic;
+          document.getElementById('lx-booster-chance').value = t.lx_booster_chance === undefined ? 'Você tem {numeros}x mais chance de ganhar' : t.lx_booster_chance;
+          document.getElementById('lx-booster-numbers').value = t.lx_booster_numbers_text || '';
+          document.getElementById('lx-booster-pix').value = t.lx_booster_pix_text || 'à vista no Pix';
+          document.getElementById('lx-booster-save').value = t.lx_booster_save_text || 'Você economiza';
+          document.getElementById('lx-booster-unit').value = t.lx_booster_unit_text || 'Cada número sai';
+          document.getElementById('lx-timer-seconds').value = t.lx_timer_seconds === undefined ? 59 : t.lx_timer_seconds;
+          document.getElementById('lx-timer-sound').checked = t.lx_timer_sound !== false;
         }
         mostrarOpcoesModelo();
         if (t.mechanic && document.getElementById('mechanic-type')) {
@@ -5404,7 +5435,7 @@
       var isEnded = c.status === 'ended';
       var badgeClass = isPub ? 'badge-success' : (isEnded ? 'badge-neutral' : 'badge-warning');
       var badgeText = isPub ? 'No ar' : (isEnded ? 'Finalizada' : 'Rascunho');
-      var boosterTxt = c.offer ? (c.offer.title + ' (+' + c.offer.quota_count + ' cotas)') : 'Booster Padrão';
+      var boosterTxt = c.offer ? (c.offer.title + ' (' + c.offer.quota_count + ' números)') : 'Sem oferta';
       var totalRev = c.metrics && c.metrics.total_volume ? c.metrics.total_volume.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'R$ 0,00';
       var totalOrders = c.metrics ? c.metrics.total_orders : 0;
 
@@ -5420,7 +5451,7 @@
         <td><span class="badge ${badgeClass}"><span class="badge-dot-indicator"></span> ${badgeText}</span></td>
         <td style="text-align:right;">
           <div style="display:inline-flex; align-items:center; gap:8px;">
-            <button type="button" class="btn-primary" style="min-height:30px; padding:0 12px; font-size:12px;" onclick="abrirEscolhaFunil(${c.id})">Página e funil</button>
+            <button type="button" class="btn-primary" style="min-height:30px; padding:0 12px; font-size:12px;" onclick="abrirEscolhaFunil(${c.id})">Páginas</button>
             <button type="button" class="btn-primary" style="min-height:30px; padding:0 12px; font-size:12px;" onclick="abrirDetalhesCampanha(${c.id})">
               Abrir campanha
             </button>
@@ -6374,7 +6405,7 @@
     if (!box) return;
     var etapas = [
       { nome: 'Visitas', v: cur.views },
-      { nome: 'Raspadinha', v: cur.scratches },
+      { nome: 'Oferta revelada', v: cur.scratches },
       { nome: 'Pix gerado', v: cur.pix_generated },
       { nome: 'Pago', v: cur.paid }
     ];
@@ -6878,33 +6909,24 @@
 
   /* ═══ PARCEIROS E SUBCONTAS ═══ */
   function carregarParceiro() {
-    apiFetch('../api/admin/partner.php?workspace_id=' + (currentWsId || 2))
+    var brlP = function(v) { return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+    var tbody = document.getElementById('partner-subaccounts-body');
+    apiFetch('../api/admin/partner-metrics.php?workspace_id=' + (currentWsId || 2))
     .then(function(data) {
-      if (data.status !== 'success') return;
-      var p = data.partner || {};
-      if (p.total_volume) document.getElementById('partner-total-volume').textContent = (p.total_volume || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-      if (p.total_commission) document.getElementById('partner-total-commission').textContent = (p.total_commission || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-      var subs = data.subaccounts || [];
+      if (data.status !== 'success') throw new Error(data.message || 'Não foi possível carregar os parceiros.');
+      var sum = data.summary || {}, subs = data.merchants || [];
+      document.getElementById('partner-total-volume').textContent = brlP(sum.total_gmv);
+      document.getElementById('partner-total-commission').textContent = brlP(sum.total_partner_commission);
       document.getElementById('partner-subaccounts-count').textContent = subs.length;
-
-      var tbody = document.getElementById('partner-subaccounts-body');
-      if (tbody) {
-        if (!subs.length) {
-          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Nenhuma subconta cadastrada.</td></tr>';
-          return;
-        }
-        tbody.innerHTML = subs.map(function(s) {
-          return `<tr>
-            <td><strong>${escapeHtml(s.name)}</strong></td>
-            <td>${(s.volume || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
-            <td><strong>${(s.commission || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong></td>
-            <td><span class="badge badge-success"><span class="badge-dot-indicator"></span> Ativo</span></td>
-            <td style="text-align:right;"><button type="button" class="btn-secondary" style="min-height:26px; padding:0 8px; font-size:11px;" onclick="selecionarWorkspacePorId(${s.id})">Ver</button></td>
-          </tr>`;
-        }).join('');
-      }
+      if (!tbody) return;
+      if (!subs.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Nenhuma subconta vinculada a este workspace.</td></tr>'; return; }
+      tbody.innerHTML = subs.map(function(s) {
+        return '<tr><td><strong>' + escapeHtml(s.name) + '</strong></td><td>' + brlP(s.gmv) + '</td><td><strong>' + brlP(s.partner_commission) + '</strong></td>' +
+          '<td><span class="badge badge-success"><span class="badge-dot-indicator"></span> Ativo</span></td>' +
+          '<td style="text-align:right;"><button type="button" class="btn-secondary" style="min-height:26px; padding:0 8px; font-size:11px;" onclick="selecionarWorkspacePorId(' + Number(s.workspace_id) + ')">Ver</button></td></tr>';
+      }).join('');
     })
-    .catch(function(e) { console.error('Erro ao carregar parceiro:', e); });
+    .catch(function(e) { if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">' + escapeHtml(e.message || 'Erro ao carregar parceiros.') + '</td></tr>'; });
   }
 
   function abrirModalNovaSubconta() {
@@ -7369,7 +7391,7 @@
   var PAGINAS_BUSCA = [
     { t: 'Visão geral', v: 'dash' }, { t: 'Comando', v: 'super' }, { t: 'Financeiro', v: 'billing' }, { t: 'Campanhas', v: 'campaigns' }, { t: 'Transações e Pix', v: 'tx' },
     { t: 'Workspaces', v: 'customers' }, { t: 'Parceiros', v: 'partners' }, { t: 'Páginas', v: 'pages' },
-    { t: 'Domínios', v: 'sites' }, { t: 'Funis', v: 'funnels' }, { t: 'Editor de páginas', v: 'page-editor' },
+    { t: 'Domínios', v: 'sites' }, 
     { t: 'Integrações', v: 'integrations' }, { t: 'Configurações', v: 'settings' }
   ];
   var PAGINAS_BUSCA_VISIVEIS = PAGINAS_BUSCA;
