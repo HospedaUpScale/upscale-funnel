@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=8">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=9">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -783,7 +783,14 @@
       <span class="lx-bst-rays" aria-hidden="true"></span>
       <span class="lx-bst-tag" id="lx-bst-tag">Liberado pra você</span>
       <b class="lx-bst-title" id="lx-bst-title">Booster</b>
-      <span class="lx-bst-line"><em id="lx-bst-n">+0</em><span id="lx-bst-txt">números na sua compra</span><i class="lx-bst-price" id="lx-bst-price"></i></span>
+      <div class="lx-bst-foot">
+        <div class="lx-bst-nums"><em id="lx-bst-n">+0</em><span id="lx-bst-txt">números na sua compra</span></div>
+        <div class="lx-bst-pricebox" id="lx-bst-pricebox">
+          <s id="lx-bst-de"></s>
+          <span class="lx-bst-por" id="lx-bst-por">por apenas</span>
+          <b class="lx-bst-price"><small>R$</small><span id="lx-bst-price">0</span><small id="lx-bst-cents"></small></b>
+        </div>
+      </div>
     </div>
     <div class="offer-card">
       <p class="offer-section-label">SUA CONDIÇÃO ESPECIAL</p>
@@ -1569,6 +1576,7 @@
     // Preço "de" riscado (opcional)
     var preco = parseFloat(d && d.price !== undefined ? d.price : CONFIG.price) || 0;
     var de = parseFloat(theme.anchor_price) || 0;
+    CONFIG.anchorPrice = de;
     texto('lx-m-anchor', de > preco ? moeda(de) : '');
     texto('lx-m-price', moeda(preco).replace(',00', ''));
     if (d && d.quota_count !== undefined) CONFIG.quotaCount = Number(d.quota_count) || CONFIG.quotaCount;
@@ -1634,7 +1642,13 @@
     if (el && !document.documentElement.classList.contains('lx-palco-booster')) el.textContent = '+0';
     else if (el) el.textContent = '+' + inteiro(q);
     var preco = parseFloat(CONFIG.price) || 0;
-    texto('lx-bst-price', preco > 0 ? 'por ' + moeda(preco).replace(',00', '') : '');
+    var partes = preco.toFixed(2).split('.');
+    texto('lx-bst-price', Number(partes[0]).toLocaleString('pt-BR'));
+    texto('lx-bst-cents', partes[1] === '00' ? '' : ',' + partes[1]);
+    var de = parseFloat(CONFIG.anchorPrice) || 0;
+    texto('lx-bst-de', de > preco ? moeda(de) : '');
+    texto('lx-bst-por', de > preco ? 'por' : 'por apenas');
+    $('lx-bst-pricebox').hidden = !(preco > 0);
     $('lx-booster').classList.toggle('sem-numeros', !q);
   }
   function iniciarPalco() {

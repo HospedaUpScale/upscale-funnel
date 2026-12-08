@@ -516,11 +516,6 @@ html.lx.lx-palco-booster #rp .lx-booster::after { animation: lx-sweep 3.2s ease-
   filter: drop-shadow(0 4px 18px color-mix(in srgb, var(--lx-palco) 90%, #fff));
 }
 html.lx.lx-palco-booster #rp .lx-bst-title { animation: lx-bst-title .8s cubic-bezier(.2, .9, .3, 1.4) .15s both, lx-bst-shine 2.6s linear 1s infinite; }
-.lx-bst-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 7px; font-size: 13.5px; font-weight: 700; color: rgba(255, 255, 255, .86); }
-.lx-bst-line em { font: 900 17px/1 var(--lx-display); font-style: normal; color: var(--lx-ac); font-variant-numeric: tabular-nums; }
-html.lx-claro .lx-bst-line em { color: #fff; }
-.lx-bst-price:not(:empty) { font-style: normal; padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, .28); color: #fff; font-weight: 800; }
-.lx-booster.sem-numeros .lx-bst-line em, .lx-booster.sem-numeros #lx-bst-txt { display: none; }
 
 /* Botão */
 html.lx.lx-palco #rp .offer-card {
@@ -645,3 +640,39 @@ html.lx[data-layout="raspadinha"] .ticket { height: min(300px, 38dvh) !important
 html.lx[data-layout="raspadinha"] .ticket-wrapper { margin: 26px 0 16px; }
 html.lx[data-layout="raspadinha"] .btn-reveal-all { margin: 18px auto 0; }
 @media (max-height: 700px) { html.lx[data-layout="raspadinha"] .ticket { height: min(230px, 32dvh) !important; } }
+
+/* Cartão do Booster: rodapé com números (esquerda) e preço em destaque (direita) */
+.lx-bst-foot {
+  display: flex; align-items: stretch; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, .18); text-align: left;
+}
+.lx-bst-nums { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.lx-bst-nums em { font: 900 26px/1 var(--lx-display); font-style: normal; letter-spacing: -.04em; color: var(--lx-ac); font-variant-numeric: tabular-nums; text-shadow: 0 0 18px var(--lx-glow); }
+.lx-bst-nums span { margin-top: 3px; font-size: 12px; font-weight: 700; line-height: 1.25; color: rgba(255, 255, 255, .82); }
+html.lx-claro .lx-bst-nums em { color: #fff; }
+.lx-bst-pricebox {
+  flex: none; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; padding: 8px 12px 9px; border-radius: 16px;
+  background: rgba(0, 0, 0, .34); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+.lx-bst-pricebox[hidden] { display: none; }
+.lx-bst-pricebox s { font-size: 11.5px; font-weight: 700; color: rgba(255, 255, 255, .6); text-decoration-thickness: 1.5px; }
+.lx-bst-pricebox s:empty { display: none; }
+.lx-bst-por { font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+.lx-bst-price { display: flex; align-items: flex-start; gap: 2px; margin-top: 2px; color: #fff; font-family: var(--lx-display); font-weight: 900; letter-spacing: -.04em; line-height: 1; white-space: nowrap; }
+.lx-bst-price small { font-size: 13px; font-weight: 800; margin-top: 3px; letter-spacing: 0; }
+.lx-bst-price span { font-size: 30px; }
+.lx-booster.sem-numeros .lx-bst-nums { display: none; }
+.lx-booster.sem-numeros .lx-bst-foot { justify-content: center; }
+.lx-booster.sem-numeros .lx-bst-pricebox { align-items: center; }
+
+/* Topo em degradê: o vídeo sobe até o alto da tela e a headline fica por cima */
+html.lx.lx-palco:not(.lx-horizontal) #rp > .media-stage { grid-row: 1 / 5; margin-top: 0; }
+html.lx.lx-palco:not(.lx-horizontal) #rp > .media-stage::after {
+  background:
+    linear-gradient(0deg, var(--lx-palco) 0%, color-mix(in srgb, var(--lx-palco) 82%, transparent) 14%, color-mix(in srgb, var(--lx-palco) 42%, transparent) 30%, color-mix(in srgb, var(--lx-palco) 12%, transparent) 46%, transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--lx-bg) 88%, transparent) 0, color-mix(in srgb, var(--lx-bg) 55%, transparent) 110px, transparent 210px);
+}
+/* Vídeo em pé preenche a tela (corta no máximo um pouco das laterais) */
+html.lx.lx-palco:not(.lx-horizontal) #rp .media-box { width: max(100cqw, min(calc(100cqh * var(--lx-ratio)), 125cqw)) !important; }
+html.lx.lx-palco:not(.lx-horizontal) #rp .offer-headline, html.lx.lx-palco:not(.lx-horizontal) #rp .lx-eyebrow { text-shadow: 0 2px 14px rgba(0, 0, 0, .6); }
+html.lx.lx-palco:not(.lx-horizontal) #rp .lx-demo-video { padding-top: 45%; }
