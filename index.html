@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=9">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=10">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -783,12 +783,17 @@
       <span class="lx-bst-rays" aria-hidden="true"></span>
       <span class="lx-bst-tag" id="lx-bst-tag">Liberado pra você</span>
       <b class="lx-bst-title" id="lx-bst-title">Booster</b>
-      <div class="lx-bst-foot">
-        <div class="lx-bst-nums"><em id="lx-bst-n">+0</em><span id="lx-bst-txt">números na sua compra</span></div>
-        <div class="lx-bst-pricebox" id="lx-bst-pricebox">
-          <s id="lx-bst-de"></s>
-          <span class="lx-bst-por" id="lx-bst-por">por apenas</span>
-          <b class="lx-bst-price"><small>R$</small><span id="lx-bst-price">0</span><small id="lx-bst-cents"></small></b>
+      <p class="lx-bst-nums"><em id="lx-bst-n">+0</em> <span id="lx-bst-txt">números na sua compra</span></p>
+      <div class="lx-bst-deal" id="lx-bst-deal">
+        <div class="lx-bst-pay">
+          <span class="lx-bst-de"><s id="lx-bst-de"></s><span id="lx-bst-de-por"></span></span>
+          <span class="lx-bst-price"><small>R$</small><b id="lx-bst-price">0</b><small id="lx-bst-cents"></small></span>
+          <span class="lx-bst-pix">à vista no Pix</span>
+        </div>
+        <div class="lx-bst-save" id="lx-bst-save">
+          <span id="lx-bst-save-lbl">Você economiza</span>
+          <b id="lx-bst-save-val">R$ 0</b>
+          <i id="lx-bst-save-pct"></i>
         </div>
       </div>
     </div>
@@ -1646,9 +1651,24 @@
     texto('lx-bst-price', Number(partes[0]).toLocaleString('pt-BR'));
     texto('lx-bst-cents', partes[1] === '00' ? '' : ',' + partes[1]);
     var de = parseFloat(CONFIG.anchorPrice) || 0;
-    texto('lx-bst-de', de > preco ? moeda(de) : '');
-    texto('lx-bst-por', de > preco ? 'por' : 'por apenas');
-    $('lx-bst-pricebox').hidden = !(preco > 0);
+    var economia = de > preco ? de - preco : 0;
+    texto('lx-bst-de', economia ? 'De ' + moeda(de).replace(',00', '') : '');
+    texto('lx-bst-de-por', economia ? ' por' : 'Tudo isso por');
+    var box = $('lx-bst-save');
+    if (economia) {
+      box.classList.remove('por-numero');
+      texto('lx-bst-save-lbl', 'Você economiza');
+      texto('lx-bst-save-val', moeda(economia).replace(',00', ''));
+      texto('lx-bst-save-pct', Math.round(economia / de * 100) + '% OFF');
+    } else {
+      // Sem preço "de": mostra quanto sai cada número
+      box.classList.add('por-numero');
+      texto('lx-bst-save-lbl', 'Cada número sai');
+      texto('lx-bst-save-val', q ? moeda(preco / q) : '');
+      texto('lx-bst-save-pct', q ? 'só nesta tela' : '');
+    }
+    box.hidden = !economia && !q;
+    $('lx-bst-deal').hidden = !(preco > 0);
     $('lx-booster').classList.toggle('sem-numeros', !q);
   }
   function iniciarPalco() {

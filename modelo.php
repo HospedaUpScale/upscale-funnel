@@ -18,6 +18,7 @@ $title = $isDown ? 'Última chance' : 'Turbine seus números';
 $price = $isDown ? 45.0 : 90.0;
 $quotas = $isDown ? 50 : 110;
 $presetTheme['lx_booster_title'] = $isDown ? 'Booster 50X' : 'Booster 110X'; // prévia: cartão com um nome de exemplo
+if (empty($presetTheme['anchor_price'])) $presetTheme['anchor_price'] = $isDown ? 90 : 180; // prévia: mostra a economia
 $theme = OfferTheme::fromInput(['theme' => $presetTheme], [], $title, $price);
 
 $payload = [
