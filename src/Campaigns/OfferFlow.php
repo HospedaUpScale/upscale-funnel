@@ -13,12 +13,21 @@ use PDO;
  * Quando "nunca repetir" está ligado, o comprador (reconhecido pelo CPF ou telefone da venda) nunca
  * vê a mesma oferta duas vezes: numa compra nova ele começa na primeira oferta que ainda não viu.
  * Viu todas → vai direto para os números (sem oferta).
+ *
+ * Teste A/B (migração 0053, tabela flow_variants): um passo pode ter duas ofertas dividindo os compradores
+ * por peso. A escolha é determinística por comprador (hash do pedido): o mesmo pedido sempre cai na mesma
+ * oferta, em todas as páginas do fluxo. `steps` continua guardando a oferta principal de cada passo, então
+ * quem não conhece variantes (painel antigo) segue funcionando.
+ *
+ * Regras de entrada (offer_flows.rules): ticket mínimo da compra da rifa e horário (Brasília).
  */
 final class OfferFlow
 {
     public const MAX_STEPS = 5;
+    public const ROLES = ['upsell', 'downsell'];
+    public const TZ = 'America/Sao_Paulo';
 
-    /** Fluxo salvo da campanha (ativo ou não), ou null. */
+    /** Fluxo salvo (publicado) da campanha (ativo ou não), ou null. */
     public static function load(PDO $pdo, int $workspaceId, int $campaignId): ?array
     {
         try {
@@ -30,22 +39,31 @@ final class OfferFlow
         }
         if (!$row) return null;
         $steps = json_decode((string)$row['steps'], true);
+        $steps = self::normalizeSteps(is_array($steps) ? $steps : []);
         return [
             'id' => (int)$row['id'],
             'campaign_id' => (int)$row['campaign_id'],
-            'steps' => self::normalizeSteps(is_array($steps) ? $steps : []),
+            'steps' => $steps,
             'no_repeat' => (bool)$row['no_repeat'],
             'is_active' => (bool)$row['is_active'],
             'community' => Community::decode($row['community'] ?? null),
             'community_slug' => (string)($row['community_slug'] ?? ''),
+            'rules' => self::normalizeRules(json_decode((string)($row['rules'] ?? ''), true)),
+            'variants' => self::loadVariants($pdo, (int)$row['id'], $steps),
         ];
     }
 
-    /** Fluxo ativo e com ao menos uma etapa, ou null (a campanha segue com a oferta única de antes). */
-    public static function active(PDO $pdo, int $workspaceId, int $campaignId): ?array
+    /**
+     * Fluxo ativo e com ao menos uma etapa, ou null (a campanha segue com a oferta única de antes).
+     * Com teste A/B, o fluxo volta já resolvido para o comprador: $buyerSeed (ver buyerSeed()) ou,
+     * sem ele, o pedido do link aberto (?token= da página da oferta).
+     */
+    public static function active(PDO $pdo, int $workspaceId, int $campaignId, ?string $buyerSeed = null): ?array
     {
         $flow = self::load($pdo, $workspaceId, $campaignId);
-        return $flow && $flow['is_active'] && $flow['steps'] ? $flow : null;
+        if (!$flow || !$flow['is_active'] || !$flow['steps']) return null;
+        if (!$flow['variants']) return $flow;
+        return self::resolve($flow, $buyerSeed ?? self::requestSeed($pdo, $workspaceId));
     }
 
     /** @return list<array{upsell:int, downsell:?int}> */
@@ -119,9 +137,14 @@ final class OfferFlow
         }
     }
 
-    /** Primeira oferta a mostrar numa compra nova, ou null (já viu todas → vai para os números). */
-    public static function entry(array $flow, array $servable, array $seen): ?int
+    /**
+     * Primeira oferta a mostrar numa compra nova, ou null (já viu todas, ou as regras do funil
+     * não deixam: fora do horário ou compra abaixo do ticket mínimo → vai para os números).
+     * $ticket = valor da compra da rifa (null = desconhecido, a regra de ticket não se aplica).
+     */
+    public static function entry(array $flow, array $servable, array $seen, ?float $ticket = null, ?\DateTimeInterface $now = null): ?int
     {
+        if (!self::rulesAllow($flow, $ticket, $now)) return null;
         return self::firstFrom(self::sequence($flow), 0, $flow, $servable, $seen, 0);
     }
 
@@ -135,6 +158,15 @@ final class OfferFlow
         $pos = null;
         foreach ($seq as $i => $item) {
             if ($item['offer_id'] === $currentOfferId) { $pos = $i; break; }
+        }
+        if ($pos === null) {
+            // A oferta atual é a outra variante do teste A/B deste passo (o comprador entrou por ela).
+            $loc = self::variantLocation($flow, $currentOfferId);
+            if ($loc) {
+                foreach ($seq as $i => $item) {
+                    if ($item['step'] === $loc[0] && $item['role'] === $loc[1]) { $pos = $i; break; }
+                }
+            }
         }
         if ($pos === null) return null;
         $cur = $seq[$pos];
@@ -150,11 +182,181 @@ final class OfferFlow
     private static function firstFrom(array $seq, int $start, array $flow, array $servable, array $seen, int $exclude): ?int
     {
         for ($i = $start, $n = count($seq); $i < $n; $i++) {
-            $id = $seq[$i]['offer_id'];
-            if ($id === $exclude || !in_array($id, $servable, true)) continue;
-            if ($flow['no_repeat'] && in_array($id, $seen, true)) continue;
-            return $id;
+            // A oferta sorteada para o comprador; se ela não puder ser exibida, a outra variante do passo.
+            $cands = [$seq[$i]['offer_id']];
+            foreach (self::alternatives($flow, $seq[$i]['step'], $seq[$i]['role']) as $alt) {
+                if (!in_array($alt, $cands, true)) $cands[] = $alt;
+            }
+            foreach ($cands as $id) {
+                if ($id === $exclude || !in_array($id, $servable, true)) continue;
+                if (!empty($flow['no_repeat']) && in_array($id, $seen, true)) continue;
+                return $id;
+            }
         }
         return null;
+    }
+
+    /* ─────────────── Teste A/B ─────────────── */
+
+    /**
+     * Semente do comprador para o sorteio da variante: o número do pedido da rifa (o mesmo no webhook e
+     * nas páginas) ou, sem ele, o token do link da compra.
+     */
+    public static function buyerSeed(?string $externalOrderId, ?string $token = null): ?string
+    {
+        $ext = trim((string)$externalOrderId);
+        if ($ext !== '') return 'pedido:' . $ext;
+        $tok = trim((string)$token);
+        return $tok !== '' ? 'token:' . $tok : null;
+    }
+
+    /** Semente do pedido do link aberto (?token=), para a página da oferta. */
+    public static function requestSeed(PDO $pdo, int $workspaceId): ?string
+    {
+        $tok = trim((string)($_GET['token'] ?? ''));
+        if ($tok === '' || !preg_match('/^[A-Za-z0-9_\-]{8,64}$/', $tok)) return null;
+        try {
+            $st = $pdo->prepare('SELECT external_order_id FROM order_access_tokens WHERE token = ? AND workspace_id = ? LIMIT 1');
+            $st->execute([$tok, $workspaceId]);
+            $ext = $st->fetchColumn();
+        } catch (\PDOException $e) {
+            return null;
+        }
+        if ($ext === false) return null;
+        return self::buyerSeed((string)$ext, $tok);
+    }
+
+    /**
+     * Sorteio determinístico: o mesmo comprador (semente) e o mesmo passo ($salt) sempre dão a mesma oferta.
+     * @param list<array{offer_id:int, weight:int}> $options
+     */
+    public static function pickVariant(array $options, string $seed, string $salt = ''): int
+    {
+        $total = 0;
+        foreach ($options as $o) $total += max(0, (int)$o['weight']);
+        if ($total <= 0) return (int)($options[0]['offer_id'] ?? 0);
+        $h = hexdec(substr(hash('sha256', $salt . '|' . $seed), 0, 8)) % $total;
+        $acc = 0;
+        foreach ($options as $o) {
+            $acc += max(0, (int)$o['weight']);
+            if ($h < $acc) return (int)$o['offer_id'];
+        }
+        return (int)$options[count($options) - 1]['offer_id'];
+    }
+
+    /** Troca a oferta de cada passo com teste A/B pela variante deste comprador. Sem semente: oferta principal. */
+    public static function resolve(array $flow, ?string $seed): array
+    {
+        if ($seed === null || $seed === '' || empty($flow['variants'])) return $flow;
+        foreach ($flow['variants'] as $i => $roles) {
+            if (!isset($flow['steps'][$i])) continue;
+            foreach ($roles as $role => $opts) {
+                if (!$flow['steps'][$i][$role]) continue;
+                $flow['steps'][$i][$role] = self::pickVariant($opts, $seed, ($flow['id'] ?? 0) . '|' . $i . '|' . $role);
+            }
+        }
+        return $flow;
+    }
+
+    /** @return int[] todas as ofertas que dividem o passo (inclui a principal) */
+    public static function alternatives(array $flow, int $step, string $role): array
+    {
+        return array_map(fn($o) => (int)$o['offer_id'], $flow['variants'][$step][$role] ?? []);
+    }
+
+    /** [passo, papel] em que a oferta aparece como variante, ou null. */
+    public static function variantLocation(array $flow, int $offerId): ?array
+    {
+        foreach ($flow['variants'] ?? [] as $i => $roles) {
+            foreach ($roles as $role => $opts) {
+                foreach ($opts as $o) if ((int)$o['offer_id'] === $offerId) return [(int)$i, $role];
+            }
+        }
+        return null;
+    }
+
+    /** Variantes publicadas, agrupadas por passo e papel. Sem a migração 0053: nenhuma. */
+    public static function loadVariants(PDO $pdo, int $flowId, array $steps): array
+    {
+        try {
+            $st = $pdo->prepare('SELECT step_index, role, offer_id, weight FROM flow_variants WHERE flow_id = ? ORDER BY step_index, role, id');
+            $st->execute([$flowId]);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\PDOException $e) {
+            return [];
+        }
+        $groups = [];
+        foreach ($rows as $r) {
+            $groups[(int)$r['step_index']][(string)$r['role']][] = ['offer_id' => (int)$r['offer_id'], 'weight' => (int)$r['weight']];
+        }
+        return self::validVariants($groups, $steps);
+    }
+
+    /**
+     * Só valem grupos com 2+ ofertas diferentes, peso positivo e que incluem a oferta principal do passo
+     * (se o painel antigo trocou a oferta do passo, o teste daquele passo deixa de valer sozinho).
+     */
+    public static function validVariants(array $groups, array $steps): array
+    {
+        $out = [];
+        foreach ($groups as $i => $roles) {
+            $i = (int)$i;
+            if (!isset($steps[$i]) || !is_array($roles)) continue;
+            foreach ($roles as $role => $opts) {
+                if (!in_array($role, self::ROLES, true) || !is_array($opts)) continue;
+                $primary = $steps[$i][$role] ?? null;
+                if (!$primary) continue;
+                $clean = [];
+                $ids = [];
+                foreach ($opts as $o) {
+                    $id = (int)($o['offer_id'] ?? 0);
+                    $w = (int)($o['weight'] ?? 0);
+                    if ($id <= 0 || $w <= 0 || in_array($id, $ids, true)) continue;
+                    $ids[] = $id;
+                    $clean[] = ['offer_id' => $id, 'weight' => $w];
+                }
+                if (count($clean) >= 2 && in_array((int)$primary, $ids, true)) $out[$i][$role] = $clean;
+            }
+        }
+        return $out;
+    }
+
+    /* ─────────────── Regras de entrada ─────────────── */
+
+    /** @return array{min_ticket: ?float, hours: ?array{from:string, to:string}} */
+    public static function normalizeRules($rules): array
+    {
+        $rules = is_array($rules) ? $rules : [];
+        $min = $rules['min_ticket'] ?? null;
+        $min = ($min === null || $min === '') ? null : round((float)str_replace(',', '.', (string)$min), 2);
+        if ($min !== null && ($min <= 0 || $min > 1000000)) $min = null;
+        $hours = null;
+        $h = $rules['hours'] ?? null;
+        if (is_array($h)) {
+            $from = self::hhmm($h['from'] ?? '');
+            $to = self::hhmm($h['to'] ?? '');
+            if ($from !== null && $to !== null && $from !== $to) $hours = ['from' => $from, 'to' => $to];
+        }
+        return ['min_ticket' => $min, 'hours' => $hours];
+    }
+
+    private static function hhmm($v): ?string
+    {
+        return preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', (string)$v) ? (string)$v : null;
+    }
+
+    /** As regras deixam este comprador entrar no funil agora? */
+    public static function rulesAllow(array $flow, ?float $ticket = null, ?\DateTimeInterface $now = null): bool
+    {
+        $rules = self::normalizeRules($flow['rules'] ?? null);
+        if ($rules['min_ticket'] !== null && $ticket !== null && $ticket < $rules['min_ticket']) return false;
+        if ($rules['hours'] !== null) {
+            $now = $now ?? new \DateTimeImmutable('now');
+            $local = \DateTimeImmutable::createFromInterface($now)->setTimezone(new \DateTimeZone(self::TZ))->format('H:i');
+            ['from' => $from, 'to' => $to] = $rules['hours'];
+            $inside = $from < $to ? ($local >= $from && $local < $to) : ($local >= $from || $local < $to);
+            if (!$inside) return false;
+        }
+        return true;
     }
 }
