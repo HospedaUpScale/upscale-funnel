@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parceiros · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .pa-back { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-3); cursor: pointer; border: 0; background: none; padding: 0; }
+  .pa-back:hover { color: var(--ink); }
+  .pa-row { cursor: pointer; }
+  .pa-form { display: grid; gap: 14px; margin-top: 14px; }
+  .pa-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pa-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-in); cursor: pointer; font-weight: 400; }
+  .pa-opt:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+  .pa-opt input { margin-top: 3px; accent-color: var(--brand); }
+  .pa-opt b { display: block; font-size: 13.5px; color: var(--ink); font-weight: 600; }
+  .pa-opt span { display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .pa-pct { position: relative; }
+  .pa-pct input { width: 100%; padding-right: 34px; font-family: var(--f-num); font-size: 18px; height: 48px; }
+  .pa-pct i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--ink-3); font-weight: 600; }
+  .pa-hint { font-size: 12px; color: var(--ink-3); font-weight: 400; margin: 0; }
+  .pa-req { color: var(--neg); }
+  .pa-err { color: var(--neg); font-size: 12.5px; font-weight: 500; margin: 0; }
+  .pa-sum { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: var(--r-in); background: var(--surf-2); border: 1px solid var(--line); }
+  .pa-sum .num { font-size: 22px; font-weight: 600; }
+  .pa-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px; border: 1.5px dashed var(--line); border-radius: var(--r-in); text-align: center; font-size: 13px; color: var(--ink-3); cursor: pointer; font-weight: 400; }
+  .pa-drop.ok { border-color: var(--pos-dot); background: var(--pos-soft); color: var(--pos); }
+  .pa-drop input { display: none; }
+  .pa-acts { display: flex; gap: 6px; justify-content: flex-end; }
+  .pa-list > div { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line-2); }
+  .pa-list b { display: block; font-size: 13.5px; font-weight: 600; }
+  .pa-list small { display: block; font-size: 12px; color: var(--ink-3); }
+  .pa-list .btn { margin-left: auto; }
+  .pa-kv { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 13px; }
+  .pa-kv dt { color: var(--ink-3); } .pa-kv dd { margin: 0; font-weight: 600; text-align: right; }
+  .pa-reason { white-space: normal; max-width: 280px; font-size: 12.5px; color: var(--ink-2); }
+  .pa-tab-body[hidden] { display: none; }
+  @media (max-width: 700px) { .pa-hide-sm { display: none; } .pa-two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-page="parceiros" data-title="Parceiros" data-crumb="Agência">
+<main class="v2-main" id="page">
+  <div id="pa-view"></div>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script src="/hub/v2/search.js"></script>
+<script>
+v2.ready(async function (me) {
+  var esc = v2.esc, brl = function (v) { return v2.brl(v, true); };
+  var $ = function (id) { return document.getElementById(id); };
+  var view = $('pa-view');
+  var API = '/api/admin/v2/parceiros.php';
+  var labels = { bases: [], cycles: [], weekdays: [] };
+  var PAYOUT = { agendado: ['info', 'Agendado'], pago: ['att', 'Aguardando confirmação'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
+  var ENTRY = { previsto: ['', 'Previsto'], disponivel: ['info', 'Disponível'], pago: ['att', 'Pago'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
+  var PAY = { paid: ['ok', 'Pagou'], open: ['att', 'Em aberto'], overdue: ['bad', 'Atrasado'], none: ['', 'Sem fatura'] };
+  var BASE_SHORT = { agency_revenue: 'sobre o que a upScale recebe', client_gmv: 'sobre o faturamento do cliente' };
+  function pctTxt(v) { return v == null ? '—' : v2.pct(v, 2); }
+  function tag(map, k) { var m = map[k] || ['', k]; return '<span class="tag ' + m[0] + '">' + esc(m[1]) + '</span>'; }
+  function st(map, k) { var m = map[k] || ['', k]; return '<span class="st ' + m[0] + '">' + esc(m[1]) + '</span>'; }
+  function period(a, b) { if (!a) return '—'; return a === b || !b ? v2.date(a) : v2.date(a) + ' a ' + v2.date(b); }
+  function ini(n) { return String(n || '?').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
+  function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o.id) + '"' + (String(o.id) === String(cur) ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join(''); }
+  function post(body) { return v2.api(API, { method: 'POST', body: body }); }
+
+  if (me.role && me.role !== 'super_admin' && !(me.perms && me.perms.indexOf('partners.manage') >= 0)) {
+    view.innerHTML = '<section class="card"><div class="empty"><b>Área do super admin</b>Só o super admin da agência cuida dos parceiros.</div></section>';
+    return;
+  }
+
+  // ── Lista ───────────────────────────────────────────────
+  function listSkeleton() {
+    view.innerHTML = head('Parceiros', 'Quem indica clientes e ganha uma parte do que a upScale fatura.', '<button class="btn pri" type="button" id="pa-new">Novo parceiro</button>') +
+      '<section class="card kpis">' + [1, 2, 3, 4].map(function () { return '<div class="kpi"><div class="skel" style="width:110px"></div><div class="skel" style="width:90px;height:28px;margin-top:12px"></div></div>'; }).join('') + '</section>' +
+      '<section class="card"><div class="card-h"><h2>Parceiros</h2></div><div class="card-b">' + [1, 2, 3].map(function () { return '<div class="skel" style="height:40px;margin-top:10px"></div>'; }).join('') + '</div></section>';
+    $('pa-new').onclick = newPartner;
+  }
+  function head(title, sub, actions) {
+    return '<div class="page-head"><div><h1>' + esc(title) + '</h1><p>' + esc(sub) + '</p></div><div class="actions">' + (actions || '') + '</div></div>';
+  }
+
+  async function showList() {
+    listSkeleton();
+    var d;
+    try { d = await v2.api(API); } catch (e) { view.querySelector('.card:last-child').innerHTML = '<div class="empty"><b>Não foi possível carregar</b>' + esc(e.message) + '</div>'; return; }
+    labels = { bases: d.bases, cycles: d.cycles, weekdays: d.weekdays };
+    var ps = d.partners || [];
+    var sum = function (k) { return ps.reduce(function (s, p) { return s + (+p[k] || 0); }, 0); };
+    var contested = ps.reduce(function (s, p) { return s + p.contested; }, 0);
+    var html = head('Parceiros', 'Quem indica clientes e ganha uma parte do que a upScale fatura.', '<button class="btn pri" type="button" id="pa-new">Novo parceiro</button>');
+    if (contested) html += '<div class="banner bad"><b>' + contested + (contested > 1 ? ' repasses contestados' : ' repasse contestado') + '</b><span>Abra o parceiro e resolva para o dinheiro não ficar parado.</span></div>';
+    html += '<section class="card kpis">' +
+      '<div class="kpi hero"><div class="lbl">A pagar aos parceiros</div><div class="val num">' + brl(sum('to_pay')) + '</div><div class="sub">já pago pelos clientes</div></div>' +
+      '<div class="kpi"><div class="lbl">Previsto</div><div class="val num">' + brl(sum('forecast')) + '</div><div class="sub">faturas ainda em aberto</div></div>' +
+      '<div class="kpi"><div class="lbl">Aguardando confirmação</div><div class="val num">' + brl(sum('awaiting_confirmation')) + '</div><div class="sub">lotes pagos</div></div>' +
+      '<div class="kpi"><div class="lbl">Parceiros</div><div class="val num">' + v2.int(ps.length) + '</div><div class="sub">' + v2.int(sum('clients')) + ' clientes ligados</div></div></section>';
+    html += '<section class="card"><div class="card-h"><h2>Parceiros</h2></div>';
+    if (!ps.length) {
+      html += '<div class="empty"><b>Nenhum parceiro ainda</b>Cadastre o primeiro parceiro, defina a porcentagem dele e ligue os clientes que ele trouxe.<div style="margin-top:14px"><button class="btn pri" type="button" data-new>Novo parceiro</button></div></div>';
+    } else {
+      html += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Parceiro</th><th class="r">Clientes</th><th class="r">%</th><th class="r">A pagar</th><th class="r pa-hide-sm">Previsto</th><th class="pa-hide-sm">Próximo repasse</th><th>Situação</th></tr></thead><tbody>' +
+        ps.map(function (p) {
+          var sit = p.contested ? '<span class="tag bad">Contestado</span>' : p.awaiting_confirmation > 0 ? '<span class="tag att">Aguardando confirmação</span>' : p.to_pay > 0 ? '<span class="tag info">Com saldo</span>' : '<span class="st ok">Em dia</span>';
+          return '<tr class="pa-row" data-id="' + p.id + '" tabindex="0"><td><div class="who"><i>' + esc(ini(p.name)) + '</i><div>' + esc(p.name) + '<small>' + esc(BASE_SHORT[p.base] || '') + '</small></div></div></td>' +
+            '<td class="r num">' + v2.int(p.clients) + '</td><td class="r num">' + pctTxt(p.pct) + '</td><td class="r num"><b>' + brl(p.to_pay) + '</b></td>' +
+            '<td class="r num pa-hide-sm">' + brl(p.forecast) + '</td><td class="pa-hide-sm">' + v2.date(p.next_payout) + ' <span class="muted">· ' + esc(p.payout_label.split(' · ')[0].toLowerCase()) + '</span></td><td>' + sit + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    html += '</section>';
+    view.innerHTML = html;
+    $('pa-new').onclick = newPartner;
+    view.querySelectorAll('[data-new]').forEach(function (b) { b.onclick = newPartner; });
+    view.querySelectorAll('.pa-row').forEach(function (r) {
+      var go = function () { open(+r.dataset.id); };
+      r.onclick = go; r.onkeydown = function (e) { if (e.key === 'Enter') go(); };
+    });
+  }
+
+  // ── Novo parceiro ───────────────────────────────────────
+  function baseOptions(cur) {
+    var help = { agency_revenue: 'A % incide sobre a fatura que a upScale cobra do cliente. É o padrão.', client_gmv: 'A % incide sobre as vendas do cliente nas páginas da upScale.' };
+    return (labels.bases.length ? labels.bases : [{ id: 'agency_revenue', label: 'O que a upScale recebe do cliente' }, { id: 'client_gmv', label: 'Faturamento bruto do cliente' }]).map(function (b) {
+      return '<label class="pa-opt"><input type="radio" name="base" value="' + b.id + '"' + ((cur || 'agency_revenue') === b.id ? ' checked' : '') + '><div><b>' + esc(b.label) + '</b><span>' + esc(help[b.id] || '') + '</span></div></label>';
+    }).join('');
+  }
+  function payoutFields(p) {
+    p = p || { payout_cycle: 'weekly', payout_weekday: 5 };
+    return '<div class="pa-two"><label class="field">Repasse<select name="payout_cycle">' + opts(labels.cycles, p.payout_cycle) + '</select></label>' +
+      '<label class="field">Dia<select name="payout_weekday">' + opts(labels.weekdays.map(function (w) { return { id: w.id, label: w.label.charAt(0).toUpperCase() + w.label.slice(1) }; }), p.payout_weekday) + '</select></label></div>';
+  }
+  function val(s, n) { var el = s.querySelector('[name="' + n + '"]'); if (!el) return ''; if (el.type === 'radio') { var c = s.querySelector('[name="' + n + '"]:checked'); return c ? c.value : ''; } return el.value.trim(); }
+  function fail(s, msg) { var e = s.querySelector('.pa-err'); if (e) { e.textContent = msg; e.hidden = false; } else v2.toast(msg); return false; }
+
+  function newPartner() {
+    v2.modal({
+      title: 'Novo parceiro', ok: 'Criar parceiro',
+      body: '<p class="pa-hint">O parceiro ganha uma porcentagem sobre o que a upScale fatura nos clientes ligados a ele. Ele só ganha quando o cliente paga a fatura.</p>' +
+        '<div class="pa-form">' +
+        '<label class="field">Nome do parceiro <span class="pa-req" aria-hidden="true">*</span><input name="name" maxlength="120" placeholder="Ex.: Sorteamos" required></label>' +
+        '<label class="field">Porcentagem do parceiro <span class="pa-req" aria-hidden="true">*</span><span class="pa-pct"><input name="pct" inputmode="decimal" placeholder="10" required aria-describedby="pa-pct-h"><i>%</i></span><span class="pa-hint" id="pa-pct-h">Obrigatória. Você pode abrir exceção para um cliente depois.</span></label>' +
+        '<div class="field">Calcular sobre' + baseOptions() + '</div>' +
+        '<div class="pa-two"><label class="field">Nome do contato<input name="contact_name" maxlength="120" placeholder="Opcional"></label>' +
+        '<label class="field">E-mail de acesso<input name="contact_email" type="email" placeholder="Opcional"></label></div>' +
+        '<p class="pa-hint">Com e-mail, o parceiro recebe um convite para criar a própria senha e ver o painel dele. Ninguém vê a senha.</p>' +
+        payoutFields() + '<p class="pa-err" hidden></p></div>',
+      onOk: async function (s) {
+        var name = val(s, 'name'), pct = val(s, 'pct').replace(',', '.');
+        if (name.length < 2) return fail(s, 'Informe o nome do parceiro.');
+        if (pct === '' || isNaN(+pct) || +pct <= 0 || +pct > 100) { s.querySelector('[name=pct]').focus(); return fail(s, 'Defina a porcentagem do parceiro (entre 0,01 e 100).'); }
+        var r = await post({ action: 'create', name: name, pct: pct, base: val(s, 'base'), contact_name: val(s, 'contact_name'), contact_email: val(s, 'contact_email'), payout_cycle: val(s, 'payout_cycle'), payout_weekday: +val(s, 'payout_weekday') });
+        v2.toast(r.access && r.access.message ? r.access.message : 'Parceiro criado.');
+        open(r.partner.id);
+      }
+    });
+  }
+
+  // ── Detalhe ─────────────────────────────────────────────
+  var cur = null, tab = 'clientes';
+  async function open(id) {
+    history.replaceState(null, '', '?id=' + id);
+    view.innerHTML = '<button class="pa-back" type="button" id="pa-back">← Parceiros</button>' +
+      '<div class="page-head"><div><div class="skel" style="width:220px;height:30px"></div><div class="skel" style="width:280px;margin-top:8px"></div></div></div>' +
+      '<section class="card kpis">' + [1, 2, 3, 4].map(function () { return '<div class="kpi"><div class="skel" style="width:110px"></div><div class="skel" style="width:90px;height:28px;margin-top:12px"></div></div>'; }).join('') + '</section>' +
+      '<section class="card"><div class="card-b" style="padding-top:18px">' + [1, 2, 3].map(function () { return '<div class="skel" style="height:40px;margin-top:10px"></div>'; }).join('') + '</div></section>';
+    $('pa-back').onclick = back;
+    try { cur = await v2.api(API + '?id=' + id); } catch (e) { view.querySelector('.card:last-child').innerHTML = '<div class="empty"><b>Não foi possível carregar</b>' + esc(e.message) + '</div>'; return; }
+    labels = { bases: cur.bases, cycles: cur.cycles, weekdays: cur.weekdays };
+    renderDetail();
+  }
+  function back() { history.replaceState(null, '', location.pathname); cur = null; showList(); }
+  function reload() { return open(cur.partner.id); }
+
+  function renderDetail() {
+    var p = cur.partner, t = cur.totals, pend = cur.pending_total;
+    var awaiting = cur.payouts.filter(function (x) { return x.status === 'pago'; });
+    var contested = cur.payouts.filter(function (x) { return x.status === 'contestado'; });
+    var html = '<button class="pa-back" type="button" id="pa-back">← Parceiros</button>' +
+      head(p.name, pctTxt(p.pct) + ' ' + (BASE_SHORT[p.base] || '') + ' · repasse ' + p.payout_label.toLowerCase(),
+        '<a class="btn" href="/hub/v2/parceiro.html?partner_id=' + p.id + '">Ver como o parceiro vê</a><button class="btn" type="button" id="pa-edit">Editar</button>' +
+        '<button class="btn pri" type="button" id="pa-build"' + (pend > 0 ? '' : ' disabled') + '>Montar lote · ' + brl(pend) + '</button>');
+    contested.forEach(function (c) {
+      html += '<div class="banner bad"><b>Lote #' + c.id + ' contestado</b><span class="pa-reason">“' + esc(c.contest_reason || '') + '”</span><button class="btn sm" type="button" data-resolve="' + c.id + '" style="margin-left:auto">Resolver</button></div>';
+    });
+    html += '<section class="card kpis">' +
+      '<div class="kpi hero"><div class="lbl">A pagar</div><div class="val num">' + brl(t.disponivel) + '</div><div class="sub">' + (pend > 0 ? brl(pend) + ' ainda sem lote' : 'tudo em lote') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Previsto</div><div class="val num">' + brl(t.previsto) + '</div><div class="sub">entra quando o cliente pagar</div></div>' +
+      '<div class="kpi"><div class="lbl">Aguardando confirmação</div><div class="val num">' + brl(t.pago) + '</div><div class="sub">' + awaiting.length + (awaiting.length === 1 ? ' lote pago' : ' lotes pagos') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Já recebido</div><div class="val num">' + brl(t.confirmado) + '</div><div class="sub">confirmado pelo parceiro</div></div></section>';
+    html += '<div class="row"><section class="card grow"><div class="tabs" role="tablist">' +
+      [['clientes', 'Clientes (' + cur.clients.length + ')'], ['lotes', 'Lotes'], ['extrato', 'Extrato']].map(function (x) { return '<button type="button" role="tab" data-tab="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '" aria-selected="' + (tab === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') +
+      '</div><div class="pa-tab-body" data-body="clientes"' + (tab !== 'clientes' ? ' hidden' : '') + '>' + clientsHtml() + '</div>' +
+      '<div class="pa-tab-body" data-body="lotes"' + (tab !== 'lotes' ? ' hidden' : '') + '>' + payoutsHtml() + '</div>' +
+      '<div class="pa-tab-body" data-body="extrato"' + (tab !== 'extrato' ? ' hidden' : '') + '>' + entriesHtml() + '</div></section>' +
+      '<aside class="side">' + accessHtml() + configHtml() + '</aside></div>';
+    view.innerHTML = html;
+    $('pa-back').onclick = back;
+    $('pa-edit').onclick = editPartner;
+    $('pa-build').onclick = buildBatch;
+    view.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; renderDetail(); }; });
+    view.querySelectorAll('[data-link]').forEach(function (b) { b.onclick = linkClient; });
+    view.querySelectorAll('[data-exc]').forEach(function (b) { b.onclick = function () { exception(+b.dataset.exc); }; });
+    view.querySelectorAll('[data-unlink]').forEach(function (b) { b.onclick = function () { unlink(+b.dataset.unlink); }; });
+    view.querySelectorAll('[data-pay]').forEach(function (b) { b.onclick = function () { payBatch(+b.dataset.pay); }; });
+    view.querySelectorAll('[data-cancel]').forEach(function (b) { b.onclick = function () { cancelBatch(+b.dataset.cancel); }; });
+    view.querySelectorAll('[data-resolve]').forEach(function (b) { b.onclick = function () { resolve(+b.dataset.resolve); }; });
+    view.querySelectorAll('[data-sendlink]').forEach(function (b) { b.onclick = function () { sendLink(+b.dataset.sendlink); }; });
+    var aa = $('pa-add-access'); if (aa) aa.onclick = addAccess;
+  }
+
+  function clientsHtml() {
+    var bar = '<div class="card-h"><h2>Clientes ligados</h2><button class="btn sm more" type="button" data-link>Ligar cliente</button></div>';
+    if (!cur.clients.length) return bar + '<div class="empty"><b>Nenhum cliente ligado</b>Ligue os clientes que este parceiro trouxe. Ele passa a ganhar nas faturas desses clientes.<div style="margin-top:14px"><button class="btn pri" type="button" data-link>Ligar cliente</button></div></div>';
+    return bar + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th class="r">%</th><th class="r pa-hide-sm">Divisão</th><th class="r pa-hide-sm">Vendas no mês</th><th class="r">Fatura upScale</th><th>Cliente pagou?</th><th class="r">Parte do parceiro</th><th class="r">Ações</th></tr></thead><tbody>' +
+      cur.clients.map(function (c) {
+        return '<tr><td><div class="who"><i>' + esc(ini(c.name)) + '</i><div>' + esc(c.name) + '<small>desde ' + v2.date(c.linked_from) + '</small></div></div></td>' +
+          '<td class="r num">' + pctTxt(c.pct) + (c.exception ? ' <span class="tag info">exceção</span>' : '') + '</td>' +
+          '<td class="r num pa-hide-sm">' + pctTxt(c.share_pct) + '</td><td class="r num pa-hide-sm">' + brl(c.client_sales) + '</td><td class="r num">' + brl(c.upscale_invoice) + '</td>' +
+          '<td>' + st(PAY, c.payment.state) + '</td><td class="r num"><b>' + brl(c.your_share) + '</b></td>' +
+          '<td><div class="pa-acts"><button class="btn sm" type="button" data-exc="' + c.workspace_id + '">Exceção</button><button class="btn sm" type="button" data-unlink="' + c.workspace_id + '" aria-label="Desligar ' + esc(c.name) + '">Desligar</button></div></td></tr>';
+      }).join('') + '</tbody></table></div><p class="pa-hint" style="padding:12px 20px 16px">Valores do mês atual. A parte do parceiro conta só faturas com data a partir da ligação.</p>';
+  }
+
+  function payoutsHtml() {
+    var bar = '<div class="card-h"><h2>Lotes de repasse</h2></div>';
+    if (!cur.payouts.length) return bar + '<div class="empty"><b>Nenhum lote ainda</b>Quando houver saldo disponível, use “Montar lote”. O lote reúne tudo que os clientes já pagaram.</div>';
+    return bar + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Lote</th><th class="pa-hide-sm">Período</th><th class="r">Total</th><th>Situação</th><th class="r">Ações</th></tr></thead><tbody>' +
+      cur.payouts.map(function (x) {
+        var act = '';
+        if (x.status === 'agendado') act = '<button class="btn sm" type="button" data-cancel="' + x.id + '">Cancelar</button><button class="btn sm pri" type="button" data-pay="' + x.id + '">Pagar lote e anexar comprovante</button>';
+        else if (x.status === 'contestado') act = '<button class="btn sm pri" type="button" data-resolve="' + x.id + '">Resolver</button>';
+        if (x.receipt_url && x.status !== 'agendado') act = '<a class="btn sm" href="' + esc(x.receipt_url) + '" target="_blank" rel="noopener">Comprovante</a>' + act;
+        var when = x.status === 'agendado' ? 'para ' + v2.date(x.scheduled_for) : x.paid_at ? 'pago ' + v2.date(x.paid_at) : '';
+        return '<tr><td><b class="num">#' + x.id + '</b> <span class="muted">· ' + x.items_count + (x.items_count === 1 ? ' item' : ' itens') + '</span></td><td class="pa-hide-sm">' + period(x.period_start, x.period_end) + '</td>' +
+          '<td class="r num"><b>' + brl(x.total) + '</b></td><td>' + tag(PAYOUT, x.status) + ' <span class="muted" style="font-size:12px">' + esc(when) + '</span>' +
+          (x.status === 'contestado' && x.contest_reason ? '<div class="pa-reason">“' + esc(x.contest_reason) + '”</div>' : '') + '</td><td><div class="pa-acts">' + act + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function entriesHtml() {
+    var bar = '<div class="card-h"><h2>Extrato</h2><a class="more" href="/hub/v2/parceiro.html?partner_id=' + cur.partner.id + '#extrato">Ver completo</a></div>';
+    if (!cur.entries.length) return bar + '<div class="empty"><b>Sem lançamentos</b>Os lançamentos aparecem quando sai a fatura de um cliente ligado.</div>';
+    return bar + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th class="pa-hide-sm">Fatura</th><th class="pa-hide-sm">Período</th><th class="r pa-hide-sm">Base</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>' +
+      cur.entries.map(function (e) {
+        return '<tr><td>' + esc(e.client_name || '—') + (e.kind === 'estorno' ? ' <span class="tag bad">estorno</span>' : '') + '</td><td class="pa-hide-sm num">' + (e.invoice_id ? '#' + e.invoice_id : '—') + '</td>' +
+          '<td class="pa-hide-sm">' + period(e.period_start, e.period_end) + '</td><td class="r num pa-hide-sm">' + brl(e.base_amount) + ' × ' + pctTxt(e.pct) + (e.share_pct < 100 ? ' × ' + pctTxt(e.share_pct) : '') + '</td>' +
+          '<td class="r num ' + (e.amount < 0 ? 'neg' : '') + '"><b>' + brl(e.amount) + '</b></td><td>' + st(ENTRY, e.status) + (e.payout_id ? ' <span class="muted" style="font-size:12px">lote #' + e.payout_id + '</span>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  function accessHtml() {
+    var l = cur.logins || [];
+    return '<section class="card"><div class="card-h"><h2>Acesso ao painel</h2><button class="btn sm more" type="button" id="pa-add-access">Adicionar</button></div>' +
+      (l.length ? '<div class="pa-list">' + l.map(function (u) { return '<div><span class="avatar" style="background:var(--chip);color:var(--ink-2)">' + esc(ini(u.name || u.email)) + '</span><div style="min-width:0"><b>' + esc(u.name || u.email) + '</b><small>' + esc(u.email) + '</small></div><button class="btn sm" type="button" data-sendlink="' + u.id + '">Enviar link de senha</button></div>'; }).join('') + '</div>'
+        : '<div class="card-b"><p class="pa-hint">Ninguém acessa o painel deste parceiro ainda. Adicione um e-mail: a pessoa recebe um convite para criar a própria senha.</p></div>') + '</section>';
+  }
+  function configHtml() {
+    var p = cur.partner;
+    return '<section class="card"><div class="card-h"><h2>Regras</h2></div><div class="card-b"><dl class="pa-kv">' +
+      '<dt>Porcentagem</dt><dd class="num">' + pctTxt(p.pct) + '</dd><dt>Calcula sobre</dt><dd>' + esc(p.base_label || '—') + '</dd>' +
+      '<dt>Repasse</dt><dd>' + esc(p.payout_label) + '</dd><dt>Próximo</dt><dd>' + v2.date(p.next_payout) + '</dd>' +
+      (p.contact_name ? '<dt>Contato</dt><dd>' + esc(p.contact_name) + '</dd>' : '') + '</dl>' +
+      '<p class="pa-hint" style="margin-top:14px">Mudar a porcentagem vale para faturas a partir de hoje. O que já foi lançado não muda.</p></div></section>';
+  }
+
+  // ── Ações ───────────────────────────────────────────────
+  function editPartner() {
+    var p = cur.partner;
+    v2.modal({
+      title: 'Editar parceiro', ok: 'Salvar',
+      body: '<div class="pa-form"><label class="field">Nome<input name="name" value="' + esc(p.name) + '" maxlength="120"></label>' +
+        '<label class="field">Porcentagem <span class="pa-req" aria-hidden="true">*</span><span class="pa-pct"><input name="pct" inputmode="decimal" value="' + esc(p.pct) + '"><i>%</i></span></label>' +
+        '<div class="field">Calcular sobre' + baseOptions(p.base) + '</div>' +
+        '<div class="pa-two"><label class="field">Nome do contato<input name="contact_name" value="' + esc(p.contact_name || '') + '" maxlength="120"></label>' +
+        '<label class="field">E-mail do contato<input name="contact_email" type="email" value="' + esc(p.contact_email || '') + '"></label></div>' +
+        payoutFields(p) + '<p class="pa-hint">A nova porcentagem vale para faturas a partir de hoje.</p><p class="pa-err" hidden></p></div>',
+      onOk: async function (s) {
+        var pct = val(s, 'pct').replace(',', '.');
+        if (pct === '' || isNaN(+pct) || +pct <= 0 || +pct > 100) return fail(s, 'A porcentagem precisa ficar entre 0,01 e 100.');
+        await post({ action: 'update', partner_id: p.id, name: val(s, 'name'), pct: pct, base: val(s, 'base'), contact_name: val(s, 'contact_name'), contact_email: val(s, 'contact_email'), payout_cycle: val(s, 'payout_cycle'), payout_weekday: +val(s, 'payout_weekday') });
+        v2.toast('Parceiro atualizado.'); reload();
+      }
+    });
+  }
+
+  function linkClient() {
+    var cand = (cur.candidates || []).filter(function (c) { return !c.linked; });
+    if (!cand.length) { v2.toast('Todos os clientes já estão ligados a este parceiro.'); return; }
+    var today = new Date(); var iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    var m = v2.modal({
+      title: 'Ligar cliente', ok: 'Ligar',
+      body: '<div class="pa-form"><label class="field">Cliente<select name="workspace_id">' + cand.map(function (c) { return '<option value="' + c.id + '" data-used="' + c.share_used + '">' + esc(c.name) + (c.share_used > 0 ? ' · ' + v2.pct(c.share_used) + ' com outro parceiro' : '') + '</option>'; }).join('') + '</select></label>' +
+        '<div class="pa-two"><label class="field">Divisão deste parceiro<span class="pa-pct"><input name="share_pct" inputmode="decimal" value="100" style="font-size:14px;height:40px"><i>%</i></span></label>' +
+        '<label class="field">Vale para faturas a partir de<input name="valid_from" type="date" value="' + iso + '"></label></div>' +
+        '<p class="pa-hint">Divisão: quando mais de um parceiro está no mesmo cliente, cada um fica com uma parte (a soma não passa de 100%). Sozinho, deixe 100%.</p><p class="pa-err" hidden></p></div>',
+      onOk: async function (s) {
+        var share = val(s, 'share_pct').replace(',', '.');
+        if (share === '' || isNaN(+share) || +share <= 0 || +share > 100) return fail(s, 'A divisão precisa ficar entre 0,01 e 100%.');
+        try { await post({ action: 'link', partner_id: cur.partner.id, workspace_id: +val(s, 'workspace_id'), share_pct: share, valid_from: val(s, 'valid_from') }); }
+        catch (e) { return fail(s, e.message); }
+        v2.toast('Cliente ligado.'); tab = 'clientes'; reload();
+      }
+    });
+    var sel = m.el.querySelector('[name=workspace_id]'), sh = m.el.querySelector('[name=share_pct]');
+    var sync = function () { var used = +sel.selectedOptions[0].dataset.used || 0; sh.value = String(Math.max(0, 100 - used)).replace('.', ','); };
+    sel.onchange = sync; sync();
+  }
+
+  function exception(wsId) {
+    var c = cur.clients.find(function (x) { return x.workspace_id === wsId; });
+    v2.modal({
+      title: 'Exceção para ' + c.name, ok: 'Salvar',
+      body: '<div class="pa-form"><p class="pa-hint">Use quando este cliente tiver uma porcentagem diferente da padrão do parceiro (' + pctTxt(cur.partner.pct) + '). Deixe em branco para voltar à padrão.</p>' +
+        '<label class="field">Porcentagem só deste cliente<span class="pa-pct"><input name="pct" inputmode="decimal" value="' + (c.exception ? esc(c.pct) : '') + '" placeholder="' + esc(cur.partner.pct) + '"><i>%</i></span></label>' +
+        '<div class="field">Calcular sobre' + baseOptions(c.base || cur.partner.base) + '</div><p class="pa-hint">Vale para faturas a partir de hoje.</p><p class="pa-err" hidden></p></div>',
+      onOk: async function (s) {
+        var pct = val(s, 'pct').replace(',', '.');
+        if (pct !== '' && (isNaN(+pct) || +pct <= 0 || +pct > 100)) return fail(s, 'A porcentagem precisa ficar entre 0,01 e 100.');
+        try { var r = await post({ action: 'exception', partner_id: cur.partner.id, workspace_id: wsId, pct: pct, base: val(s, 'base') }); } catch (e) { return fail(s, e.message); }
+        v2.toast(r.message); reload();
+      }
+    });
+  }
+
+  function unlink(wsId) {
+    var c = cur.clients.find(function (x) { return x.workspace_id === wsId; });
+    v2.modal({
+      title: 'Desligar ' + c.name + '?', ok: 'Desligar',
+      body: '<p class="pa-hint" style="font-size:13.5px">Faturas novas deste cliente deixam de gerar ganho para ' + esc(cur.partner.name) + '. O que já foi lançado continua no extrato.</p>',
+      onOk: async function () { await post({ action: 'unlink', partner_id: cur.partner.id, workspace_id: wsId }); v2.toast('Cliente desligado.'); reload(); }
+    });
+  }
+
+  async function buildBatch() {
+    var b = $('pa-build'); b.disabled = true;
+    try { var r = await post({ action: 'build_batch', partner_id: cur.partner.id }); v2.toast('Lote #' + r.payout.id + ' montado: ' + brl(r.payout.total) + '.'); tab = 'lotes'; reload(); }
+    catch (e) { v2.toast(e.message); b.disabled = false; }
+  }
+
+  function receiptField() {
+    return '<label class="pa-drop" id="pa-drop"><input type="file" accept="image/png,image/jpeg,image/webp" name="file"><b style="color:var(--ink)">Anexar comprovante</b><span>Imagem do Pix (PNG, JPG ou WEBP)</span></label>' +
+      '<label class="field">ou cole o link do comprovante<input name="receipt_url" placeholder="https://..."></label>';
+  }
+  function wireReceipt(s) {
+    var inp = s.querySelector('input[type=file]'), drop = s.querySelector('#pa-drop'), url = s.querySelector('[name=receipt_url]');
+    inp.onchange = async function () {
+      if (!inp.files[0]) return;
+      drop.querySelector('span').textContent = 'Enviando…';
+      var fd = new FormData(); fd.append('file', inp.files[0]); fd.append('workspace_id', String(cur.partner.id));
+      try { var r = await v2.api('/api/admin/upload.php?workspace_id=' + cur.partner.id, { method: 'POST', body: fd }); url.value = r.url; drop.classList.add('ok'); drop.querySelector('b').textContent = 'Comprovante anexado'; drop.querySelector('span').textContent = inp.files[0].name; }
+      catch (e) { drop.querySelector('span').textContent = 'Não foi possível enviar: ' + e.message; }
+    };
+  }
+
+  function payBatch(id) {
+    var x = cur.payouts.find(function (p) { return p.id === id; });
+    var m = v2.modal({
+      title: 'Pagar lote #' + id, ok: 'Marcar como pago',
+      body: '<div class="pa-form"><div class="pa-sum"><span>Valor a transferir para ' + esc(cur.partner.name) + '</span><span class="num">' + brl(x.total) + '</span></div>' +
+        '<p class="pa-hint">Faça o Pix e anexe o comprovante. O parceiro vê o comprovante e confirma o recebimento no painel dele.</p>' + receiptField() +
+        '<label class="field">Observação (opcional)<input name="note" maxlength="255"></label><p class="pa-err" hidden></p></div>',
+      onOk: async function (s) {
+        var url = val(s, 'receipt_url');
+        if (!url) return fail(s, 'Anexe o comprovante antes de marcar como pago.');
+        try { await post({ action: 'pay_batch', payout_id: id, receipt_url: url, note: val(s, 'note') }); } catch (e) { return fail(s, e.message); }
+        v2.toast('Lote pago. Aguardando o parceiro confirmar.'); reload();
+      }
+    });
+    wireReceipt(m.el);
+  }
+
+  function cancelBatch(id) {
+    v2.modal({
+      title: 'Cancelar lote #' + id + '?', ok: 'Cancelar lote',
+      body: '<p class="pa-hint" style="font-size:13.5px">Os lançamentos voltam para o disponível e entram no próximo lote.</p>',
+      onOk: async function () { await post({ action: 'resolve', payout_id: id, resolution: 'cancel', note: 'Lote cancelado antes do pagamento' }); v2.toast('Lote cancelado.'); reload(); }
+    });
+  }
+
+  function resolve(id) {
+    var x = cur.payouts.find(function (p) { return p.id === id; });
+    var m = v2.modal({
+      title: 'Resolver contestação do lote #' + id, ok: 'Salvar',
+      body: '<div class="pa-form"><div class="banner bad"><span class="pa-reason">“' + esc(x.contest_reason || '') + '”</span></div>' +
+        '<div class="field">O que fazer' +
+        '<label class="pa-opt"><input type="radio" name="resolution" value="repay" checked><div><b>Pagar de novo</b><span>Anexe um novo comprovante. O parceiro confirma de novo.</span></div></label>' +
+        '<label class="pa-opt"><input type="radio" name="resolution" value="confirm"><div><b>Dar como resolvido</b><span>O parceiro já concordou (por exemplo, por telefone).</span></div></label>' +
+        '<label class="pa-opt"><input type="radio" name="resolution" value="cancel"><div><b>Cancelar o lote</b><span>Os lançamentos voltam para o disponível e entram no próximo lote.</span></div></label></div>' +
+        '<div id="pa-repay">' + receiptField() + '</div><label class="field">Explique a resolução<input name="note" maxlength="500"></label><p class="pa-err" hidden></p></div>',
+      onOk: async function (s) {
+        var r = val(s, 'resolution'), url = val(s, 'receipt_url'), note = val(s, 'note');
+        if (r === 'repay' && !url) return fail(s, 'Anexe o novo comprovante.');
+        if (r === 'confirm' && !note) return fail(s, 'Escreva como foi resolvido.');
+        try { await post({ action: 'resolve', payout_id: id, resolution: r, note: note, receipt_url: url }); } catch (e) { return fail(s, e.message); }
+        v2.toast('Contestação resolvida.'); reload();
+      }
+    });
+    wireReceipt(m.el);
+    m.el.querySelectorAll('[name=resolution]').forEach(function (r) { r.onchange = function () { m.el.querySelector('#pa-repay').hidden = val(m.el, 'resolution') !== 'repay'; }; });
+  }
+
+  function addAccess() {
+    v2.modal({
+      title: 'Acesso ao painel do parceiro', ok: 'Dar acesso',
+      body: '<div class="pa-form"><label class="field">E-mail<input name="email" type="email" required></label><label class="field">Nome<input name="name" maxlength="120" placeholder="Opcional"></label>' +
+        '<p class="pa-hint">A pessoa recebe um convite por e-mail para criar a própria senha. Se o e-mail já tiver login, ela usa a senha que já tem.</p><p class="pa-err" hidden></p></div>',
+      onOk: async function (s) {
+        try { var r = await post({ action: 'add_access', partner_id: cur.partner.id, email: val(s, 'email'), name: val(s, 'name') }); } catch (e) { return fail(s, e.message); }
+        v2.toast(r.message); reload();
+      }
+    });
+  }
+
+  async function sendLink(uid) {
+    try { var r = await post({ action: 'send_access_link', partner_id: cur.partner.id, user_id: uid }); v2.toast(r.message); } catch (e) { v2.toast(e.message); }
+  }
+
+  var startId = +new URLSearchParams(location.search).get('id') || 0;
+  if (startId) open(startId); else showList();
+});
+</script>
+</body>
+</html>
