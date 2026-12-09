@@ -28,7 +28,9 @@
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
     moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
-    old: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'
+    old: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    flow: '<rect x="3" y="4" width="6" height="5" rx="1.5"/><rect x="15" y="4" width="6" height="5" rx="1.5"/><rect x="9" y="15" width="6" height="5" rx="1.5"/><path d="M9 6.5h6M18 9v2.5a1.5 1.5 0 0 1-1.5 1.5H12v2"/>',
+    live: '<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>'
   };
   function svg(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (I[n] || '') + '</svg>'; }
 
@@ -40,6 +42,10 @@
       { id: 'ranking', label: 'Ranking', href: '/hub/v2/ranking.html', icon: 'trophy' },
       { id: 'financeiro', label: 'Financeiro', href: '/hub/v2/financeiro.html', icon: 'wallet', roles: ['super_admin'] },
       { id: 'parceiros', label: 'Parceiros', href: '/hub/v2/parceiros.html', icon: 'link', roles: ['super_admin'] }
+    ]},
+    { sec: 'Workspace do cliente', items: [
+      { id: 'funil', label: 'Funil de vendas', href: '/hub/v2/funil.html', icon: 'flow', ws: true },
+      { id: 'live', label: 'Live', href: '/hub/v2/live.html', icon: 'live', ws: true }
     ]},
     { sec: 'Operação', items: [
       { id: 'alertas', label: 'Alertas', href: '/hub/v2/alertas.html', icon: 'bell', badge: 'alerts' },
@@ -116,15 +122,34 @@
       '<a class="v2-nav" href="/hub/?ui=novo">' + svg('old') + 'Painel antigo</a>' +
       '<div class="v2-user"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span></div></div></aside>' +
       '<div class="v2-body"><header class="v2-top"><div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
-      '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
+      (body.dataset.scope === 'workspace' ? wsPicker(me) : '') + '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
       '<button class="icon-btn" type="button" id="v2-theme"></button></header></div>';
     body.insertBefore(wrap, main);
     wrap.querySelector('.v2-body').appendChild(main);
     paintThemeBtn();
+    var pk = document.getElementById('v2-ws');
+    if (pk) pk.addEventListener('change', function () { try { localStorage.setItem(WS_KEY, pk.value); } catch (e) {} var u = new URL(location.href); u.searchParams.set('ws', pk.value); location.href = u.toString(); });
     document.getElementById('v2-theme').addEventListener('click', function () { setTheme(!document.documentElement.classList.contains('dark')); });
     var openSearch = function () { document.dispatchEvent(new CustomEvent('v2:search')); };
     document.getElementById('v2-search').addEventListener('click', openSearch);
     document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } });
+  }
+
+  /* Workspace atual (telas da camada "Workspace do cliente"): ?ws= na URL, senão o último usado, senão o primeiro cliente. */
+  var WS_KEY = 'upscale_v2_ws';
+  function clients(m) { return (m.workspaces || m.accessible_workspaces || []).filter(function (w) { return w.type !== 'super_admin' && w.type !== 'partner_whitelabel'; }); }
+  function wsId(m) {
+    var q = +new URLSearchParams(location.search).get('ws') || 0, s = 0;
+    try { s = +localStorage.getItem(WS_KEY) || 0; } catch (e) {}
+    var list = m ? clients(m) : [], ok = function (id) { return !list.length || list.some(function (w) { return +w.id === id; }); };
+    var id = (q && ok(q)) ? q : (s && ok(s)) ? s : (list[0] ? +list[0].id : (q || s || 0));
+    try { if (id) localStorage.setItem(WS_KEY, id); } catch (e) {}
+    return id;
+  }
+  function wsPicker(m) {
+    var list = clients(m); if (!list.length) return '';
+    var cur = wsId(m);
+    return '<label class="v2-ws"><span class="muted" style="font-size:12px">Cliente</span><select id="v2-ws" class="input" style="height:34px;border-radius:999px;min-width:200px">' + list.map(function (w) { return '<option value="' + w.id + '"' + (+w.id === cur ? ' selected' : '') + '>' + esc(w.name) + '</option>'; }).join('') + '</select></label>';
   }
 
   var meP = null;
@@ -146,5 +171,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
 
-  window.v2 = { api: api, me: me, ready: ready, brl: brl, pct: pct, int: int, date: date, signed: signed, esc: esc, toast: toast, modal: modal, svg: svg, setTheme: setTheme };
+  window.v2 = { api: api, me: me, ws: function () { return meP ? meP.then(wsId) : Promise.resolve(wsId(null)); }, clients: function () { return me().then(clients); }, ready: ready, brl: brl, pct: pct, int: int, date: date, signed: signed, esc: esc, toast: toast, modal: modal, svg: svg, setTheme: setTheme };
 })();

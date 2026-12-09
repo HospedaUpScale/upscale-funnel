@@ -35,7 +35,9 @@ Documento de arquitetura (fonte da verdade do escopo): https://claude.ai/artifac
 <script>v2.ready(async (me) => { const d = await v2.api('/api/admin/v2/financeiro.php'); /* render */ });</script>
 </body></html>
 ```
-`data-page` precisa ser o id do menu em `shell.js` (visao, clientes, ranking, financeiro, parceiros, alertas, erros, estudio, equipe, parceiro).
+`data-page` precisa ser o id do menu em `shell.js` (visao, clientes, ranking, financeiro, parceiros, funil, live, alertas, erros, estudio, equipe, parceiro).
+Telas da camada "Workspace do cliente" (funil, live, estúdio) usam também `data-scope="workspace"`: o topo mostra o seletor de cliente
+e `await v2.ws()` devolve o id do workspace atual (vem de `?ws=`, senão o último usado).
 Páginas públicas (relatório do cliente) e o portal do parceiro usam `data-layout="bare"` e montam o próprio topo, com as mesmas variáveis.
 
 ## Backend
@@ -59,12 +61,22 @@ Páginas públicas (relatório do cliente) e o portal do parceiro usam `data-lay
 | 8 | Financeiro (super admin) | feat/v2-financeiro | 0050 | financeiro.html, api/admin/v2/financeiro.php, src/Billing/ (planos, linhas, custos) |
 | 9 | Relatório + Pix da fatura | feat/v2-relatorio | 0051 | relatorio do cliente em /r/{token}, src/Billing/InvoiceReport.php, src/Billing/InvoicePix.php |
 | 10 | Parceiros | feat/v2-parceiros | 0052 | parceiros.html, parceiro.html (portal), api/admin/v2/parceiros.php, src/Partners/ |
+| 11 | Funil de vendas | feat/v2-funil | 0053 | funil.html, api/admin/v2/funil.php, src/Funnel/ (estatísticas por etapa, versões, teste A/B) |
+| 12 | Live | feat/v2-live | 0054 | live.html, api/admin/v2/live.php, src/Live/ (sessões, roteiro, relatório), live.php (sala do comprador) |
 
 Arquivos compartilhados: mexa no mínimo possível e descreva no PR.
 `shell.js`/`app.css`: não edite; peça a mudança no PR. `src/Billing/Billing.php`: dono é a frente 8
 (a frente 10 pode acrescentar UMA chamada em `markPaid`). `router.php`/`deploy/nginx.conf`: só a frente 9 (rota `/r/`).
-`index.html` (página da oferta): só a frente 6 (captura de erros).
+`index.html` (página da oferta): só a frente 6 (captura de erros). `live.php` e `src/Live/LiveRoom.php`: só a frente 12.
+`src/Campaigns/OfferFlow*` e `api/admin/offer-flow.php`: só a frente 11.
+
+Regra de negócio do parceiro: a porcentagem é definida pelo super admin ao criar o parceiro (campo obrigatório no cadastro),
+com exceção opcional por cliente.
 
 ## Entrega
-Branch a partir de `origin/feat/v2-base`, commits pequenos, push, PR para `feat/v2-base` (use `gh api` REST, GraphQL está bloqueado).
-NÃO faça merge, NÃO mexa em `main`, NÃO faça deploy. No PR: o que fez, telas, como testar, o que ficou de fora.
+Todas as frentes trabalham ao mesmo tempo na MESMA cópia do repositório (branch `feat/v2-base`).
+Por isso: NÃO rode nenhum comando git que mude estado (add, commit, checkout, switch, stash, reset, restore, merge, rebase, pull, push, clean).
+`git status`/`git diff` pode. Edite só os seus arquivos; quem integra e faz os commits é o coordenador.
+Rodar `php scripts/test.php` é permitido (os testes de outras frentes podem estar pela metade: olhe só os seus).
+Ao terminar, responda com: lista exata de arquivos criados/alterados, o que fez, como testar e o que ficou de fora.
+NÃO mexa em `main`, NÃO faça deploy.

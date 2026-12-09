@@ -105,6 +105,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .v2-crumb b { color: var(--ink); font-weight: 600; }
 .v2-search { margin-left: auto; display: flex; align-items: center; gap: 8px; width: 300px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surf-2); color: var(--ink-3); font-size: 13px; cursor: pointer; }
 .v2-search kbd { margin-left: auto; font-family: var(--f-num); font-size: 11px; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; background: var(--surf); }
+.v2-ws { display: flex; align-items: center; gap: 8px; }
 .icon-btn { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--surf); color: var(--ink-2); cursor: pointer; }
 .icon-btn:hover { background: var(--surf-2); }
 .icon-btn svg { width: 17px; height: 17px; }
