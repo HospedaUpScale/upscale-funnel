@@ -881,3 +881,20 @@ html.lx.lx-palco #rp .lx-booster {
 }
 html.lx.lx-palco #rp .lx-bst-deal { background: color-mix(in srgb, color-mix(in srgb, var(--lx-card) 60%, #000) 75%, transparent); }
 html.lx.lx-palco #rp .lx-bst-chance { background: color-mix(in srgb, color-mix(in srgb, var(--lx-card) 50%, #000) 55%, transparent); }
+
+/* ══ Vídeo acima do cartão (feedback 08/12 21:21: o cartão cobria o rosto) ══
+   O vídeo ocupa só a parte de cima (headline + vídeo); cartão e botão ficam abaixo, encostando de leve no fim do vídeo. */
+html.lx.lx-palco:not(.lx-horizontal) #rp > .media-stage { grid-row: 1 / 3; margin-bottom: 0; }
+html.lx.lx-palco:not(.lx-horizontal) #rp .media-box { width: max(100cqw, calc(100cqh * var(--lx-ratio))) !important; }
+html.lx.lx-palco #rp .lx-booster { margin-top: -34px; }
+html.lx.lx-palco:not(.lx-horizontal) #rp > .media-stage::after {
+  background:
+    linear-gradient(0deg, var(--lx-palco) 0%, color-mix(in srgb, var(--lx-palco) 80%, transparent) 9%, color-mix(in srgb, var(--lx-palco) 35%, transparent) 20%, transparent 32%),
+    linear-gradient(180deg, rgba(3, 6, 14, .72) 0, rgba(3, 6, 14, .3) 90px, transparent 170px);
+}
+html.lx.lx-palco #rp { background: var(--lx-palco); }
+/* Faixa do preço sem vão: as duas metades iguais, conteúdo centralizado */
+html.lx.lx-palco #rp .lx-bst-deal { grid-template-columns: 1fr 1fr; }
+html.lx.lx-palco #rp .lx-bst-pay { align-items: center; text-align: center; padding: 10px 8px; }
+html.lx.lx-palco #rp .lx-bst-price { justify-content: center; }
+html.lx.lx-palco #rp .lx-bst-save { min-width: 0; }
