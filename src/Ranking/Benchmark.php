@@ -43,12 +43,13 @@ class Benchmark
      * Intervalos (dias de Brasília) do período atual, do anterior, do anterior ao anterior
      * (para a posição anterior em "crescimento") e da série de 14 dias.
      */
-    public static function ranges(string $period, ?DateTimeImmutable $today = null): array
+    public static function ranges(string $period, ?DateTimeImmutable $today = null, ?string $fromIn = null, ?string $toIn = null): array
     {
         $days = self::PERIODS[$period] ?? 7;
         $today = $today ?? new DateTimeImmutable('now', new DateTimeZone(SalesLedger::TZ));
         $to = $today->format('Y-m-d');
         $from = $today->modify('-' . ($days - 1) . ' days')->format('Y-m-d');
+        if ($fromIn !== null && $toIn !== null) { $from = $fromIn; $to = $toIn; $today = new DateTimeImmutable($toIn, new DateTimeZone(SalesLedger::TZ)); }
         [$pFrom, $pTo] = SalesLedger::previousRange($from, $to);
         [$ppFrom, $ppTo] = SalesLedger::previousRange($pFrom, $pTo);
         $sFrom = $today->modify('-' . (self::SERIES_DAYS - 1) . ' days')->format('Y-m-d');

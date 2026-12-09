@@ -37,6 +37,7 @@ class ErrorCenter
         if (!empty($f['workspace_id'])) { $where[] = 'g.workspace_id = ?'; $args[] = (int)$f['workspace_id']; }
         if (!empty($f['severity']) && in_array($f['severity'], Recorder::SEVERITIES, true)) { $where[] = 'g.severity = ?'; $args[] = $f['severity']; }
         if (!empty($f['period']) && isset(self::PERIODS[$f['period']])) { $where[] = 'g.last_seen_at >= ?'; $args[] = gmdate('Y-m-d H:i:s', time() - self::PERIODS[$f['period']]); }
+        if (!empty($f['since']) && !empty($f['until'])) { $where[] = 'g.last_seen_at >= ? AND g.last_seen_at < ?'; $args[] = $f['since']; $args[] = $f['until']; }
         if (!empty($f['q'])) { $where[] = '(g.title LIKE ? OR g.message LIKE ? OR w.name LIKE ?)'; $q = '%' . mb_substr((string)$f['q'], 0, 60) . '%'; array_push($args, $q, $q, $q); }
 
         // Contagem por aba (mesmos filtros, sem o de status).

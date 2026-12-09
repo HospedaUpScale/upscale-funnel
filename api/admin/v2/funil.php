@@ -87,7 +87,8 @@ $actor = function () use ($auth, $pdo): array {
 };
 $needMigration = fn(\PDOException $e) => JsonResponse::error(FlowVersions::NEED_MIGRATION, 503, ['detail_code' => 'migration_0053']);
 $validIds = fn() => array_map(fn($o) => $o['id'], $offers());
-$period = array_key_exists((string)($input['period'] ?? ''), FunnelStats::PERIODS) ? (string)$input['period'] : '7d';
+$P = \App\Support\Period::resolve(['period' => $input['period'] ?? null, 'month' => $input['month'] ?? null, 'from' => $input['from'] ?? null, 'to' => $input['to'] ?? null], '7d');
+$period = $P['key'] === 'today' ? 'hoje' : $P['key'];
 
 /* ───────────── Escritas ───────────── */
 
@@ -165,7 +166,7 @@ if ($method === 'POST') {
         $s = $cur['steps'][$step] ?? null;
         $b = $s['ab'][$role]['offer_id'] ?? null;
         if (!$s || !$b) JsonResponse::error('Este passo não tem teste A/B.', 422);
-        [$from, $to] = FunnelStats::range($period);
+        [$from, $to] = [$P['from'], $P['to']];
         $stats = FunnelStats::offerStats($pdo, $wsId, [$s[$role], $b], $from, $to);
         $res = FunnelStats::abWinner(['offer_id' => (int)$s[$role]] + $stats[(int)$s[$role]], ['offer_id' => (int)$b] + $stats[(int)$b]);
         $winner = (int)($input['offer_id'] ?? 0) ?: $res['winner'];
@@ -288,7 +289,7 @@ foreach ($shown['steps'] as $i => &$s) {
 unset($s);
 $shown['steps'] = array_values(array_filter($shown['steps'], fn($s) => isset($byId[$s['upsell']])));
 
-[$from, $to] = FunnelStats::range($period);
+[$from, $to] = [$P['from'], $P['to']];
 $stats = FunnelStats::offerStats($pdo, $wsId, array_keys($byId), $from, $to);
 $health = FunnelStats::health($pdo, $wsId, array_keys($byId));
 
@@ -351,7 +352,7 @@ unset($o);
 JsonResponse::success([
     'campaigns' => $campaignList,
     'campaign' => ['id' => (int)$campaign['id'], 'title' => (string)$campaign['title']],
-    'period' => ['key' => $period, 'from' => $from, 'to' => $to],
+    'period' => ['key' => $period, 'from' => $from, 'to' => $to, 'label' => $P['label']],
     'status' => [
         'has_flow' => (bool)$flow,
         'is_active' => (bool)($flow['is_active'] ?? false),

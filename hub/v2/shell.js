@@ -69,7 +69,7 @@
     return fetch(url, Object.assign({}, opt, { headers: h, body: body, cache: 'no-store' })).then(function (r) {
       return r.text().then(function (txt) {
         var d = null; try { d = txt ? JSON.parse(txt) : null; } catch (e) {}
-        if (r.status === 401) { location.href = '/hub/?next=' + encodeURIComponent(location.pathname); throw new Error('Sessão expirada'); }
+        if (r.status === 401) { location.href = '/hub/v2/login.html?next=' + encodeURIComponent(location.pathname); throw new Error('Sessão expirada'); }
         if (!r.ok || !d) { var err = new Error((d && (d.error || d.message)) || ('HTTP ' + r.status)); err.status = r.status; err.data = d; throw err; }
         return d;
       });
@@ -119,16 +119,14 @@
     wrap.innerHTML =
       '<aside class="v2-side"><div class="v2-brand"><img src="/hub/v2/img/logo-upscale-white.svg" alt="upScale"></div>' +
       '<div style="font-size:11.5px;color:var(--side-muted);padding:0 8px;margin-top:-14px">Agência' + (me.client_count ? ' · ' + me.client_count + ' clientes' : '') + '</div>' + nav +
-      '<a class="v2-nav" href="/hub/?ui=novo">' + svg('old') + 'Painel antigo</a>' +
       '<div class="v2-user"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span></div></div></aside>' +
       '<div class="v2-body"><header class="v2-top"><div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
-      (body.dataset.scope === 'workspace' ? wsPicker(me) : '') + '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
+      '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
       '<button class="icon-btn" type="button" id="v2-theme"></button></header></div>';
     body.insertBefore(wrap, main);
+    if (body.dataset.scope === 'workspace') { var band = wsBand(me, page); if (band) wrap.querySelector('.v2-body').appendChild(band); }
     wrap.querySelector('.v2-body').appendChild(main);
     paintThemeBtn();
-    var pk = document.getElementById('v2-ws');
-    if (pk) pk.addEventListener('change', function () { try { localStorage.setItem(WS_KEY, pk.value); } catch (e) {} var u = new URL(location.href); u.searchParams.set('ws', pk.value); location.href = u.toString(); });
     document.getElementById('v2-theme').addEventListener('click', function () { setTheme(!document.documentElement.classList.contains('dark')); });
     var openSearch = function () { document.dispatchEvent(new CustomEvent('v2:search')); };
     document.getElementById('v2-search').addEventListener('click', openSearch);
@@ -147,10 +145,163 @@
     try { if (id) localStorage.setItem(WS_KEY, id); } catch (e) {}
     return id;
   }
+  /* Faixa do cliente: identidade do workspace + troca de cliente + abas da camada. */
+  var WS_TABS = [{ id: 'funil', label: 'Funil de vendas', href: '/hub/v2/funil.html', icon: 'flow' }, { id: 'live', label: 'Live', href: '/hub/v2/live.html', icon: 'live' }, { id: 'estudio', label: 'Estúdio de páginas', href: '/hub/v2/estudio.html', icon: 'phone' }];
+  function initials(n) { return String(n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
+  function wsBand(m, page) {
+    var list = clients(m); if (!list.length) return null;
+    var cur = wsId(m), w = list.filter(function (x) { return +x.id === cur; })[0] || list[0];
+    var el = document.createElement('section'); el.className = 'ws-band'; el.setAttribute('aria-label', 'Cliente atual');
+    var stOk = (w.status || 'active') === 'active';
+    el.innerHTML = '<div class="ws-band-in"><div class="ws-id"><span class="ws-av">' + esc(initials(w.name)) + '</span><div class="ws-meta">' +
+      '<button type="button" class="ws-switch" aria-haspopup="listbox" aria-expanded="false"><span>' + esc(w.name) + '</span>' + (list.length > 1 ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>' : '') + '</button>' +
+      '<div class="ws-sub">' + (w.custom_domain ? '<span class="num">' + esc(w.custom_domain) + '</span><i></i>' : '') + '<span class="st ' + (stOk ? 'ok' : 'att') + '">' + (stOk ? 'Ativo' : esc(w.status)) + '</span></div></div></div>' +
+      '<nav class="ws-tabs">' + WS_TABS.map(function (t) { return '<a href="' + t.href + '?ws=' + w.id + '"' + (t.id === page ? ' class="on" aria-current="page"' : '') + '>' + svg(t.icon) + esc(t.label) + '</a>'; }).join('') +
+      '<a class="ws-file" href="/hub/v2/cliente.html?id=' + w.id + '">Ficha do cliente<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></a></nav></div>';
+    var btn = el.querySelector('.ws-switch');
+    if (list.length > 1) btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = el.querySelector('.ws-pop'); if (open) { open.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+      var pop = document.createElement('div'); pop.className = 'ws-pop';
+      pop.innerHTML = '<input class="input" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente"><div class="ws-opts" role="listbox"></div>';
+      var box = pop.querySelector('.ws-opts');
+      var paint = function (t) { t = (t || '').toLowerCase(); var r = list.filter(function (x) { return !t || (x.name + ' ' + (x.custom_domain || '')).toLowerCase().indexOf(t) >= 0; });
+        box.innerHTML = r.length ? r.map(function (x) { return '<button type="button" role="option" data-id="' + x.id + '"' + (+x.id === cur ? ' class="on" aria-selected="true"' : '') + '><span class="ws-av sm">' + esc(initials(x.name)) + '</span><span><b>' + esc(x.name) + '</b><small>' + esc(x.custom_domain || x.slug || '') + '</small></span></button>'; }).join('') : '<div class="muted" style="padding:12px">Nenhum cliente</div>'; };
+      paint(''); pop.querySelector('input').addEventListener('input', function () { paint(this.value); });
+      box.addEventListener('click', function (ev) { var b = ev.target.closest('[data-id]'); if (!b) return; try { localStorage.setItem(WS_KEY, b.dataset.id); } catch (er) {} var u = new URL(location.href); u.searchParams.set('ws', b.dataset.id); ['campaign', 'offer_id', 'session_id'].forEach(function (k) { u.searchParams.delete(k); }); location.href = u.toString(); });
+      pop.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      el.querySelector('.ws-meta').appendChild(pop); btn.setAttribute('aria-expanded', 'true'); pop.querySelector('input').focus();
+      var off = function () { pop.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', off); };
+      document.addEventListener('click', off);
+    });
+    return el;
+  }
   function wsPicker(m) {
     var list = clients(m); if (!list.length) return '';
     var cur = wsId(m);
     return '<label class="v2-ws"><span class="muted" style="font-size:12px">Cliente</span><select id="v2-ws" class="input" style="height:34px;border-radius:999px;min-width:200px">' + list.map(function (w) { return '<option value="' + w.id + '"' + (+w.id === cur ? ' selected' : '') + '>' + esc(w.name) + '</option>'; }).join('') + '</select></label>';
+  }
+
+
+  /* ── Filtro padrão de período e cliente ─────────────────────────────
+     v2.filter(container, { presets: ['today','7d','30d','90d'], def: '7d', month: true, custom: true,
+                            clients: true, todayKey: 'today', onChange: function (st) {} })
+     Estado na URL: period, month (YYYY-MM), from/to (YYYY-MM-DD), client. v2.fq(st) monta a query. */
+  var P_LABEL = { today: 'Hoje', hoje: 'Hoje', '7d': '7 dias', '30d': '30 dias', '90d': '90 dias' };
+  var MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  var MES_L = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function fq(st) {
+    var q = '&period=' + encodeURIComponent(st.period);
+    if (st.period === 'month') q += '&month=' + st.month;
+    if (st.period === 'custom') q += '&from=' + st.from + '&to=' + st.to;
+    if (st.client) q += '&client=' + st.client + '&workspace_id=' + st.client;
+    return q;
+  }
+  /* "hoje", "nos últimos 7 dias", "em novembro de 2026", "de 10/11 a 20/11" */
+  function ptxt(period, label) {
+    if (period === 'today' || period === 'hoje') return 'hoje';
+    label = String(label || '');
+    if (/^Últimos/.test(label)) return 'nos ' + label.toLowerCase();
+    if (period === 'custom' || /\d{2}\/\d{2}/.test(label)) return 'de ' + label;
+    return 'em ' + label.toLowerCase();
+  }
+  function fLabel(st) {
+    if (st.period === 'month') { var p = st.month.split('-'); return MES_L[+p[1] - 1] + ' de ' + p[0]; }
+    if (st.period === 'custom') return date(st.from) + ' a ' + date(st.to);
+    return P_LABEL[st.period] || st.period;
+  }
+  function filter(box, o) {
+    o = o || {};
+    var presets = o.presets || ['today', '7d', '30d', '90d'], q = new URLSearchParams(location.search), now = new Date();
+    var st = { period: o.def || presets[1] || presets[0] || 'month', month: ymd(now).slice(0, 7), from: '', to: '', client: 0 };
+    var qp = q.get('period'); if (qp === 'hoje' || qp === 'today') qp = presets.indexOf('hoje') >= 0 ? 'hoje' : 'today';
+    if (qp && (presets.indexOf(qp) >= 0 || (qp === 'month' && o.month !== false) || (qp === 'custom' && o.custom !== false))) st.period = qp;
+    if (/^\d{4}-\d{2}$/.test(q.get('month') || '')) st.month = q.get('month');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('from') || '') && /^\d{4}-\d{2}-\d{2}$/.test(q.get('to') || '')) { st.from = q.get('from'); st.to = q.get('to'); } else if (st.period === 'custom') st.period = o.def || presets[1];
+    st.client = +q.get('client') || 0;
+    var el = document.createElement('div'); el.className = 'pf';
+    function sync() {
+      try { var u = new URL(location.href); ['period', 'month', 'from', 'to', 'client'].forEach(function (k) { u.searchParams.delete(k); });
+        u.searchParams.set('period', st.period); if (st.period === 'month') u.searchParams.set('month', st.month);
+        if (st.period === 'custom') { u.searchParams.set('from', st.from); u.searchParams.set('to', st.to); }
+        if (st.client) u.searchParams.set('client', st.client); history.replaceState(null, '', u); } catch (e) {}
+    }
+    function fire() { sync(); paint(); if (o.onChange) o.onChange(st); }
+    function pop(anchor, html, bind) {
+      closePops(); var p = document.createElement('div'); p.className = 'pf-pop'; p.innerHTML = html;
+      anchor.parentNode.appendChild(p); anchor.setAttribute('aria-expanded', 'true'); p.addEventListener('click', function (e) { e.stopPropagation(); });
+      setTimeout(function () { document.addEventListener('click', closePops, { once: true }); }, 0); bind(p); return p;
+    }
+    function closePops() { el.querySelectorAll('.pf-pop').forEach(function (x) { x.remove(); }); el.querySelectorAll('[aria-expanded]').forEach(function (x) { x.setAttribute('aria-expanded', 'false'); }); }
+    function monthPop(btn) {
+      var y = +st.month.slice(0, 4), cy = now.getFullYear(), cm = now.getMonth();
+      var draw = function (p) {
+        p.innerHTML = '<div class="pf-yh"><button type="button" class="icon-btn sm" data-y="-1" aria-label="Ano anterior">‹</button><b class="num">' + y + '</b><button type="button" class="icon-btn sm" data-y="1" aria-label="Próximo ano"' + (y >= cy ? ' disabled' : '') + '>›</button></div><div class="pf-months">' +
+          MES.map(function (m, i) { var v = y + '-' + String(i + 1).padStart(2, '0'), fut = y > cy || (y === cy && i > cm); return '<button type="button" data-m="' + v + '"' + (fut ? ' disabled' : '') + (st.period === 'month' && st.month === v ? ' class="on"' : '') + '>' + m + '</button>'; }).join('') + '</div>';
+      };
+      pop(btn, '', function (p) { draw(p); p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.y) { y += +b.dataset.y; draw(p); return; } st.period = 'month'; st.month = b.dataset.m; closePops(); fire(); }); });
+    }
+    function customPop(btn) {
+      var t = ymd(now), f = st.from || ymd(new Date(now.getTime() - 6 * 864e5)), to = st.to || t;
+      pop(btn, '<div class="pf-cust"><label class="field">De<input type="date" max="' + t + '" value="' + f + '" data-f></label><label class="field">Até<input type="date" max="' + t + '" value="' + to + '" data-t></label></div><div class="pf-ft"><button type="button" class="btn sm" data-x>Cancelar</button><button type="button" class="btn sm pri" data-ok>Aplicar</button></div>', function (p) {
+        p.querySelector('[data-x]').onclick = closePops;
+        p.querySelector('[data-ok]').onclick = function () { var a = p.querySelector('[data-f]').value, b = p.querySelector('[data-t]').value; if (!a || !b) { toast('Escolha as duas datas.'); return; } if (a > b) { var x = a; a = b; b = x; } st.period = 'custom'; st.from = a; st.to = b; closePops(); fire(); };
+      });
+    }
+    function clientPop(btn, list) {
+      pop(btn, '<input class="input" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente"><div class="ws-opts"></div>', function (p) {
+        var box = p.querySelector('.ws-opts');
+        var draw = function (t) { t = (t || '').toLowerCase(); box.innerHTML = '<button type="button" data-c="0"' + (!st.client ? ' class="on"' : '') + '><span class="ws-av sm">∗</span><span><b>Todos os clientes</b><small>' + list.length + ' clientes</small></span></button>' + list.filter(function (w) { return !t || w.name.toLowerCase().indexOf(t) >= 0; }).map(function (w) { return '<button type="button" data-c="' + w.id + '"' + (+w.id === st.client ? ' class="on"' : '') + '><span class="ws-av sm">' + esc(initials(w.name)) + '</span><span><b>' + esc(w.name) + '</b><small>' + esc(w.custom_domain || w.slug || '') + '</small></span></button>'; }).join(''); };
+        draw(''); p.querySelector('input').addEventListener('input', function () { draw(this.value); }); p.querySelector('input').focus();
+        box.addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (!b) return; st.client = +b.dataset.c; closePops(); fire(); });
+      });
+    }
+    var cal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+    var chev = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg>';
+    var clientList = [];
+    function paint() {
+      var custom = st.period === 'custom', month = st.period === 'month';
+      var cName = 'Todos os clientes'; clientList.forEach(function (w) { if (+w.id === st.client) cName = w.name; });
+      el.innerHTML = (presets.length ? '<div class="seg pf-seg" role="group" aria-label="Período">' : '<div hidden>') + presets.map(function (k) { return '<button type="button" data-p="' + k + '"' + (st.period === k ? ' class="on" aria-pressed="true"' : '') + '>' + P_LABEL[k] + '</button>'; }).join('') + '</div>' +
+        (o.month !== false ? '<div class="pf-wrap"><button type="button" class="pf-btn' + (month ? ' on' : '') + '" data-mon aria-haspopup="dialog" aria-expanded="false">' + cal + (month ? fLabel(st) : 'Mês') + chev + '</button></div>' : '') +
+        (o.custom !== false ? '<div class="pf-wrap"><button type="button" class="pf-btn' + (custom ? ' on' : '') + '" data-cus aria-haspopup="dialog" aria-expanded="false">' + (custom ? fLabel(st) : 'Datas') + chev + '</button></div>' : '') +
+        (o.clients && clientList.length > 1 ? '<div class="pf-wrap"><button type="button" class="pf-btn' + (st.client ? ' on' : '') + '" data-cli aria-haspopup="listbox" aria-expanded="false">' + svg('users') + esc(cName) + chev + '</button></div>' : '');
+    }
+    el.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.closest('.pf-pop')) return; e.stopPropagation();
+      if (b.dataset.p) { if (st.period === b.dataset.p) return; st.period = b.dataset.p; fire(); }
+      else if (b.hasAttribute('data-mon')) monthPop(b); else if (b.hasAttribute('data-cus')) customPop(b); else if (b.hasAttribute('data-cli')) clientPop(b, clientList);
+    });
+    paint(); box.innerHTML = ''; box.appendChild(el);
+    if (o.clients) me().then(function (m) { clientList = clients(m); if (st.client && !clientList.some(function (w) { return +w.id === st.client; })) st.client = 0; paint(); }).catch(function () {});
+    st.query = function () { return fq(st); }; st.label = function () { return fLabel(st); };
+    return st;
+  }
+
+
+  /* Cadastro de cliente (substitui o do painel antigo). */
+  function newClient() {
+    var m = modal({ title: 'Novo cliente', ok: 'Criar cliente', body:
+      '<div style="display:grid;gap:14px">' +
+      '<label class="field">Nome do cliente<input name="name" placeholder="Ex.: Garagem do Sonho" required></label>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label class="field">Plataforma da rifa<select name="platform"><option value="sorteime">SorteiMe</option><option value="play55">Play55</option><option value="sorteamos">Sorteamos</option><option value="incrivel">Incrível Tech</option><option value="custom">Outra</option></select></label>' +
+      '<label class="field">Domínio (opcional)<input name="domain" placeholder="oferta.cliente.com.br"></label></div>' +
+      '<label class="field">E-mail de acesso do cliente (opcional)<input name="email" type="email" placeholder="cliente@empresa.com"></label>' +
+      '<p class="muted" style="margin:0;font-size:12.5px">Com e-mail, o cliente recebe um convite para criar a senha e entra pelo painel novo.</p></div>',
+      onOk: function (el) {
+        var v = function (n) { return (el.querySelector('[name=' + n + ']').value || '').trim(); };
+        if (!v('name')) { toast('Dê um nome ao cliente.'); return false; }
+        return api('/api/admin/workspaces.php', { method: 'POST', body: { action: 'create', name: v('name'), type: 'merchant', external_platform: v('platform'), domain: v('domain'), initial_user_email: v('email') } }).then(function (d) {
+          if (d.status !== 'success') throw new Error(d.message || 'Não foi possível criar.');
+          var w = d.workspace || {}, a = d.access;
+          modal({ title: 'Cliente criado', body: '<p style="margin:0 0 12px"><b>' + esc(w.name || v('name')) + '</b> já está no painel.</p>' +
+            (a && a.password ? '<div class="card" style="padding:14px;display:grid;gap:6px"><span class="muted" style="font-size:12px">Acesso do cliente (guarde agora, a senha não aparece de novo)</span><b class="num">' + esc(a.email) + '</b><code class="num" style="font-size:15px">' + esc(a.password) + '</code></div>' : a ? '<p class="muted" style="margin:0">Convite enviado para ' + esc(a.email) + '.</p>' : '') +
+            '<p style="margin:14px 0 0"><a class="btn pri" href="/hub/v2/cliente.html?id=' + (w.id || '') + '">Abrir ficha do cliente</a></p>' });
+          meP = null; return true;
+        });
+      } });
+    return m;
   }
 
   var meP = null;
@@ -163,7 +314,7 @@
   }
   function ready(fn) {
     var go = function () {
-      if (!token()) { location.href = '/hub/?next=' + encodeURIComponent(location.pathname); return; }
+      if (!token()) { location.href = '/hub/v2/login.html?next=' + encodeURIComponent(location.pathname); return; }
       me().then(function (m) {
         if (m.role === 'partner_admin' && document.body.dataset.page !== 'parceiro') { location.href = '/hub/v2/parceiro.html'; return; }
         frame(m); if (fn) fn(m);
@@ -172,5 +323,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
 
-  window.v2 = { api: api, me: me, ws: function () { return meP ? meP.then(wsId) : Promise.resolve(wsId(null)); }, clients: function () { return me().then(clients); }, ready: ready, brl: brl, pct: pct, int: int, date: date, signed: signed, esc: esc, toast: toast, modal: modal, svg: svg, setTheme: setTheme };
+  window.v2 = { api: api, me: me, ws: function () { return meP ? meP.then(wsId) : Promise.resolve(wsId(null)); }, clients: function () { return me().then(clients); }, ready: ready, brl: brl, pct: pct, int: int, date: date, signed: signed, esc: esc, toast: toast, modal: modal, svg: svg, setTheme: setTheme, filter: filter, fq: fq, ptxt: ptxt, newClient: newClient };
 })();

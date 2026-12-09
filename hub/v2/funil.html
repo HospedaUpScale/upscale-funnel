@@ -102,6 +102,62 @@
   .fn-ver .btn { margin-left: auto; }
   .fn-skel-col { width: 236px; flex: none; height: 230px; border-radius: 14px; }
   .fn-skel-gap { width: 128px; flex: none; }
+
+  /* ── Visual do canvas (refinado) ───────────────────────────── */
+  @media (min-width: 761px) {
+    .fn-wrap { background-color: var(--surf-2); background-image: radial-gradient(circle, var(--line) 1px, transparent 1.3px); background-size: 22px 22px; border-radius: 0 0 var(--r-card) var(--r-card); }
+    .fn-canvas { justify-content: safe center; padding: 40px 36px 44px; }
+    .fn-col, .fn-first { width: 280px; }
+    .fn-skel-col { width: 280px; height: 300px; }
+    .fn-node { padding: 0; border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px rgba(5,21,63,.05), 0 10px 28px -18px rgba(5,21,63,.35); }
+    .fn-node:hover { transform: translateY(-2px); box-shadow: 0 18px 36px -18px rgba(5,21,63,.45); }
+    .fn-node.sel { box-shadow: 0 0 0 3px var(--brand), 0 18px 36px -18px rgba(5,21,63,.45); }
+    .fn-node > .top { padding: 16px 16px 0; gap: 14px; align-items: center; }
+    .fn-node > .top + * , .fn-node > .fn-m { margin: 14px 16px 0; }
+    .fn-node > :last-child { margin-bottom: 16px; }
+    .fn-node .role { font-size: 10.5px; letter-spacing: .1em; }
+    .fn-node .nm { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; white-space: normal; line-height: 1.25; }
+    .fn-node .pr { font-size: 15px; font-weight: 600; color: var(--ink); margin-top: 4px; }
+    .fn-th { width: 52px; height: 68px; border-radius: 12px; padding: 8px 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+    .fn-th svg { width: 20px; height: 20px; }
+    .fn-m { gap: 12px 12px; padding: 14px 0 0; }
+    .fn-m span { font-size: 11.5px; }
+    .fn-m b { font-size: 19px; letter-spacing: -0.01em; }
+    .fn-hl { margin: 12px 16px 0; }
+    /* Entrada e fim do funil */
+    .fn-node.entry, .fn-node.end { padding: 18px 18px 20px; }
+    .fn-node.entry { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .fn-node.entry .role, .fn-node.entry .muted, .fn-node.entry .st, .fn-node.entry .fn-hl .st { color: rgba(255,255,255,.82); }
+    .fn-node.entry .st::before { background: var(--accent); }
+    .fn-node.entry .big { font-size: 40px; margin-top: 12px; }
+    .fn-node.entry:hover { border-color: var(--brand); box-shadow: 0 10px 28px -18px rgba(5,21,63,.35); transform: none; }
+    .fn-node.end { background: var(--side); border-color: var(--side); color: #fff; }
+    .fn-node.end .role, .fn-node.end .muted { color: var(--side-text); }
+    .fn-node.end .nm { color: #fff; }
+    .fn-node.end:hover { border-color: var(--side); box-shadow: 0 10px 28px -18px rgba(5,21,63,.35); transform: none; }
+    .fn-node.end.link:hover { transform: translateY(-2px); }
+    .fn-node.entry > *, .fn-node.end > * { margin-left: 0; margin-right: 0; }
+    .fn-node.entry > :last-child, .fn-node.end > :last-child { margin-bottom: 0; }
+    /* Setas entre os passos */
+    .fn-edge { width: 150px; padding-top: 64px; gap: 8px; }
+    .fn-edge::before { top: 50px; height: 3px; border-radius: 3px; background: var(--brand); opacity: .35; }
+    .fn-edge::after { top: 44px; border-width: 7.5px; border-left-color: var(--brand); opacity: .55; }
+    .fn-edge .pill { order: 2; margin-top: 2px; padding: 5px 12px; font-size: 14px; background: var(--surf); border: 1.5px solid var(--brand); color: var(--brand-text); box-shadow: 0 4px 12px -6px rgba(2,41,196,.4); }
+    .fn-edge .out { order: 3; margin-top: 4px; }
+    .fn-edge .fn-plus { order: 1; position: absolute; top: 6px; }
+    .fn-edge.leak::before { background: var(--warn-dot); opacity: .9; }
+    .fn-edge.leak::after { border-left-color: var(--warn-dot); opacity: 1; }
+    .fn-edge.leak .pill { border-color: var(--warn-dot); background: var(--warn-soft); color: var(--warn); }
+    .fn-plus { width: 30px; height: 30px; border: 1.5px dashed var(--brand); color: var(--brand-text); }
+    /* Recusou → downsell */
+    .fn-down { padding: 10px 0; }
+    .fn-down .v { height: 22px; border-left: 2px dashed var(--ink-3); opacity: .5; }
+    .fn-down .lb { font-size: 12px; background: var(--surf); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; margin: 2px 0; }
+    .fn-add { height: 52px; border-radius: 16px; border: 1.5px dashed var(--line); background: var(--surf); font-size: 13px; }
+    .fn-first { border-radius: 18px; background: var(--surf); min-height: 220px; }
+    .fn-node.end .st { color: var(--side-text); }
+    .fn-legend { padding: 14px 24px 18px; background: var(--surf); border-top: 1px solid var(--line-2); border-radius: 0 0 var(--r-card) var(--r-card); }
+  }
   @media (max-width: 760px) {
     .fn-canvas { flex-direction: column; align-items: stretch; overflow-x: visible; padding: 16px; }
     .fn-col, .fn-first { width: 100%; }
@@ -113,12 +169,6 @@
     .fn-skel-gap { height: 40px; }
     .fn-skel-col { width: 100%; height: 160px; }
     .page-head .actions { margin-left: 0; width: 100%; }
-    /* Topo da camada Workspace no celular (seletor de cliente + busca não cabem em 390 px). Pedido para o shell no relatório. */
-    .v2-top { padding: 0 12px; gap: 8px; }
-    .v2-top .v2-crumb, .v2-top .v2-ws .muted, .v2-top .v2-search kbd { display: none; }
-    .v2-top .v2-ws { flex: 1; min-width: 0; }
-    .v2-top .v2-ws select { min-width: 0 !important; width: 100%; }
-    .v2-top .v2-search { flex: none; width: 36px; padding: 0 9px; font-size: 0; margin-left: 0; }
     .fn-camp { min-width: 0; max-width: none; flex: 1 1 100%; }
   }
 </style>
@@ -145,9 +195,7 @@
     <div class="card-h fn-bar">
       <h2>Caminho do comprador</h2>
       <span class="grow"></span>
-      <div class="seg" id="fn-period" role="tablist" aria-label="Período">
-        <button type="button" data-p="hoje">Hoje</button><button type="button" data-p="7d" class="on">7 dias</button><button type="button" data-p="30d">30 dias</button>
-      </div>
+      <div id="fn-period"></div>
       <button class="btn sm" type="button" id="fn-rules" disabled>Regras do funil</button>
       <button class="btn sm" type="button" id="fn-hist" disabled>Histórico</button>
     </div>
@@ -175,7 +223,6 @@
   var money = function (v) { return v2.brl(v, true); };
   var q = new URLSearchParams(location.search);
   S.campaign = +q.get('campaign') || 0;
-  if (['hoje', '7d', '30d'].indexOf(q.get('period')) >= 0) S.period = q.get('period');
 
   function offer(id) { var l = (S.d && S.d.offers) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function used() { var ids = []; S.def.steps.forEach(function (s) { [s.upsell, s.downsell, s.ab.upsell && s.ab.upsell.offer_id, s.ab.downsell && s.ab.downsell.offer_id].forEach(function (i) { if (i) ids.push(i); }); }); return ids; }
@@ -261,7 +308,7 @@
     h += edgeHtml(lastEdge, def.steps.length ? def.steps.length : null, true) +
       '<div class="fn-col"><div class="fn-node end' + (e.url ? ' link' : '') + '"' + (e.url ? ' data-open="' + esc(e.url) + '" role="link" tabindex="0"' : '') + '><div class="role">Fim do funil</div><div class="nm">' + esc(e.title) + '</div>' +
       '<div class="muted" style="font-size:12px;margin-top:6px">' + esc(e.detail) + '</div>' + (e.type === 'live' ? '<div class="fn-hl"><span class="st ok">Ao vivo agora</span></div>' : '') +
-      (e.url ? '<div style="font-size:12.5px;font-weight:600;margin-top:10px;color:var(--brand-text)">Ver a página</div>' : '') + '</div></div>';
+      (e.url ? '<div style="font-size:12.5px;font-weight:600;margin-top:10px;color:var(--accent)">Ver a página →</div>' : '') + '</div></div>';
     $('fn-canvas').innerHTML = h;
     if (S.sel) drawer();
   }
@@ -336,7 +383,7 @@
     }
     if ($('fn-abend')) $('fn-abend').onclick = function () { s.ab[sel.role] = null; S.sel.v = 'a'; changed(); };
     if ($('fn-win')) $('fn-win').onclick = function () {
-      flush().then(function () { return v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'use_winner', step: sel.step, role: sel.role, period: S.period } }); })
+      flush().then(function () { return v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'use_winner', step: sel.step, role: sel.role, period: S.period, month: S.f.month, from: S.f.from, to: S.f.to } }); })
         .then(function (r) { v2.toast(r.message); S.sel.v = 'a'; return load(); }).catch(function (e) { v2.toast(e.message); });
     };
   }
@@ -377,7 +424,7 @@
 
   /* ───── Carregar ───── */
   function load() {
-    var u = API + '?ws=' + S.ws + '&period=' + S.period + (S.campaign ? '&campaign=' + S.campaign : '');
+    var u = API + '?ws=' + S.ws + S.f.query() + (S.campaign ? '&campaign=' + S.campaign : '');
     return v2.api(u).then(function (d) {
       if (!d.campaign) {
         $('fn-sub').textContent = 'Este cliente ainda não tem campanha';
@@ -386,7 +433,7 @@
         return;
       }
       S.d = d; S.def = JSON.parse(JSON.stringify(d.definition)); S.dirty = false; S.campaign = d.campaign.id;
-      var url = new URL(location.href); url.searchParams.set('ws', S.ws); url.searchParams.set('campaign', S.campaign); url.searchParams.set('period', S.period); history.replaceState(null, '', url);
+      var url = new URL(location.href); url.searchParams.set('ws', S.ws); url.searchParams.set('campaign', S.campaign); history.replaceState(null, '', url);
       render();
     }).catch(function (e) {
       $('fn-canvas').innerHTML = '<div class="empty" style="width:100%"><b>Não foi possível carregar o funil</b>' + esc(e.message) + '</div>';
@@ -450,15 +497,11 @@
 
   v2.ready(async function () {
     S.ws = await v2.ws();
-    document.querySelectorAll('#fn-period button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === S.period); });
+    S.f = v2.filter($('fn-period'), { presets: ['hoje', '7d', '30d', '90d'], def: '7d', onChange: function (f) { S.period = f.period; flush().then(load); } });
+    S.period = S.f.period;
     await load();
 
     $('fn-camp').onchange = function () { S.campaign = +this.value; closeDrawer(); load(); };
-    $('fn-period').onclick = function (e) {
-      var b = e.target.closest('[data-p]'); if (!b) return;
-      S.period = b.dataset.p; this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      flush().then(load);
-    };
     $('fn-on').onclick = function () {
       var on = this.getAttribute('aria-checked') !== 'true', btn = this; btn.disabled = true;
       v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'toggle', is_active: on } })

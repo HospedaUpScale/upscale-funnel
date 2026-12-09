@@ -68,7 +68,7 @@
       '<section class="card"><div class="card-h"><h2>Páginas</h2></div>' +
         '<div class="es-filters"><button class="chip on" data-f="all">Todas</button><button class="chip" data-f="bad">Com problema</button><button class="chip" data-f="none">Sem checagem</button><button class="chip" data-f="draft">Mudanças não publicadas</button>' +
         '<input class="input" type="search" placeholder="Buscar página" aria-label="Buscar página" id="es-term"></div>' +
-        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Página</th><th>Campanha</th><th>Modelo</th><th>Situação</th><th>Última checagem</th><th class="r"></th></tr></thead><tbody id="es-rows"></tbody></table></div>' +
+        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Página</th><th>Modelo</th><th>Situação</th><th>Última checagem</th><th class="r"></th></tr></thead><tbody id="es-rows"></tbody></table></div>' +
       '</section>';
     function paint() {
       var rows = offers.filter(function (o) {
@@ -79,18 +79,30 @@
         return true;
       });
       var tb = $('#es-rows');
-      if (!offers.length) { tb.innerHTML = '<tr><td colspan="6"><div class="empty"><b>Nenhuma página ainda</b>Crie a página da oferta em Campanhas, no <a href="/hub/?ui=novo">painel antigo</a>, e volte aqui para conferir nos celulares.</div></td></tr>'; return; }
-      if (!rows.length) { tb.innerHTML = '<tr><td colspan="6"><div class="empty"><b>Nada encontrado</b>Mude o filtro ou a busca.</div></td></tr>'; return; }
-      tb.innerHTML = rows.map(function (o) {
+      if (!offers.length) { tb.innerHTML = '<tr><td colspan="5"><div class="empty"><b>Nenhuma página ainda</b>Quando a primeira página de oferta deste cliente for criada, ela aparece aqui para conferir nos 6 celulares.</div></td></tr>'; return; }
+      if (!rows.length) { tb.innerHTML = '<tr><td colspan="5"><div class="empty"><b>Nada encontrado</b>Mude o filtro ou a busca.</div></td></tr>'; return; }
+      var groups = {}, order = [];
+      rows.forEach(function (o) { var k = o.campaign || ''; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(o); });
+      order.sort(function (a, b) { return (a === '') - (b === '') || groups[b].length - groups[a].length; });
+      tb.innerHTML = order.map(function (k) {
+        var g = groups[k].slice().sort(function (a, b) { return (b.is_published ? 1 : 0) - (a.is_published ? 1 : 0); }), open = OPEN[k] || term || filter !== 'all', lim = open ? g.length : 6;
+        var liveN = g.filter(function (o) { return o.is_published; }).length;
+        return '<tr class="es-grp"><td colspan="5"><b>' + (k ? esc(k) : 'Páginas sem campanha') + '</b><span>' + g.length + (g.length === 1 ? ' página' : ' páginas') + ' · ' + liveN + ' no ar</span></td></tr>' +
+          g.slice(0, lim).map(row).join('') +
+          (g.length > lim ? '<tr class="es-more"><td colspan="5"><button class="btn sm" type="button" data-open="' + esc(k) + '">Ver mais ' + (g.length - lim) + ' páginas</button></td></tr>' : '');
+      }).join('');
+      tb.querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { OPEN[b.dataset.open] = true; paint(); }; });
+    }
+    var OPEN = {};
+    function row(o) {
         var c = o.check;
         var chk = c ? stTag(c.status, c.status === 'ok' ? 'Tudo certo' : (c.bad ? c.bad + ' com problema' : c.att + ' pedem atenção')) +
           '<span class="es-when">' + esc(ago(c.checked_at)) + (c.current ? '' : ' · <span class="warn">rascunho mudou depois</span>') + '</span>' : '<span class="st">Sem checagem</span>';
         var sit = (o.is_published ? '<span class="tag ok">No ar</span>' : '<span class="tag info">Rascunho</span>') + (o.unpublished_changes && o.is_published ? ' <span class="tag att">Mudanças não publicadas</span>' : '');
         return '<tr><td><div class="who"><i>' + esc((o.title || '?').charAt(0).toUpperCase()) + '</i><div>' + esc(o.title) + '<small>' + (o.slug ? '/o/' + esc(o.slug) : 'sem endereço') + (o.role === 'downsell' ? ' · downsell' : '') + '</small></div></div></td>' +
-          '<td>' + (o.campaign ? esc(o.campaign) : '<span class="muted">—</span>') + '</td><td><span class="es-layout">' + esc(LAYOUT_LABEL[o.layout] || o.layout) + '</span></td>' +
+          '<td><span class="es-layout">' + esc(LAYOUT_LABEL[o.layout] || o.layout) + '</span></td>' +
           '<td>' + sit + '</td><td>' + chk + '</td>' +
           '<td class="r"><a class="btn sm" href="/hub/v2/estudio.html?ws=' + ws + '&offer_id=' + o.id + '">Editar</a></td></tr>';
-      }).join('');
     }
     $$('.es-filters .chip').forEach(function (b) { b.addEventListener('click', function () { $$('.es-filters .chip').forEach(function (x) { x.classList.toggle('on', x === b); }); filter = b.dataset.f; paint(); }); });
     $('#es-term').addEventListener('input', function (e) { term = e.target.value.trim().toLowerCase(); paint(); });
