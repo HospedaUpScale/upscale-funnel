@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .lv-tabs { align-self: flex-start; }
+  .lv-camp { height: 34px; border-radius: 999px; min-width: 200px; max-width: 100%; }
+  .lv-top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr); }
+  .lv-top > div { padding: 18px 20px; min-width: 0; }
+  .lv-top > div + div { border-left: 1px solid var(--line-2); }
+  .lv-status { display: flex; align-items: center; gap: 16px; }
+  .lv-status b { display: block; font-family: var(--f-display); font-size: 22px; letter-spacing: -0.01em; }
+  .lv-status > div > span { display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .lv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); margin-right: 8px; vertical-align: 2px; }
+  .lv-on .lv-dot { background: var(--neg-dot); box-shadow: 0 0 0 0 var(--neg-dot); animation: lvp 1.5s infinite; }
+  @keyframes lvp { 70% { box-shadow: 0 0 0 9px transparent; } }
+  .lv-sw { position: relative; flex: none; width: 76px; height: 44px; border-radius: 999px; border: 0; background: var(--chip); cursor: pointer; transition: background .2s var(--ease); }
+  .lv-sw::after { content: ''; position: absolute; top: 4px; left: 4px; width: 36px; height: 36px; border-radius: 50%; background: var(--surf); box-shadow: 0 2px 6px rgba(5,21,63,.25); transition: transform .25s cubic-bezier(.3,1.4,.5,1); }
+  .lv-on .lv-sw { background: var(--neg-dot); }
+  .lv-on .lv-sw::after { transform: translateX(32px); }
+  .lv-link { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lv-link .input { flex: 1 1 200px; min-width: 0; font-family: var(--f-num); font-size: 12.5px; }
+  .lv-lbl { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-bottom: 8px; }
+  .lv-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .lv-kpis .val { font-size: 26px; }
+  .lv-now { padding: 4px 20px 20px; }
+  .lv-now h3 { margin: 8px 0 2px; font-family: var(--f-display); font-size: 24px; letter-spacing: -0.01em; }
+  .lv-clock { font-family: var(--f-num); font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+  .lv-clock.urg { color: var(--neg); }
+  .lv-now-g { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; }
+  .lv-now-g > div:first-child { flex: 1 1 220px; min-width: 0; }
+  .lv-now-a { display: flex; gap: 8px; flex-wrap: wrap; }
+  .lv-trk { height: 6px; border-radius: 9px; background: var(--chip); overflow: hidden; margin: 16px 0; }
+  .lv-trk i { display: block; height: 100%; background: var(--brand); transform-origin: left; transition: transform 1s linear; }
+  .lv-mini { display: flex; gap: 24px; flex-wrap: wrap; }
+  .lv-mini div { font-size: 12px; color: var(--ink-3); }
+  .lv-mini b { display: block; font-family: var(--f-num); font-size: 20px; color: var(--ink); font-weight: 600; }
+  .lv-q { display: flex; flex-direction: column; }
+  .lv-o { display: flex; gap: 12px; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line-2); background: var(--surf); }
+  .lv-o.drag { position: relative; z-index: 3; box-shadow: 0 16px 40px -16px rgba(5,21,63,.45); border-radius: 12px; }
+  .lv-o.ph { opacity: .35; }
+  .lv-o.air { background: var(--brand-soft); }
+  .lv-grip { flex: none; width: 24px; height: 40px; display: grid; place-items: center; color: var(--ink-3); cursor: grab; touch-action: none; border: 0; background: none; }
+  .lv-o .bd { flex: 1; min-width: 0; }
+  .lv-o .t { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lv-o .d { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .lv-o .acts { display: flex; gap: 6px; align-items: center; flex: none; }
+  .lv-o select { height: 38px; border-radius: 999px; padding: 0 8px; width: 84px; }
+  .lv-ib { width: 34px; height: 34px; }
+  .lv-launch { min-width: 132px; }
+  .lv-feed { max-height: 460px; overflow: auto; }
+  .lv-feed .ic { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--accent); color: #05153F; }
+  .lv-new { animation: lvin .5s var(--ease); }
+  @keyframes lvin { from { background: var(--pos-soft); } }
+  .lv-sch { display: flex; gap: 12px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line-2); }
+  .lv-sch .m { flex: none; width: 58px; height: 40px; border-radius: 10px; background: var(--chip); display: grid; place-items: center; font-family: var(--f-num); font-weight: 600; font-size: 14px; }
+  .lv-sch.done .m { background: var(--pos-soft); color: var(--pos); }
+  .lv-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .lv-form .full { grid-column: 1 / -1; }
+  .lv-qr { display: grid; place-items: center; gap: 12px; text-align: center; }
+  .lv-qr svg { width: 240px; height: 240px; color: #05153F; background: #fff; border-radius: 16px; padding: 8px; }
+  .lv-chart { position: relative; padding: 8px 20px 18px; }
+  .lv-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .lv-chart .bar { fill: var(--brand); }
+  .lv-chart .bar:hover, .lv-chart .bar.hl { fill: var(--brand-hover); }
+  .lv-chart .ax { fill: var(--ink-3); font-size: 11px; font-family: var(--f-num); }
+  .lv-chart .gl { stroke: var(--line-2); stroke-dasharray: 3 4; }
+  .lv-tip { position: absolute; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: var(--ink); color: var(--surf); font-size: 12px; white-space: nowrap; transform: translate(-50%, -110%); }
+  .lv-skel { height: 64px; margin: 12px 20px; }
+  .lv-back { display: inline-flex; align-items: center; gap: 6px; }
+  @media (max-width: 1100px) { .lv-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lv-kpis .kpi:nth-child(3) { border-right: 0; } }
+  @media (max-width: 760px) {
+    .lv-top { grid-template-columns: 1fr; }
+    .lv-top > div + div { border-left: 0; border-top: 1px solid var(--line-2); }
+    .lv-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lv-kpis .kpi { border-right: 1px solid var(--line-2) !important; border-bottom: 1px solid var(--line-2); padding: 14px 16px; }
+    .lv-kpis .kpi:nth-child(2n) { border-right: 0 !important; }
+    .lv-kpis .kpi.hero { grid-column: 1 / -1; border-radius: var(--r-card) var(--r-card) 0 0; border-right: 0 !important; }
+    .lv-o { flex-wrap: wrap; padding: 14px 16px; }
+    .lv-o .acts { width: 100%; }
+    .lv-o .acts select { width: 96px; height: 56px; }
+    .lv-launch { flex: 1; height: 56px; font-size: 16px; }
+    .lv-now-a { flex: 1 1 100%; }
+    .lv-now-a .btn { flex: 1; height: 52px; }
+    .lv-form { grid-template-columns: 1fr; }
+    .page-head .actions { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body data-page="live" data-title="Live" data-scope="workspace" data-crumb="Workspace do cliente">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Live</h1><p id="lv-sub">Sala de controle da live do cliente</p></div>
+    <div class="actions">
+      <select class="input lv-camp" id="lv-camp" aria-label="Campanha" hidden></select>
+      <a class="btn" id="lv-open" target="_blank" rel="noopener" hidden>Abrir como comprador</a>
+    </div>
+  </div>
+  <div class="seg lv-tabs" role="tablist" aria-label="Seções da live">
+    <button type="button" class="on" data-tab="ctl" role="tab">Sala de controle</button>
+    <button type="button" data-tab="hist" role="tab">Lives anteriores</button>
+  </div>
+  <div id="lv-root"><section class="card"><div class="skel lv-skel"></div><div class="skel lv-skel"></div><div class="skel lv-skel"></div></section></div>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(async function () {
+  'use strict';
+  var root = document.getElementById('lv-root'), esc = v2.esc;
+  var S = { ws: await v2.ws(), camp: +new URLSearchParams(location.search).get('campaign') || 0, d: null, skew: 0, tab: 'ctl', timer: null, clock: null, sig: {}, dragging: false, seenFeed: null, busy: false, report: null };
+  var API = '/api/admin/v2/live.php';
+
+  function q(extra) { return API + '?workspace_id=' + S.ws + (S.camp ? '&campaign_id=' + S.camp : '') + (extra || ''); }
+  function post(action, body) {
+    return v2.api(API, { method: 'POST', body: Object.assign({ action: action, workspace_id: S.ws, campaign_id: S.camp }, body || {}) })
+      .then(function (d) { apply(d); if (d.message) v2.toast(d.message); return d; })
+      .catch(function (e) { v2.toast(e.message); throw e; });
+  }
+  function mmss(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + ('0' + m).slice(-2) : ('0' + m).slice(-2)) + ':' + ('0' + x).slice(-2); }
+  function dur(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? h + ' h ' + m + ' min' : m + ' min'; }
+  function now() { return Date.now() / 1000 + S.skew; }
+  function when(t) { var d = now() - t; return d < 60 ? 'agora' : d < 3600 ? 'há ' + Math.floor(d / 60) + ' min' : v2.date(new Date(t * 1000).toISOString(), true); }
+  function resumo(o) { return o.mode === 'qty' ? v2.brl(o.unit_price, true) + ' por número · ' + v2.int(o.min) + ' a ' + v2.int(o.max) : '+' + v2.int(o.quotas) + ' números · ' + v2.brl(o.price, true); }
+  var I = {
+    grip: '<svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="1.6"/><circle cx="10" cy="4" r="1.6"/><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="4" cy="16" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>',
+    edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+    copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
+    del: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+  };
+
+  /* ── dados ─────────────────────────────────────────── */
+  function load() {
+    if (S.tab !== 'ctl' || document.hidden) return Promise.resolve();
+    return v2.api(q()).then(apply).catch(function (e) { if (!S.d) root.innerHTML = '<section class="card"><div class="empty"><b>Não foi possível abrir a live</b>' + esc(e.message) + '</div></section>'; });
+  }
+  function apply(d) {
+    if (!d || d.room === undefined) return;
+    S.d = d; S.skew = (d.server_time || Date.now() / 1000) - Date.now() / 1000;
+    if (d.campaign_id && S.camp !== d.campaign_id) { S.camp = d.campaign_id; var u = new URL(location.href); u.searchParams.set('campaign', S.camp); history.replaceState(null, '', u); }
+    campaigns(d);
+    if (!d.room) { root.innerHTML = '<section class="card"><div class="empty"><b>Este cliente ainda não tem campanha</b>Crie uma campanha no painel para montar a sala da live.</div></section>'; return; }
+    if (d.report) { S.report = d.report; }
+    if (S.tab === 'ctl') render(d);
+  }
+  function campaigns(d) {
+    var sel = document.getElementById('lv-camp'), list = d.campaigns || [];
+    sel.hidden = list.length < 2;
+    var h = list.map(function (c) { return '<option value="' + c.id + '"' + (c.id === d.campaign_id ? ' selected' : '') + '>' + esc(c.title) + '</option>'; }).join('');
+    if (sel.dataset.h !== h) { sel.innerHTML = h; sel.dataset.h = h; }
+    var open = document.getElementById('lv-open');
+    if (d.room) { open.hidden = false; open.href = d.room.public_url; }
+    var c = list.filter(function (x) { return x.id === d.campaign_id; })[0];
+    document.getElementById('lv-sub').textContent = c ? 'Campanha: ' + c.title : 'Sala de controle da live do cliente';
+  }
+  document.getElementById('lv-camp').addEventListener('change', function () { S.camp = +this.value; S.d = null; S.sig = {}; S.seenFeed = null; root.innerHTML = skel(); load(); });
+  function skel() { return '<section class="card"><div class="skel lv-skel"></div><div class="skel lv-skel"></div></section>'; }
+
+  /* ── sala de controle ───────────────────────────────── */
+  function render(d) {
+    if (!root.querySelector('#lv-ctl')) {
+      root.innerHTML =
+        '<div id="lv-ctl" style="display:flex;flex-direction:column;gap:20px">' +
+        '<div id="lv-rep"></div>' +
+        '<section class="card lv-top" id="lv-top"></section>' +
+        '<section class="card kpis lv-kpis" id="lv-kpis"></section>' +
+        '<div class="row"><div class="grow" style="display:flex;flex-direction:column;gap:20px">' +
+          '<section class="card" id="lv-now"></section>' +
+          '<section class="card"><div class="card-h"><h2>Ofertas preparadas</h2><span class="muted" style="font-size:12.5px">arraste para mudar a ordem</span><button class="btn sm pri more" type="button" data-a="new">Nova oferta</button></div><div class="lv-q" id="lv-q"></div></section>' +
+          '<section class="card"><div class="card-h"><h2>Roteiro da live</h2><span class="muted" style="font-size:12.5px">opcional</span><button class="btn sm more" type="button" data-a="sch-new">Agendar oferta</button></div><div id="lv-sch"></div></section>' +
+        '</div><div class="side">' +
+          '<section class="card"><div class="card-h"><h2>Acontecendo agora</h2><span class="st info" id="lv-feed-n" style="margin-left:auto"></span></div><div class="list lv-feed" id="lv-feed"></div></section>' +
+          '<section class="card" id="lv-cfg"></section>' +
+        '</div></div></div>';
+      S.sig = {};
+    }
+    part('top', top(d)); part('kpis', kpis(d.live, d.room.is_live)); part('now', nowCard(d));
+    if (!S.dragging) part('q', queue(d));
+    part('sch', schedule(d)); feed(d); part('cfg', cfg(d), true); part('rep', reportBanner());
+    tickClock();
+  }
+  // Só reescreve um bloco quando o conteúdo mudou (não atrapalha quem está digitando ou arrastando)
+  function part(id, html, once) {
+    var el = document.getElementById(id === 'rep' ? 'lv-rep' : 'lv-' + id); if (!el) return;
+    if (once && S.sig[id] && S.sig[id + 'camp'] === S.camp) return;
+    if (S.sig[id] === html) return;
+    S.sig[id] = html; S.sig[id + 'camp'] = S.camp; el.innerHTML = html;
+  }
+
+  function top(d) {
+    var r = d.room, on = r.is_live, l = d.live;
+    return '<div class="lv-status ' + (on ? 'lv-on' : '') + '"><button type="button" class="lv-sw" data-a="live" role="switch" aria-checked="' + on + '" aria-label="' + (on ? 'Encerrar a live' : 'Entrar ao vivo') + '"></button>' +
+      '<div><b><span class="lv-dot"></span>' + (on ? 'AO VIVO' : 'Fora do ar') + '</b><span>' + (on ? 'No ar há ' + dur(now() - (l.started_at || now())) + '. Quem pagar o Pix cai na sala.' : 'Ligue quando começar a live. Desligada, as vendas seguem o fluxo normal.') + '</span></div></div>' +
+      '<div><div class="lv-lbl">Link da sala</div><div class="lv-link"><input class="input" readonly value="' + esc(r.url) + '" aria-label="Link da sala" id="lv-url"><button class="btn sm" type="button" data-a="copy">Copiar</button><button class="btn sm" type="button" data-a="qr">QR Code</button></div></div>';
+  }
+  function kpis(l, on) {
+    var k = function (lbl, val, sub, hero) { return '<div class="kpi' + (hero ? ' hero' : '') + '"><div class="lbl">' + lbl + '</div><div class="val">' + val + '</div><div class="sub">' + sub + '</div></div>'; };
+    return k('Vendido na live', v2.brl(l.sold), on || l.session_id ? (l.minutes ? 'em ' + dur(l.minutes * 60) : 'começou agora') : 'ligue o ao vivo para contar', true) +
+      k('Pessoas na sala agora', v2.int(l.viewers), 'pico de ' + v2.int(l.peak)) +
+      k('Pedidos', v2.int(l.orders), v2.int(l.pix) + ' Pix gerados') +
+      k('Conversão da sala', v2.pct(l.conversion), 'de ' + v2.int(l.unique) + ' pessoas') +
+      k('R$ por minuto', v2.brl(l.per_minute, true), 'últimos 5 min: ' + v2.brl(l.per_minute_5, true));
+  }
+  function nowCard(d) {
+    var c = d.current;
+    if (!c) return '<div class="card-h"><h2>Oferta no ar</h2></div><div class="empty"><b>Nenhuma oferta no ar</b>' + (d.offers.length ? 'Toque em "Lançar agora" numa oferta da fila: ela aparece para todo mundo na sala em até 3 segundos.' : 'Prepare uma oferta abaixo para lançar durante a live.') + '</div>';
+    var total = Math.max(60, (c.ends_at - (c.launched_at || c.ends_at - c.duration_min * 60)));
+    return '<div class="card-h"><h2>Oferta no ar</h2><span class="tag ' + (c.source === 'schedule' ? 'info' : 'ok') + '" style="margin-left:auto">' + (c.source === 'schedule' ? 'Pelo roteiro' : 'Lançada agora') + '</span></div>' +
+      '<div class="lv-now"><div class="lv-now-g"><div><span class="tag info">' + esc(c.badge) + '</span><h3>' + esc(c.title) + '</h3><div class="muted" style="font-size:13px">' + esc(resumo(c)) + '</div></div>' +
+      '<div style="text-align:right"><div class="muted" style="font-size:12px">termina em</div><div class="lv-clock" id="lv-clock" data-end="' + c.ends_at + '" data-total="' + total + '">--:--</div></div></div>' +
+      '<div class="lv-trk"><i id="lv-trk"></i></div>' +
+      '<div class="lv-now-g"><div class="lv-mini"><div><b>' + v2.int(c.sold_count) + '</b>pedidos pagos</div><div><b>' + v2.brl(c.revenue) + '</b>vendido nesta oferta</div><div><b>' + v2.int(c.quotas) + '</b>números</div><div><b>' + v2.int(c.pix) + '</b>Pix gerados</div></div>' +
+      '<div class="lv-now-a"><button class="btn" type="button" data-a="plus" data-id="' + c.id + '">+5 min</button><button class="btn danger" type="button" data-a="end">Encerrar</button></div></div></div>';
+  }
+  function queue(d) {
+    if (!d.offers.length) return '<div class="empty"><b>Nenhuma oferta preparada</b>Crie as ofertas antes da live (ex.: Horário premiado, Números em dobro) e lance com um toque.</div>';
+    var air = d.current ? d.current.id : 0;
+    return d.offers.map(function (o) {
+      var opts = [3, 5, 10, 15, 20, 30].concat(o.duration_min).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
+      return '<div class="lv-o' + (o.id === air ? ' air' : '') + '" data-id="' + o.id + '"><button type="button" class="lv-grip" aria-label="Arrastar para reordenar">' + I.grip + '</button>' +
+        '<div class="bd"><div class="t">' + esc(o.title) + '</div><div class="d">' + esc(resumo(o)) + (o.mode === 'qty' && o.packages.length ? ' · pacotes ' + o.packages.map(v2.int).join(', ') : '') + '</div>' +
+        '<div class="d">' + (o.stats.paid ? v2.int(o.stats.paid) + ' vendas · ' + v2.brl(o.stats.revenue) + ' no total' : 'Ainda sem vendas') + (o.launched_now ? ' · lançada ' + o.launched_now + 'x nesta live' : '') + '</div></div>' +
+        '<div class="acts"><button class="icon-btn lv-ib" type="button" data-a="edit" data-id="' + o.id + '" aria-label="Editar">' + I.edit + '</button><button class="icon-btn lv-ib" type="button" data-a="dup" data-id="' + o.id + '" aria-label="Duplicar">' + I.copy + '</button><button class="icon-btn lv-ib" type="button" data-a="del" data-id="' + o.id + '" aria-label="Remover">' + I.del + '</button>' +
+        '<select class="input" data-dur="' + o.id + '" aria-label="Duração">' + opts.map(function (m) { return '<option value="' + m + '"' + (m === o.duration_min ? ' selected' : '') + '>' + m + ' min</option>'; }).join('') + '</select>' +
+        '<button class="btn pri lv-launch" type="button" data-a="launch" data-id="' + o.id + '">' + (o.id === air ? 'Relançar' : 'Lançar agora') + '</button></div></div>';
+    }).join('');
+  }
+  function schedule(d) {
+    if (!d.schedule.length) return '<div class="empty" style="padding:24px 20px"><b>Sem roteiro</b>Agende ofertas por minuto da live (ex.: aos 15 min entra o Horário premiado). Elas entram no ar sozinhas, mesmo com o painel fechado.</div>';
+    var st = d.live.started_at;
+    return d.schedule.map(function (s) {
+      var info = s.done ? 'Já entrou nesta live' : (d.room.is_live && st ? 'entra em ' + mmss(st + s.at_minute * 60 - now()) : 'conta a partir de quando a live começar');
+      return '<div class="lv-sch' + (s.done ? ' done' : '') + '"><span class="m">' + s.at_minute + "'" + '</span><div style="flex:1;min-width:0"><div style="font-weight:600">' + esc(s.offer_title || 'Oferta removida') + '</div><div class="muted" style="font-size:12.5px">' + s.duration_min + ' min no ar · ' + info + '</div></div>' +
+        '<button class="icon-btn lv-ib" type="button" data-a="sch-edit" data-id="' + s.id + '" aria-label="Editar">' + I.edit + '</button><button class="icon-btn lv-ib" type="button" data-a="sch-del" data-id="' + s.id + '" aria-label="Remover">' + I.del + '</button></div>';
+    }).join('') + '<p class="muted" style="font-size:12px;padding:10px 20px 16px;margin:0;border-top:1px solid var(--line-2)">O minuto conta a partir de quando você liga o "ao vivo". Cada item entra uma vez por live.</p>';
+  }
+  function feed(d) {
+    var el = document.getElementById('lv-feed'), f = d.feed || [];
+    document.getElementById('lv-feed-n').textContent = d.room.is_live ? 'ao vivo' : '';
+    var key = function (x) { return x.name + x.at + x.amount; };
+    var old = S.seenFeed || {}; S.seenFeed = {};
+    if (!f.length) { el.innerHTML = '<div class="empty" style="display:block;border:0"><b>Nenhuma compra ainda</b>As compras da live aparecem aqui na hora.</div>'; return; }
+    el.innerHTML = f.map(function (x) {
+      var k = key(x), isNew = Object.keys(old).length && !old[k]; S.seenFeed[k] = 1;
+      return '<div class="' + (isNew ? 'lv-new' : '') + '"><span class="ic">' + esc(x.name.charAt(0)) + '</span><div><div class="t">' + esc(x.name) + ' comprou ' + (x.quotas ? v2.int(x.quotas) + ' números' : '') + '</div><div class="d num">' + v2.brl(x.amount, true) + '</div></div><span class="when">' + when(x.at) + '</span></div>';
+    }).join('');
+  }
+  function cfg(d) {
+    var r = d.room;
+    return '<div class="card-h"><h2>Configurações da sala</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px">' +
+      '<label class="field">Nome da live<input id="cf-title" maxlength="160" value="' + esc(r.title) + '"></label>' +
+      '<label class="field">Vídeo: link da live do YouTube, código da VTurb ou link do player<textarea id="cf-video" rows="3" placeholder="https://www.youtube.com/live/...">' + esc(r.video) + '</textarea></label>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">Enviar vídeo MP4<input type="file" id="cf-file" accept="video/mp4,video/webm,video/quicktime" hidden></label><button class="btn sm pri" type="button" data-a="save-room">Salvar sala</button></div>' +
+      '<div class="muted" style="font-size:12px" id="cf-hint">' + (r.video_type === 'mp4' ? 'Vídeo enviado: toca na sala com som no primeiro toque do comprador.' : 'A live do Instagram não pode ser colocada dentro de outro site; use a do YouTube.') + '</div></div>';
+  }
+
+  var tickClock = function () {
+    var el = document.getElementById('lv-clock'); if (!el) return;
+    var falta = +el.dataset.end - now();
+    el.textContent = mmss(falta); el.classList.toggle('urg', falta <= 60);
+    var t = document.getElementById('lv-trk'); if (t) t.style.transform = 'scaleX(' + Math.max(0, Math.min(1, falta / +el.dataset.total)) + ')';
+    if (falta <= 0 && !S.busy) { S.busy = true; load().then(function () { S.busy = false; }); }
+  };
+
+  /* ── formulários ───────────────────────────────────── */
+  function offerForm(o) {
+    var n = !o;
+    o = o || { title: 'Horário premiado', badge: 'Horário premiado', subtitle: '', mode: 'fixed', price: 20, quotas: 100, unit_price: 0.5, min: 10, max: 1000, packages: [10, 50, 100, 200], highlight: 50, duration_min: 10, cta: 'Comprar no Pix', color: '#9FE870' };
+    var f = function (id, lbl, val, attr, cls) { return '<label class="field ' + (cls || '') + '">' + lbl + '<input id="' + id + '" value="' + esc(val) + '" ' + (attr || '') + '></label>'; };
+    v2.modal({
+      title: n ? 'Nova oferta da live' : 'Editar oferta',
+      ok: 'Salvar oferta',
+      body: '<div class="lv-form">' + f('of-title', 'Nome da oferta', o.title, 'maxlength="150"', 'full') + f('of-badge', 'Selo', o.badge, 'maxlength="40"') + f('of-sub', 'Frase de apoio', o.subtitle || '', 'maxlength="200" placeholder="Só enquanto a live estiver no ar"') +
+        '<div class="field full">Como vende<div class="seg" id="of-mode"><button type="button" data-m="fixed"' + (o.mode === 'fixed' ? ' class="on"' : '') + '>Preço único</button><button type="button" data-m="qty"' + (o.mode === 'qty' ? ' class="on"' : '') + '>Quantidade livre</button></div></div>' +
+        '<div class="lv-form full" id="of-fixed" style="margin:0">' + f('of-price', 'Preço (R$)', o.price, 'type="number" min="0.01" step="0.01" inputmode="decimal"') + f('of-quotas', 'Números que dá', o.quotas, 'type="number" min="1" inputmode="numeric"') + '</div>' +
+        '<div class="lv-form full" id="of-qty" style="margin:0">' + f('of-unit', 'Preço por número (R$)', o.unit_price, 'type="number" min="0.01" step="0.01" inputmode="decimal"') + f('of-hl', 'Pacote em destaque', o.highlight || '', 'type="number" inputmode="numeric"') + f('of-min', 'Mínimo', o.min, 'type="number" min="1" inputmode="numeric"') + f('of-max', 'Máximo', o.max, 'type="number" min="1" inputmode="numeric"') + f('of-pk', 'Pacotes (até 6, separados por vírgula)', (o.packages || []).join(', '), 'inputmode="numeric"', 'full') + '</div>' +
+        f('of-dur', 'Tempo no ar (min)', o.duration_min, 'type="number" min="1" max="180" inputmode="numeric"') + f('of-cta', 'Texto do botão', o.cta, 'maxlength="40"') +
+        '<label class="field">Cor do botão<input id="of-color" type="color" value="' + esc(/^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#9FE870') + '" style="padding:4px;height:40px"></label></div>',
+      onOk: function (m) {
+        var g = function (id) { return m.querySelector('#' + id).value; };
+        var mode = m.querySelector('#of-mode .on').dataset.m;
+        return post('save_offer', { offer_id: n ? undefined : o.id, title: g('of-title'), badge: g('of-badge'), subtitle: g('of-sub'), mode: mode, price: +g('of-price'), quotas: +g('of-quotas'),
+          unit_price: +g('of-unit'), min: +g('of-min'), max: +g('of-max'), packages: g('of-pk').split(/[^0-9]+/).filter(Boolean).map(Number), highlight: +g('of-hl') || 0,
+          duration_min: +g('of-dur'), cta: g('of-cta'), color: g('of-color') }).then(function () { S.sig.q = ''; return true; }, function () { return false; });
+      }
+    });
+    var m = document.querySelector('.scrim');
+    var sync = function () { var md = m.querySelector('#of-mode .on').dataset.m; m.querySelector('#of-fixed').style.display = md === 'fixed' ? '' : 'none'; m.querySelector('#of-qty').style.display = md === 'qty' ? '' : 'none'; };
+    m.querySelector('#of-mode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); sync(); });
+    sync();
+  }
+  function schForm(s) {
+    var offers = S.d.offers;
+    if (!offers.length) { v2.toast('Prepare uma oferta antes de montar o roteiro.'); return; }
+    s = s || { offer_id: offers[0].id, at_minute: 15, duration_min: offers[0].duration_min };
+    v2.modal({
+      title: s.id ? 'Editar item do roteiro' : 'Agendar oferta no roteiro',
+      ok: 'Salvar',
+      body: '<p class="muted" style="margin:0 0 4px;font-size:13px">A oferta entra no ar sozinha no minuto escolhido, contando de quando você liga o "ao vivo".</p><div class="lv-form">' +
+        '<label class="field full">Oferta<select id="sc-o">' + offers.map(function (o) { return '<option value="' + o.id + '"' + (o.id === s.offer_id ? ' selected' : '') + '>' + esc(o.title) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field">Entra no minuto<input id="sc-m" type="number" min="0" max="720" inputmode="numeric" value="' + s.at_minute + '"></label>' +
+        '<label class="field">Fica no ar (min)<input id="sc-d" type="number" min="1" max="180" inputmode="numeric" value="' + s.duration_min + '"></label></div>',
+      onOk: function (m) {
+        return post('schedule_save', { id: s.id, offer_id: +m.querySelector('#sc-o').value, at_minute: +m.querySelector('#sc-m').value, duration_min: +m.querySelector('#sc-d').value })
+          .then(function () { return true; }, function () { return false; });
+      }
+    });
+  }
+  function confirmBox(title, text, ok, fn) { v2.modal({ title: title, body: '<p class="muted" style="margin:6px 0 0">' + text + '</p>', ok: ok, onOk: function () { return fn().then(function () { return true; }, function () { return false; }); } }); }
+
+  /* ── ações ─────────────────────────────────────────── */
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b || !S.d) return;
+    var a = b.dataset.a, id = +b.dataset.id || 0, d = S.d;
+    var off = function () { return d.offers.filter(function (o) { return o.id === id; })[0]; };
+    if (a === 'live') {
+      if (d.room.is_live) confirmBox('Encerrar a live?', 'A oferta no ar sai da tela, quem comprar volta ao fluxo normal e o relatório desta live fica pronto.', 'Encerrar a live', function () { return post('set_live', { is_live: false }); });
+      else post('set_live', { is_live: true }).then(function () { S.report = null; part('rep', ''); });
+    }
+    if (a === 'launch') {
+      var sel = root.querySelector('[data-dur="' + id + '"]'); b.disabled = true; b.textContent = 'Lançando…';
+      post('launch', { offer_id: id, duration_min: sel ? +sel.value : undefined }).finally(function () { S.sig.q = ''; render(S.d); });
+    }
+    if (a === 'plus') { var el = document.getElementById('lv-clock'); post('launch', { offer_id: id, duration_min: Math.ceil(Math.max(0, +el.dataset.end - now()) / 60) + 5 }); }
+    if (a === 'end') confirmBox('Encerrar a oferta?', 'Ela sai da tela de quem está na sala agora.', 'Encerrar', function () { return post('end'); });
+    if (a === 'new') offerForm(null);
+    if (a === 'edit') offerForm(off());
+    if (a === 'dup') post('duplicate_offer', { offer_id: id });
+    if (a === 'del') confirmBox('Remover a oferta?', '"' + esc(off().title) + '" sai da fila e do roteiro. As vendas dela continuam nos relatórios.', 'Remover', function () { return post('delete_offer', { offer_id: id }); });
+    if (a === 'sch-new') schForm(null);
+    if (a === 'sch-edit') schForm(d.schedule.filter(function (s) { return s.id === id; })[0]);
+    if (a === 'sch-del') post('schedule_delete', { id: id });
+    if (a === 'copy') { var u = document.getElementById('lv-url'); (navigator.clipboard ? navigator.clipboard.writeText(u.value) : Promise.reject()).then(function () { v2.toast('Link copiado.'); }, function () { u.select(); document.execCommand('copy'); v2.toast('Link copiado.'); }); }
+    if (a === 'qr') {
+      var mq = v2.modal({ title: 'QR Code da sala', body: '<div class="lv-qr"><div class="skel" style="width:240px;height:240px"></div></div>' });
+      v2.api(q('&view=qr')).then(function (r) { mq.el.querySelector('.lv-qr').innerHTML = r.svg + '<div class="muted num" style="font-size:12px;word-break:break-all">' + esc(r.url) + '</div><p class="muted" style="font-size:12px;margin:0">Quem abrir o link assiste à live; comprar só dá para quem chegou pela compra da rifa.</p>'; }).catch(function (e) { v2.toast(e.message); });
+    }
+    if (a === 'save-room') post('save_room', { title: document.getElementById('cf-title').value, video: document.getElementById('cf-video').value }).then(function () { S.sig.cfg = ''; part('cfg', cfg(S.d)); });
+    if (a === 'rep-open') showReport(S.report);
+    if (a === 'rep-close') { S.report = null; part('rep', ''); }
+  });
+  root.addEventListener('change', function (e) {
+    if (e.target.id !== 'cf-file' || !e.target.files[0]) return;
+    var f = e.target.files[0], hint = document.getElementById('cf-hint');
+    if (f.size > 100 * 1024 * 1024) { v2.toast('O vídeo pode ter até 100 MB.'); return; }
+    var fd = new FormData(); fd.append('file', f); fd.append('workspace_id', S.ws);
+    hint.textContent = 'Enviando o vídeo… não feche esta tela.';
+    v2.api('/api/admin/upload.php?workspace_id=' + S.ws, { method: 'POST', body: fd }).then(function (r) {
+      document.getElementById('cf-video').value = r.url;
+      return post('save_room', { title: document.getElementById('cf-title').value, video: r.url });
+    }).then(function () { S.sig.cfg = ''; part('cfg', cfg(S.d)); }).catch(function (er) { hint.textContent = er.message; });
+  });
+
+  /* arrastar para reordenar (mouse e dedo) */
+  root.addEventListener('pointerdown', function (e) {
+    var g = e.target.closest('.lv-grip'); if (!g) return;
+    e.preventDefault();
+    var item = g.closest('.lv-o'), list = item.parentNode, y0 = e.clientY, moved = false;
+    S.dragging = true; item.classList.add('drag'); g.setPointerCapture(e.pointerId);
+    function move(ev) {
+      var dy = ev.clientY - y0; item.style.transform = 'translateY(' + dy + 'px)'; moved = true;
+      var sibs = [].slice.call(list.children).filter(function (x) { return x !== item; });
+      var mid = item.getBoundingClientRect().top + item.offsetHeight / 2;
+      for (var i = 0; i < sibs.length; i++) {
+        var r = sibs[i].getBoundingClientRect();
+        if (mid < r.top + r.height / 2) { if (sibs[i] !== item.nextSibling) { var before = item.getBoundingClientRect().top; list.insertBefore(item, sibs[i]); y0 += item.getBoundingClientRect().top - before; item.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)'; } return; }
+      }
+      if (list.lastChild !== item) { var b2 = item.getBoundingClientRect().top; list.appendChild(item); y0 += item.getBoundingClientRect().top - b2; item.style.transform = 'translateY(' + (ev.clientY - y0) + 'px)'; }
+    }
+    function up() {
+      g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+      item.classList.remove('drag'); item.style.transform = ''; S.dragging = false;
+      if (!moved) return;
+      var ids = [].map.call(list.children, function (x) { return +x.dataset.id; });
+      S.sig.q = ''; post('reorder', { ids: ids }).catch(function () {});
+    }
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  });
+
+  /* ── relatório ─────────────────────────────────────── */
+  function reportBanner() {
+    if (!S.report) return '';
+    var r = S.report, t = r.totals;
+    return '<div class="banner"><div style="flex:1;min-width:220px"><b>Live encerrada: ' + v2.brl(t.sold) + ' em ' + dur(r.session.duration_sec) + '</b><div class="muted" style="font-size:12.5px">' + v2.int(t.orders) + ' pedidos · pico de ' + v2.int(r.session.peak_viewers) + ' pessoas' + (r.best ? ' · melhor oferta: ' + esc(r.best.offer_title) : '') + '</div></div><button class="btn sm pri" type="button" data-a="rep-open">Ver relatório</button><button class="btn sm" type="button" data-a="rep-close">Fechar</button></div>';
+  }
+  function chart(series, bucket) {
+    if (!series.length) return '';
+    var W = Math.max(320, (root.clientWidth || 680) - 40), H = 200, P = { l: 44, r: 4, t: 8, b: 22 }, max = Math.max.apply(null, series.map(function (s) { return s.revenue; })) || 1;
+    var nice = function (v) { var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; };
+    var top = nice(max), bw = (W - P.l - P.r) / series.length, gap = Math.min(2, bw * .2);
+    var y = function (v) { return P.t + (H - P.t - P.b) * (1 - v / top); };
+    var h = '';
+    [0, .5, 1].forEach(function (f) { var v = top * f; h += '<line class="gl" x1="' + P.l + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="ax" x="' + (P.l - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v2.brl(v) + '</text>'; });
+    var every = Math.ceil(series.length / 8);
+    series.forEach(function (s, i) {
+      var x = P.l + i * bw + gap / 2, w = Math.max(1, bw - gap), yy = y(s.revenue), hh = H - P.b - yy;
+      if (s.revenue > 0) { var r = Math.min(4, w / 2, hh); h += '<path class="bar" data-i="' + i + '" d="M' + x + ',' + (H - P.b) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + yy + ' ' + (x + w) + ',' + (yy + r) + 'V' + (H - P.b) + 'Z"/>'; }
+      h += '<rect data-i="' + i + '" x="' + (P.l + i * bw) + '" y="' + P.t + '" width="' + bw + '" height="' + (H - P.t - P.b) + '" fill="transparent"/>';
+      if (i % every === 0) h += '<text class="ax" x="' + (x + w / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + s.m + "'" + '</text>';
+    });
+    return '<div class="lv-chart" id="lv-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Vendas por ' + (bucket > 1 ? bucket + ' minutos' : 'minuto') + ' da live">' + h + '</svg><div class="lv-tip" hidden></div></div>';
+  }
+  function bindChart(series, bucket) {
+    var c = document.getElementById('lv-chart'); if (!c) return;
+    var tip = c.querySelector('.lv-tip');
+    c.addEventListener('pointermove', function (e) {
+      var t = e.target.closest('[data-i]'); c.querySelectorAll('.bar.hl').forEach(function (b) { b.classList.remove('hl'); });
+      if (!t) { tip.hidden = true; return; }
+      var s = series[+t.dataset.i], bar = c.querySelector('.bar[data-i="' + t.dataset.i + '"]'); if (bar) bar.classList.add('hl');
+      var cr = c.getBoundingClientRect();
+      tip.hidden = false; tip.style.left = (e.clientX - cr.left) + 'px'; tip.style.top = (e.clientY - cr.top) + 'px';
+      tip.innerHTML = '<b>Minuto ' + s.m + (bucket > 1 ? '–' + (s.m + bucket) : '') + '</b><br>' + v2.brl(s.revenue, true) + ' · ' + v2.int(s.orders) + ' pedidos';
+    });
+    c.addEventListener('pointerleave', function () { tip.hidden = true; c.querySelectorAll('.bar.hl').forEach(function (b) { b.classList.remove('hl'); }); });
+  }
+  function reportHtml(r, back) {
+    var t = r.totals, s = r.session;
+    var k = function (lbl, val, sub, hero) { return '<div class="kpi' + (hero ? ' hero' : '') + '"><div class="lbl">' + lbl + '</div><div class="val">' + val + '</div><div class="sub">' + sub + '</div></div>'; };
+    return '<div style="display:flex;flex-direction:column;gap:20px">' +
+      '<div class="page-head" style="align-items:center"><div><h1 style="font-size:22px">Live de ' + v2.date(new Date(s.started_at * 1000).toISOString(), true) + '</h1><p>' + dur(s.duration_sec) + (s.open ? ' · ainda no ar' : '') + '</p></div>' + (back ? '<div class="actions"><button class="btn sm lv-back" type="button" data-h="back">Voltar para a lista</button></div>' : '') + '</div>' +
+      '<section class="card kpis lv-kpis">' + k('Vendido', v2.brl(t.sold), v2.int(t.orders) + ' pedidos · ticket ' + v2.brl(t.ticket, true), true) + k('Duração', dur(s.duration_sec), v2.brl(t.per_minute, true) + ' por minuto') + k('Pico de pessoas', v2.int(s.peak_viewers), v2.int(s.unique_viewers) + ' pessoas passaram') + k('Conversão da sala', v2.pct(t.conversion), v2.int(t.buyers) + ' compradores') + k('Melhor oferta', r.best ? '<span style="font-size:18px">' + esc(r.best.offer_title) + '</span>' : '—', r.best ? v2.brl(r.best.revenue) + ' · ' + v2.int(r.best.sold_count) + ' vendas' : 'sem vendas') + '</section>' +
+      '<section class="card"><div class="card-h"><h2>Vendas por ' + (r.bucket_min > 1 ? r.bucket_min + ' minutos' : 'minuto') + '</h2><span class="muted more" style="font-weight:500;font-size:12px">minuto da live</span></div>' + (t.orders ? chart(r.per_minute, r.bucket_min) : '<div class="empty"><b>Nenhuma venda nesta live</b>Quando houver vendas, o gráfico mostra em que minuto elas aconteceram.</div>') + '</section>' +
+      '<section class="card"><div class="card-h"><h2>Ofertas lançadas</h2></div>' + (r.launches.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Oferta</th><th>Entrou</th><th class="r">Tempo no ar</th><th class="r">Pix</th><th class="r">Vendas</th><th class="r">Números</th><th class="r">Faturamento</th></tr></thead><tbody>' +
+        r.launches.map(function (l) { return '<tr><td><div class="who">' + esc(l.offer_title) + (l.source === 'schedule' ? ' <span class="tag info">roteiro</span>' : '') + '</div></td><td class="num">' + l.minute + "' · " + new Date(l.launched_at * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '</td><td class="r num">' + mmss(l.duration_sec) + '</td><td class="r num">' + v2.int(l.pix) + '</td><td class="r num">' + v2.int(l.sold_count) + '</td><td class="r num">' + v2.int(l.quotas) + '</td><td class="r num"><b>' + v2.brl(l.revenue, true) + '</b></td></tr>'; }).join('') +
+        '</tbody></table></div>' : '<div class="empty"><b>Nenhuma oferta lançada</b>Nesta live nenhuma oferta foi ao ar.</div>') + '</section></div>';
+  }
+  function showReport(r, back) {
+    S.tab = 'hist'; tabs();
+    root.innerHTML = reportHtml(r, back !== false);
+    bindChart(r.per_minute, r.bucket_min);
+  }
+  function history() {
+    root.innerHTML = skel();
+    v2.api(q('&view=history')).then(function (d) {
+      if (S.tab !== 'hist') return;
+      var l = d.sessions || [];
+      root.innerHTML = '<section class="card"><div class="card-h"><h2>Lives anteriores</h2><span class="muted more" style="font-weight:500">' + l.length + ' lives</span></div>' + (l.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th class="r">Duração</th><th class="r">Pico</th><th class="r">Pedidos</th><th class="r">Vendido</th><th>Melhor oferta</th></tr></thead><tbody>' +
+        l.map(function (s) { return '<tr data-s="' + s.id + '" style="cursor:pointer"><td><b>' + v2.date(new Date(s.started_at * 1000).toISOString(), true) + '</b></td><td class="r num">' + dur(s.duration_sec) + '</td><td class="r num">' + v2.int(s.peak_viewers) + '</td><td class="r num">' + v2.int(s.orders_count) + '</td><td class="r num"><b>' + v2.brl(s.total_sold) + '</b></td><td>' + esc(s.best_offer || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<div class="empty"><b>Nenhuma live encerrada ainda</b>Quando você desligar o "ao vivo", o relatório da live aparece aqui.</div>') + '</section>';
+    }).catch(function (e) { root.innerHTML = '<section class="card"><div class="empty"><b>Não foi possível carregar</b>' + esc(e.message) + '</div></section>'; });
+  }
+  root.addEventListener('click', function (e) {
+    var tr = e.target.closest('tr[data-s]');
+    if (tr) { root.innerHTML = skel(); v2.api(q('&view=report&session_id=' + tr.dataset.s)).then(function (d) { showReport(d.report); }).catch(function (er) { v2.toast(er.message); history(); }); }
+    if (e.target.closest('[data-h="back"]')) history();
+  });
+
+  /* ── abas e atualização ────────────────────────────── */
+  function tabs() { document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.tab); b.setAttribute('aria-selected', b.dataset.tab === S.tab); }); }
+  document.querySelector('.seg[role="tablist"]').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab]'); if (!b) return;
+    S.tab = b.dataset.tab; tabs();
+    if (S.tab === 'hist') history(); else { root.innerHTML = skel(); S.sig = {}; load(); }
+  });
+  setInterval(load, 4000);
+  setInterval(function () { if (S.tab === 'ctl') tickClock(); }, 500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  load();
+});
+</script>
+</body>
+</html>

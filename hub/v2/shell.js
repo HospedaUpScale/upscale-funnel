@@ -90,7 +90,7 @@
   /* modal({ title, body (html), ok: 'Salvar', onOk: async () => true }) */
   function modal(o) {
     var s = document.createElement('div'); s.className = 'scrim';
-    s.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h3>' + esc(o.title) + '</h3><div class="mb">' + (o.body || '') + '</div><div class="foot"><button class="btn" data-x>Cancelar</button>' + (o.ok ? '<button class="btn pri" data-ok>' + esc(o.ok) + '</button>' : '') + '</div></div>';
+    s.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h3>' + esc(o.title) + '</h3><div class="mb">' + (o.body || '') + '</div><div class="foot"><button class="btn" data-x>' + esc(o.cancel || (o.ok ? 'Cancelar' : 'Fechar')) + '</button>' + (o.ok ? '<button class="btn pri" data-ok>' + esc(o.ok) + '</button>' : '') + '</div></div>';
     function close() { s.remove(); }
     s.addEventListener('click', function (e) { if (e.target === s || e.target.hasAttribute('data-x')) close(); });
     var ok = s.querySelector('[data-ok]');
