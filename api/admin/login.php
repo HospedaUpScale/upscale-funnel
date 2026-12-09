@@ -49,6 +49,7 @@ function login_fail(string $message, ?RateLimiter $limiter = null, ?string $key 
 function login_master_success(PDO $pdo, int $userId, string $name, string $email): void
 {
     $session = (new AuthSessionRepository($pdo))->create($userId, 0, 'super_admin', 12);
+    \App\Hub\Team::touchLogin($pdo, $userId);
 
     $allWs = (new \App\Repositories\WorkspaceRepository($pdo))->all();
     $wsList = array_map(fn($w) => [
@@ -156,7 +157,9 @@ if (!$user || empty($user['password_hash']) || !password_verify($password, $user
 }
 
 $memberships = $users->activeMemberships((int) $user['id']);
-if (!$memberships) {
+// Equipe da agência (Gestor de contas / Operador): pode não ter vínculo com workspace nenhum.
+$teamRole = \App\Auth\Access::teamRole($pdo, (int) $user['id']);
+if (!$memberships && !$teamRole) {
     login_fail('Este usuário não possui acesso a nenhum workspace ativo. Fale com o administrador.', $rateLimiter, $rateKey);
 }
 
@@ -177,6 +180,31 @@ if ($hasSuperAdmin) {
     $rateLimiter->clear($rateKey);
     $rateLimiter->clear($accountKey);
     login_master_success($pdo, (int) $user['id'], $user['name'] ?: 'upScale Master', $user['email']);
+}
+
+if ($teamRole) {
+    $session = (new AuthSessionRepository($pdo))->create((int) $user['id'], 0, $teamRole, 12);
+    \App\Hub\Team::touchLogin($pdo, (int) $user['id']);
+    $rateLimiter->clear($rateKey);
+    $rateLimiter->clear($accountKey);
+    $assigned = \App\Auth\Access::assignedWorkspaceIds($pdo, (int) $user['id']);
+    $wsList = [];
+    foreach ($assigned as $wid) {
+        $w = $wsRepo->findById($wid);
+        if ($w) $wsList[] = ['id' => $w->id, 'name' => $w->name, 'slug' => $w->slug, 'type' => $w->type];
+    }
+    JsonResponse::send([
+        'status'     => 'success',
+        'token'      => $session['token'],
+        'expires_at' => $session['expires_at'],
+        'role'       => $teamRole,
+        'login_type' => 'team',
+        // A equipe usa só o painel novo (os endpoints antigos não aceitam esses papéis).
+        'redirect'   => '/hub/v2/index.html',
+        'user'       => ['name' => $user['name'], 'email' => $user['email'], 'role' => $teamRole],
+        'workspace'  => $wsList[0] ?? null,
+        'workspaces' => $wsList,
+    ]);
 }
 
 // Daqui em diante só vínculos de cliente (o administrativo já saiu acima como master).
