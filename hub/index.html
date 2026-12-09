@@ -46,7 +46,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
   <script src="pressel-premium-builder.js?v=2.4" defer></script>
   <script src="landing-enxuta-template.js?v=1" defer></script>
-  <script src="elementor-builder.js?v=4.9" defer></script>
+  <script src="elementor-builder.js?v=5.1" defer></script>
   <script src="offer-flow.js?v=2" defer></script>
   <script src="live-panel.js?v=1" defer></script>
   <script src="super-admin.js?v=1" defer></script>
@@ -1264,7 +1264,7 @@
                               </div>
                               <div>
                                 <label class="form-label" for="lx-cta-at">Botão aparece em (s)</label>
-                                <input type="number" class="form-input" id="lx-cta-at" min="0" max="600" step="0.5" value="7" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
+                                <input type="number" class="form-input" id="lx-cta-at" min="0" max="600" step="0.5" value="4" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();">
                               </div>
                             </div>
                             <div>
@@ -1281,14 +1281,22 @@
                             </div>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                               <div><label class="form-label" for="lx-booster-numbers">Texto dos números</label><input type="text" class="form-input" id="lx-booster-numbers" maxlength="120" placeholder="números na sua compra" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
-                              <div><label class="form-label" for="lx-booster-pix">Texto abaixo do preço</label><input type="text" class="form-input" id="lx-booster-pix" maxlength="120" value="à vista no Pix" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
-                              <div><label class="form-label" for="lx-booster-save">Título da economia</label><input type="text" class="form-input" id="lx-booster-save" maxlength="120" value="Você economiza" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <div><label class="form-label" for="lx-booster-pix">Texto abaixo do preço</label><input type="text" class="form-input" id="lx-booster-pix" maxlength="120" value="Pagamento único via Pix" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <div><label class="form-label" for="lx-booster-save">Título da economia</label><input type="text" class="form-input" id="lx-booster-save" maxlength="120" value="Economize" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
                               <div><label class="form-label" for="lx-booster-unit">Sem preço "de"</label><input type="text" class="form-input" id="lx-booster-unit" maxlength="120" value="Cada número sai" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
                             </div>
                             <div style="font-size:12px; color:var(--text-muted); margin-top:-4px;">A economia usa o <b>Preço "de" riscado</b> da oferta. Sem ele, o cartão mostra quanto sai cada número.</div>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end;">
                               <div><label class="form-label" for="lx-timer-seconds">Cronômetro do topo (s)</label><input type="number" class="form-input" id="lx-timer-seconds" min="0" max="3600" step="1" value="59" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
                               <label style="display:flex; gap:8px; align-items:center; font-size:13px; cursor:pointer; padding-bottom:10px;"><input type="checkbox" id="lx-timer-sound" checked onchange="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"> Som do relógio</label>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                              <div><label class="form-label" for="lx-video-pos">Posição do vídeo (%)</label><input type="number" class="form-input" id="lx-video-pos" min="0" max="100" step="5" value="50" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"><div style="font-size:11px; color:var(--text-muted); margin-top:3px;">0 = mostra o topo · 100 = o rodapé</div></div>
+                              <div><label class="form-label" for="lx-gradient-height">Altura do degradê (%)</label><input type="number" class="form-input" id="lx-gradient-height" min="10" max="80" step="2" value="32" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                            </div>
+                            <div>
+                              <label class="form-label" for="lx-card-color">Cor do cartão</label>
+                              <input type="color" id="lx-card-color" value="#121A33" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();" style="width:64px; height:34px; border:0; background:none; cursor:pointer;">
                             </div>
                             <div>
                               <label class="form-label" for="lx-gradient">Cor do degradê sobre o vídeo</label>
@@ -1865,6 +1873,8 @@
                     <label class="form-label" for="inline-offer-lx_booster_unit_text" style="display:block;margin-top:12px;">Sem preço "de" (por número)</label><input type="text" id="inline-offer-lx_booster_unit_text" class="form-input" maxlength="120" oninput="atualizarOfertaInline('lx_booster_unit_text')">
                     <label class="form-label" for="inline-offer-lx_timer_seconds" style="display:block;margin-top:12px;">Cronômetro do topo (s)</label><input type="number" id="inline-offer-lx_timer_seconds" class="form-input" min="0" max="3600" step="1" oninput="atualizarOfertaInline('lx_timer_seconds')">
                     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;cursor:pointer;"><input type="checkbox" id="inline-offer-lx_timer_sound" onchange="atualizarOfertaInline('lx_timer_sound')"> Som do relógio</label>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;"><div><label class="form-label" for="inline-offer-lx_video_pos">Posição do vídeo (%)</label><input type="number" id="inline-offer-lx_video_pos" class="form-input" min="0" max="100" step="5" oninput="atualizarOfertaInline('lx_video_pos')"></div><div><label class="form-label" for="inline-offer-lx_gradient_height">Altura do degradê (%)</label><input type="number" id="inline-offer-lx_gradient_height" class="form-input" min="10" max="80" step="2" oninput="atualizarOfertaInline('lx_gradient_height')"></div></div>
+                    <label class="form-label" for="inline-offer-lx_card_color" style="display:block;margin-top:12px;">Cor do cartão</label><input type="color" id="inline-offer-lx_card_color" oninput="atualizarOfertaInline('lx_card_color')" style="width:64px;height:34px;border:0;background:none;cursor:pointer;">
                     <label class="form-label" for="inline-offer-lx_gradient_color" style="display:block;margin-top:12px;">Cor do degradê</label><input type="color" id="inline-offer-lx_gradient_color" oninput="atualizarOfertaInline('lx_gradient_color')" style="width:64px;height:34px;border:0;background:none;cursor:pointer;">
                   </div>
                   <div data-modelo-campos="roleta raspadinha" hidden>
@@ -4948,7 +4958,7 @@
       var campos = { offer_headline_start: 'camp-offer-headline-start', offer_headline_highlight: 'camp-offer-headline-highlight', cta_label: 'camp-cta', cta_subtext: 'camp-cta-subtext', timer_minutes: 'camp-timer-minutes' };
       Object.keys(campos).forEach(function (k) { var el = document.getElementById(campos[k]); if (el && t[k] !== undefined) el.value = t[k]; });
       if (t.mechanic && document.getElementById('mechanic-type')) { document.getElementById('mechanic-type').value = t.mechanic; alternarMecanica(); }
-      var lxCampos = { lx_fundo: 'lx-fundo', lx_botao: 'lx-botao', lx_booster_at: 'lx-booster-at', lx_cta_at: 'lx-cta-at', lx_booster_title: 'lx-booster-title', lx_booster_tag: 'lx-booster-tag', lx_gradient_color: 'lx-gradient', lx_skip_mechanic: 'lx-skip', lx_booster_chance: 'lx-booster-chance', lx_booster_numbers_text: 'lx-booster-numbers', lx_booster_pix_text: 'lx-booster-pix', lx_booster_save_text: 'lx-booster-save', lx_booster_unit_text: 'lx-booster-unit', lx_timer_seconds: 'lx-timer-seconds', lx_timer_sound: 'lx-timer-sound' };
+      var lxCampos = { lx_fundo: 'lx-fundo', lx_botao: 'lx-botao', lx_booster_at: 'lx-booster-at', lx_cta_at: 'lx-cta-at', lx_booster_title: 'lx-booster-title', lx_booster_tag: 'lx-booster-tag', lx_gradient_color: 'lx-gradient', lx_card_color: 'lx-card-color', lx_video_pos: 'lx-video-pos', lx_gradient_height: 'lx-gradient-height', lx_skip_mechanic: 'lx-skip', lx_booster_chance: 'lx-booster-chance', lx_booster_numbers_text: 'lx-booster-numbers', lx_booster_pix_text: 'lx-booster-pix', lx_booster_save_text: 'lx-booster-save', lx_booster_unit_text: 'lx-booster-unit', lx_timer_seconds: 'lx-timer-seconds', lx_timer_sound: 'lx-timer-sound' };
       Object.keys(lxCampos).forEach(function (k) { var el = document.getElementById(lxCampos[k]); if (!el || t[k] === undefined) return; if (el.type === 'checkbox') el.checked = !!t[k]; else el.value = t[k]; });
       var extras = {};
       Object.keys(t).forEach(function (k) { if (!(k in cores) && !(k in campos) && !(k in lxCampos) && k !== 'mechanic') extras[k] = t[k]; });
@@ -5145,10 +5155,13 @@
       theme.lx_botao = document.getElementById('lx-botao').value;
       var seg = function (id, padrao) { var v = parseFloat(document.getElementById(id).value); return isFinite(v) ? Math.max(0, Math.min(600, Math.round(v * 10) / 10)) : padrao; };
       theme.lx_booster_at = seg('lx-booster-at', 4);
-      theme.lx_cta_at = seg('lx-cta-at', 7);
+      theme.lx_cta_at = seg('lx-cta-at', 4);
       theme.lx_booster_title = document.getElementById('lx-booster-title').value.trim();
       theme.lx_booster_tag = document.getElementById('lx-booster-tag').value.trim();
       theme.lx_gradient_color = document.getElementById('lx-gradient').value || '#1764FF';
+      theme.lx_card_color = document.getElementById('lx-card-color').value || '#121A33';
+      theme.lx_video_pos = Math.max(0, Math.min(100, parseInt(document.getElementById('lx-video-pos').value, 10) || 0));
+      theme.lx_gradient_height = Math.max(10, Math.min(80, parseInt(document.getElementById('lx-gradient-height').value, 10) || 32));
       theme.lx_skip_mechanic = document.getElementById('lx-skip').checked;
       theme.lx_booster_chance = document.getElementById('lx-booster-chance').value.trim();
       theme.lx_booster_numbers_text = document.getElementById('lx-booster-numbers').value.trim();
@@ -5318,15 +5331,18 @@
           document.getElementById('lx-fundo').value = t.lx_fundo || '';
           document.getElementById('lx-botao').value = t.lx_botao || 'brilho';
           document.getElementById('lx-booster-at').value = t.lx_booster_at === undefined ? 4 : t.lx_booster_at;
-          document.getElementById('lx-cta-at').value = t.lx_cta_at === undefined ? 7 : t.lx_cta_at;
+          document.getElementById('lx-cta-at').value = t.lx_cta_at === undefined ? 4 : t.lx_cta_at;
           document.getElementById('lx-booster-title').value = t.lx_booster_title || '';
           document.getElementById('lx-booster-tag').value = t.lx_booster_tag === undefined ? 'Liberado pra você' : t.lx_booster_tag;
           document.getElementById('lx-gradient').value = /^#[0-9a-f]{6}$/i.test(t.lx_gradient_color || '') ? t.lx_gradient_color : '#1764FF';
+          document.getElementById('lx-card-color').value = /^#[0-9a-f]{6}$/i.test(t.lx_card_color || '') ? t.lx_card_color : '#121A33';
+          document.getElementById('lx-video-pos').value = t.lx_video_pos === undefined ? 50 : t.lx_video_pos;
+          document.getElementById('lx-gradient-height').value = t.lx_gradient_height === undefined ? 32 : t.lx_gradient_height;
           document.getElementById('lx-skip').checked = !!t.lx_skip_mechanic;
           document.getElementById('lx-booster-chance').value = t.lx_booster_chance === undefined ? 'Você tem {numeros}x mais chance de ganhar' : t.lx_booster_chance;
           document.getElementById('lx-booster-numbers').value = t.lx_booster_numbers_text || '';
-          document.getElementById('lx-booster-pix').value = t.lx_booster_pix_text || 'à vista no Pix';
-          document.getElementById('lx-booster-save').value = t.lx_booster_save_text || 'Você economiza';
+          document.getElementById('lx-booster-pix').value = t.lx_booster_pix_text || 'Pagamento único via Pix';
+          document.getElementById('lx-booster-save').value = t.lx_booster_save_text || 'Economize';
           document.getElementById('lx-booster-unit').value = t.lx_booster_unit_text || 'Cada número sai';
           document.getElementById('lx-timer-seconds').value = t.lx_timer_seconds === undefined ? 59 : t.lx_timer_seconds;
           document.getElementById('lx-timer-sound').checked = t.lx_timer_sound !== false;
