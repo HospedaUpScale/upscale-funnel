@@ -36,3 +36,8 @@ storage/cache/
 uploads/
 
 /vendor/
+
+# Cache e travas locais
+storage/cache/
+storage/*.lock
+storage/logs/

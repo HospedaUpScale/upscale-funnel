@@ -45,12 +45,12 @@
     ]},
     { sec: 'Workspace do cliente', items: [
       { id: 'funil', label: 'Funil de vendas', href: '/hub/v2/funil.html', icon: 'flow', ws: true },
-      { id: 'live', label: 'Live', href: '/hub/v2/live.html', icon: 'live', ws: true }
+      { id: 'live', label: 'Live', href: '/hub/v2/live.html', icon: 'live', ws: true },
+      { id: 'estudio', label: 'Estúdio de páginas', href: '/hub/v2/estudio.html', icon: 'phone', ws: true }
     ]},
     { sec: 'Operação', items: [
       { id: 'alertas', label: 'Alertas', href: '/hub/v2/alertas.html', icon: 'bell', badge: 'alerts' },
       { id: 'erros', label: 'Central de erros', href: '/hub/v2/erros.html', icon: 'alert', badge: 'errors' },
-      { id: 'estudio', label: 'Estúdio de páginas', href: '/hub/v2/estudio.html', icon: 'phone' },
       { id: 'equipe', label: 'Equipe', href: '/hub/v2/equipe.html', icon: 'team', roles: ['super_admin'] }
     ]}
   ];
@@ -133,6 +133,7 @@
     var openSearch = function () { document.dispatchEvent(new CustomEvent('v2:search')); };
     document.getElementById('v2-search').addEventListener('click', openSearch);
     document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } });
+    if (!window.__v2SearchLoaded && !document.querySelector('script[src$="/hub/v2/search.js"]')) { var ss = document.createElement('script'); ss.src = '/hub/v2/search.js'; document.head.appendChild(ss); }
   }
 
   /* Workspace atual (telas da camada "Workspace do cliente"): ?ws= na URL, senão o último usado, senão o primeiro cliente. */
