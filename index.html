@@ -4,6 +4,176 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <base href="/" target="_top">
+<script>
+/* Central de erros upScale: avisa o painel quando algo trava para o comprador (erro de código, Pix que não abre,
+   vídeo que não carrega, página lenta, toques sem resposta). Só observa: não muda visual nem o funil.
+   Não envia nome, telefone, CPF nem token. Só manda os passos da visita depois que acontece um erro. */
+(function () {
+  try {
+    var W = window, D = document, qs = new URLSearchParams(location.search);
+    if (qs.get('preview') === '1' || !W.JSON || !Date.now) return;
+    var URL_EV = '/api/events.php', T0 = Date.now(), fila = [], jornada = [], afetada = false, enviados = {}, total = 0, timer = 0, ckEm = 0, pixTimer = 0, pixResp = false;
+    var sid = (function () {
+      var k = 'upscale_err_sid', v = '';
+      try { v = sessionStorage.getItem(k) || ''; } catch (e) {}
+      if (!v) { v = Date.now().toString(36) + Math.random().toString(36).slice(2, 12); try { sessionStorage.setItem(k, v); } catch (e) {} }
+      try { afetada = sessionStorage.getItem('upscale_err_af') === '1'; } catch (e) {}
+      return v;
+    })();
+    function dados() { return W.__INITIAL_OFFER_DATA__ || null; }
+    function ativo() { var d = dados(); return !!(d && d.id && !d.modelo); }
+    function $(id) { return D.getElementById(id); }
+    function passo() {
+      try {
+        var px = $('pix-modal'); if (px && px.open) return 'pix';
+        var r = $('view-reserva'); if (r && r.classList.contains('on')) return 'pagamento';
+        if (ckEm && Date.now() - ckEm < 20000) return 'checkout';
+        var o = $('view-offer'); if (o && o.classList.contains('on')) return 'oferta';
+        var s = $('view-scratch'); if (s && s.style.display !== 'none' && D.readyState !== 'loading') return 'raspadinha';
+      } catch (e) {}
+      return 'pagina';
+    }
+    function curto(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
+    function semQuery(u) { try { var x = new URL(u, location.href); return x.origin + x.pathname; } catch (e) { return curto(u, 120).split('?')[0]; } }
+    function enviar() {
+      timer = 0;
+      if (!fila.length || !ativo()) return;
+      var agora = Date.now(), lote = fila.splice(0, 25);
+      var corpo = JSON.stringify({ v: 1, s: sid, o: dados().id, st: passo(), r: D.referrer ? semQuery(D.referrer) : '',
+        u: { s: qs.get('utm_source') || '', m: qs.get('utm_medium') || '', c: qs.get('utm_campaign') || '' },
+        e: lote.map(function (x) { return { k: x.k, n: x.n, m: x.m, st: x.st, d: x.d, a: agora - x.t }; }) });
+      try { if (navigator.sendBeacon && navigator.sendBeacon(URL_EV, new Blob([corpo], { type: 'text/plain' }))) return; } catch (e) {}
+      try { fetch(URL_EV, { method: 'POST', body: corpo, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(function () {}); } catch (e) {}
+    }
+    function agendar(ms) { if (!timer) timer = setTimeout(enviar, ms); }
+    function passoJornada(n, d) {
+      try {
+        var ev = { k: 'journey', n: n, st: passo(), d: d || null, t: Date.now() };
+        if (afetada) { fila.push(ev); agendar(1500); } else { jornada.push(ev); if (jornada.length > 15) jornada.shift(); }
+      } catch (e) {}
+    }
+    function erro(n, msg, d) {
+      try {
+        msg = curto(msg, 300);
+        var ch = n + '|' + msg;
+        enviados[ch] = (enviados[ch] || 0) + 1;
+        if (enviados[ch] > 3 || ++total > 15) return;
+        if (!afetada) { afetada = true; try { sessionStorage.setItem('upscale_err_af', '1'); } catch (e) {} fila = fila.concat(jornada); jornada = []; }
+        fila.push({ k: 'error', n: n, m: msg, st: passo(), d: d || null, t: Date.now() });
+        agendar(800);
+      } catch (e) {}
+    }
+    W.upscaleErro = erro;
+
+    // 1. Erros de código e arquivos que não carregaram (vídeo, scripts)
+    W.addEventListener('error', function (e) {
+      try {
+        var el = e.target;
+        if (el && el !== W && el.tagName) {
+          var tag = el.tagName;
+          var src = semQuery(el.currentSrc || el.src || (el.parentNode && el.parentNode.currentSrc) || '');
+          if (tag === 'VIDEO' || (tag === 'SOURCE' && el.parentNode && el.parentNode.tagName === 'VIDEO')) erro('video_error', 'O vídeo não carregou: ' + src, { arquivo: src, codigo: el.error ? el.error.code : null });
+          else if (tag === 'SCRIPT') erro('js_error', 'Um script não carregou: ' + src, { arquivo: src });
+          return;
+        }
+        if (!e.filename && /^Script error\.?$/i.test(e.message || '')) return; // script de outro site sem detalhe
+        erro('js_error', e.message || 'Erro de código', { arquivo: semQuery(e.filename || ''), linha: e.lineno, coluna: e.colno, pilha: curto(e.error && e.error.stack, 900) });
+      } catch (x) {}
+    }, true);
+    W.addEventListener('unhandledrejection', function (e) {
+      try { var r = e.reason; erro('promise', (r && (r.message || r.name)) || curto(r, 200) || 'Promessa rejeitada', { pilha: curto(r && r.stack, 900) }); } catch (x) {}
+    });
+
+    // 2. Pix: observa (sem alterar) as respostas de pix-upsell.php e pix-status.php
+    if (W.fetch) {
+      var orig = W.fetch;
+      W.fetch = function (input, init) {
+        var p = orig.apply(this, arguments);
+        try {
+          var u = String((input && input.url) || input || '');
+          if (/pix-upsell\.php/.test(u)) {
+            p.then(function (r) {
+              pixResp = true;
+              r.clone().json().then(function (d) {
+                if (d && d.status === 'success' && d.pix) { passoJornada('pix_ok'); verPixAbriu(); }
+                else { erro('pix_error', 'O servidor respondeu ' + r.status + ': ' + curto(d && d.message, 140), { http: r.status, resposta: curto(d && d.message, 200) }); passoJornada('pix_error', { http: r.status }); }
+              }).catch(function () { erro('pix_error', 'Resposta inválida do servidor (' + r.status + ')', { http: r.status }); });
+            }, function (x) { pixResp = true; erro('pix_error', 'Falha de conexão ao gerar o Pix', { erro: curto(x && x.message, 120), online: navigator.onLine }); });
+          } else if (/pix-status\.php/.test(u)) {
+            p.then(function (r) { r.clone().json().then(function (d) { if (d && d.paid && !verPixAbriu.pago) { verPixAbriu.pago = 1; passoJornada('paid'); } }).catch(function () {}); }, function () {});
+          }
+        } catch (x) {}
+        return p;
+      };
+    }
+    function verPixAbriu() {
+      setTimeout(function () { try { var m = $('pix-modal'); if (m && !m.open && ckEm) erro('pix_timeout', 'O Pix foi gerado mas a janela não abriu', { segundos: 3 }); } catch (e) {} }, 3000);
+    }
+
+    // 3. Cliques: botão de comprar sem Pix em 12 s, recusa e toques repetidos sem resposta
+    var toques = [], jaRage = {};
+    D.addEventListener('click', function (e) {
+      try {
+        if (!ativo()) return;
+        var t = e.target && e.target.closest ? e.target : null; if (!t) return;
+        if (t.closest('#btn-cta')) {
+          var d = dados();
+          if (d.checkout_mode === 'external_redirect' && d.legacy_checkout_url) return;
+          ckEm = Date.now(); pixResp = false; passoJornada('cta_click');
+          clearTimeout(pixTimer);
+          pixTimer = setTimeout(function () {
+            try { var m = $('pix-modal'); if (m && !m.open && !pixResp) erro('pix_timeout', 'Tocou em comprar e o Pix não apareceu em 12 s', { segundos: 12, online: navigator.onLine }); } catch (x) {}
+          }, 12000);
+        } else if (t.closest('#decline-offer')) passoJornada('decline');
+        if (t.closest('canvas, #view-scratch, #view-wheel, input, textarea, select, video')) return;
+        var alvo = t.closest('button, a, [role="button"], label') || t, agora = Date.now();
+        toques = toques.filter(function (x) { return agora - x.t < 1500 && x.el === alvo; });
+        toques.push({ el: alvo, t: agora });
+        if (toques.length >= 4) {
+          var nome = alvo.id ? '#' + alvo.id : alvo.tagName.toLowerCase() + (alvo.className && typeof alvo.className === 'string' ? '.' + alvo.className.split(/\s+/)[0] : '');
+          if (!jaRage[nome]) { jaRage[nome] = 1; erro('rage_tap', 'Toques repetidos em ' + nome, { elemento: nome, texto: curto((alvo.textContent || '').trim(), 40), toques: toques.length }); }
+          toques = [];
+        }
+      } catch (x) {}
+    }, true);
+
+    // 4. Passos da visita (página aberta, oferta revelada, janela do Pix aberta) e vídeo sem fonte
+    function observar() {
+      try {
+        if (!ativo()) return;
+        passoJornada('view');
+        var vo = $('view-offer'), px = $('pix-modal'), rv = false, ab = false;
+        if (!W.MutationObserver) return;
+        new MutationObserver(function () {
+          try {
+            if (!rv && vo && vo.classList.contains('on')) {
+              rv = true; passoJornada('reveal');
+              setTimeout(function () { try { var v = $('offer-video'); if (v && (v.getAttribute('src') || v.querySelector('source')) && v.networkState === 3) erro('video_error', 'O vídeo da oferta ficou sem fonte', { estado: v.networkState }); } catch (x) {} }, 15000);
+            }
+            if (px && px.open && !ab) { ab = true; clearTimeout(pixTimer); passoJornada('pix_open'); }
+            if (px && !px.open) ab = false;
+          } catch (x) {}
+        }).observe(D.body, { subtree: true, attributes: true, attributeFilter: ['class', 'open'] });
+      } catch (e) {}
+    }
+    if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', observar); else observar();
+
+    // 5. Página lenta (mais de 8 s para terminar de carregar)
+    W.addEventListener('load', function () {
+      setTimeout(function () {
+        try {
+          var n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+          var ms = n ? Math.round(n.loadEventStart || n.domContentLoadedEventEnd) : (Date.now() - T0);
+          if (ms > 8000) erro('slow_page', ms > 15000 ? 'A página levou mais de 15 s para abrir' : 'A página levou mais de 8 s para abrir',
+            { ms: ms, primeiro_byte: n ? Math.round(n.responseStart) : null, pronta: n ? Math.round(n.domContentLoadedEventEnd) : null, rede: navigator.connection ? navigator.connection.effectiveType : null });
+        } catch (x) {}
+      }, 0);
+    });
+    W.addEventListener('pagehide', enviar);
+    D.addEventListener('visibilitychange', function () { if (D.visibilityState === 'hidden') enviar(); });
+  } catch (e) {}
+})();
+</script>
 <title>Raspe e descubra seu Booster</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

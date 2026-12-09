@@ -1,0 +1,50 @@
+-- Central de erros (frente 6): grupos de erro e ocorrências (erros + passos da jornada de quem teve erro).
+-- workspace_id = 0 quando o erro não pertence a um cliente (ex.: webhook com token inválido).
+CREATE TABLE IF NOT EXISTS error_groups (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    workspace_id INT UNSIGNED NOT NULL DEFAULT 0,
+    signature CHAR(40) NOT NULL,
+    kind VARCHAR(32) NOT NULL,
+    step VARCHAR(32) NOT NULL DEFAULT '',
+    message VARCHAR(255) NOT NULL DEFAULT '',
+    title VARCHAR(160) NOT NULL,
+    severity ENUM('critical','high','medium','low') NOT NULL DEFAULT 'medium',
+    status ENUM('novo','investigando','resolvido','ignorado') NOT NULL DEFAULT 'novo',
+    occurrences INT UNSIGNED NOT NULL DEFAULT 0,
+    affected_people INT UNSIGNED NOT NULL DEFAULT 0,
+    first_seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    assignee_user_id INT UNSIGNED NULL,
+    assignee_name VARCHAR(120) NULL,
+    resolved_at TIMESTAMP NULL DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_error_groups_ws_sig (workspace_id, signature),
+    KEY idx_error_groups_status_last (status, last_seen_at),
+    KEY idx_error_groups_ws_status (workspace_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS error_events (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    group_id INT UNSIGNED NULL,
+    workspace_id INT UNSIGNED NOT NULL DEFAULT 0,
+    offer_id INT UNSIGNED NULL,
+    session_id VARCHAR(64) NOT NULL,
+    kind ENUM('error','journey') NOT NULL DEFAULT 'error',
+    event VARCHAR(32) NOT NULL,
+    step VARCHAR(32) NOT NULL DEFAULT '',
+    device VARCHAR(16) NULL,
+    browser VARCHAR(32) NULL,
+    os VARCHAR(32) NULL,
+    utm_source VARCHAR(120) NULL,
+    utm_medium VARCHAR(120) NULL,
+    utm_campaign VARCHAR(160) NULL,
+    origin VARCHAR(160) NULL,
+    detail JSON NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_error_events_group_created (group_id, created_at),
+    KEY idx_error_events_group_session (group_id, session_id),
+    KEY idx_error_events_session_created (session_id, created_at),
+    KEY idx_error_events_created (created_at),
+    CONSTRAINT fk_error_events_group FOREIGN KEY (group_id) REFERENCES error_groups(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

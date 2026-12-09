@@ -74,6 +74,7 @@ if (!$tokenWorkspace) {
 }
 
 $targetWsId = $tokenWorkspace->id;
+\App\Errors\Recorder::watch($pdo, $targetWsId, 'sale_refused'); // Central de erros: registra se esta venda for recusada ou falhar
 
 // 2. Extração Flexível do Payload de Venda da Rifa
 $input = $request->all();
