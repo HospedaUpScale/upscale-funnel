@@ -835,3 +835,34 @@ html.lx[data-layout="raspadinha"] .ticket.ganhou .under-tag::after { content: " 
 @keyframes lx-scr-glow { to { filter: brightness(1.08) saturate(1.2); transform: scale(1.03); } }
 /* Headline sobre o vídeo: destaque clareado para não sumir no azul */
 html.lx.lx-palco #rp #offer-headline-highlight { color: color-mix(in srgb, var(--lx-ac) 40%, #fff); -webkit-text-fill-color: color-mix(in srgb, var(--lx-ac) 40%, #fff); }
+
+/* ══ Tela do vídeo — versão final (08/12 21:41) ══
+   Cartão escuro (cor no painel: lx_card_color) · vídeo acima do cartão, com posição e altura do degradê
+   ajustáveis no painel · preço como protagonista da faixa. */
+html.lx { --lx-card: rgb(18, 26, 51); --lx-vpos: 50; --lx-gh: 32; }
+html.lx.lx-palco #rp .lx-booster { background: linear-gradient(165deg, var(--lx-card), color-mix(in srgb, var(--lx-card) 40%, #000) 70%); margin-top: -30px; }
+/* Vídeo só na parte de cima; cartão e botão abaixo */
+html.lx.lx-palco:not(.lx-horizontal) #rp > .media-stage { grid-row: 1 / 3; margin-bottom: 0; }
+html.lx.lx-palco:not(.lx-horizontal) #rp .media-box {
+  --lx-vw: max(100cqw, calc(100cqh * var(--lx-ratio)));
+  width: var(--lx-vw) !important; top: calc((100cqh - var(--lx-vw) / var(--lx-ratio)) * var(--lx-vpos) / 100); transform: translateX(-50%);
+}
+html.lx.lx-palco:not(.lx-horizontal) #rp > .media-stage::after {
+  background:
+    linear-gradient(0deg, var(--lx-palco) 0%, color-mix(in srgb, var(--lx-palco) 80%, transparent) calc(var(--lx-gh) * .28%), color-mix(in srgb, var(--lx-palco) 35%, transparent) calc(var(--lx-gh) * .62%), transparent calc(var(--lx-gh) * 1%)),
+    linear-gradient(180deg, rgba(3, 6, 14, .72) 0, rgba(3, 6, 14, .3) 90px, transparent 170px);
+}
+html.lx.lx-palco #rp { background: var(--lx-palco); }
+/* Faixa do preço: preço grande e brilhante (conta do "de" até o "por"), economia ao lado */
+html.lx.lx-palco #rp .lx-bst-deal { grid-template-columns: 1.1fr 1fr; background: linear-gradient(160deg, color-mix(in srgb, var(--lx-ac) 22%, rgba(0, 0, 0, .35)), rgba(0, 0, 0, .35)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lx-ac) 45%, rgba(255, 255, 255, .1)); }
+html.lx.lx-palco #rp .lx-bst-pay { align-items: center; text-align: center; padding: 10px 8px 11px; }
+html.lx.lx-palco #rp .lx-bst-de { font-size: 13px; }
+html.lx.lx-palco #rp .lx-bst-de s { color: rgba(255, 255, 255, .6); text-decoration-color: #FF4D5E; text-decoration-thickness: 2px; }
+html.lx.lx-palco #rp .lx-bst-price { justify-content: center; margin: 4px 0 3px; }
+html.lx.lx-palco #rp .lx-bst-price b { font-size: 50px; letter-spacing: -.05em; background: linear-gradient(180deg, #fff 30%, color-mix(in srgb, var(--lx-ac) 35%, #fff)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 16px var(--lx-glow)); font-variant-numeric: tabular-nums; }
+html.lx.lx-palco #rp .lx-bst-price small { font-size: 17px; margin-top: 6px; }
+html.lx.lx-palco #rp .lx-bst-pix { display: inline-block; padding: 3px 9px; border-radius: 99px; background: rgba(255, 255, 255, .12); color: #fff; font-size: 11px; font-weight: 800; }
+html.lx.lx-palco #rp .lx-bst-save { min-width: 0; }
+html.lx.lx-palco #rp .lx-bst-save b { font-size: 22px; }
+html.lx-palco-booster #rp .lx-bst-price b { animation: lx-preco .5s cubic-bezier(.2, .9, .3, 1.5) 1.5s both; }
+@keyframes lx-preco { 0% { transform: scale(1); } 50% { transform: scale(1.18); } 100% { transform: scale(1); } }

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=13">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=17">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -1578,6 +1578,11 @@
     CONFIG.timerSom = theme.lx_timer_sound !== false;
     var azul = corRgb(theme.lx_gradient_color) || [23, 100, 255];
     document.documentElement.style.setProperty('--lx-palco', 'rgb(' + azul.join(',') + ')');
+    var vidro = corRgb(theme.lx_card_color) || [18, 26, 51];
+    document.documentElement.style.setProperty('--lx-card', 'rgb(' + vidro.join(',') + ')');
+    // Posição do vídeo (qual parte aparece quando ele é cortado) e altura do degradê, ajustáveis no painel
+    var vpos = Number(theme.lx_video_pos); document.documentElement.style.setProperty('--lx-vpos', String(isFinite(vpos) && theme.lx_video_pos !== '' && theme.lx_video_pos !== undefined ? Math.max(0, Math.min(100, vpos)) : 50));
+    var gh = Number(theme.lx_gradient_height); document.documentElement.style.setProperty('--lx-gh', String(isFinite(gh) && theme.lx_gradient_height !== '' && theme.lx_gradient_height !== undefined ? Math.max(10, Math.min(80, gh)) : 32));
     var segs = Number(theme.lx_unlock_seconds);
     lx.liberarEm = isFinite(segs) && theme.lx_unlock_seconds !== '' && theme.lx_unlock_seconds !== undefined ? Math.max(0, Math.min(180, Math.round(segs))) : 12;
     lx.bolha = theme.lx_bubble_text || (modelo === 'raspadinha' ? 'Raspa aí! O que aparecer vira números na compra que você acabou de fazer.' : 'Gira aí! Todo prêmio vira números na compra que você acabou de fazer.');
@@ -1713,6 +1718,12 @@
       if (!palcoAtivo()) return;
       html.classList.add('lx-palco-booster');
       contar($('lx-bst-n'), 0, Number(CONFIG.quotaCount) || 0, '+');
+      // Preço "caindo" do valor "de" até o valor da oferta
+      var de = parseFloat(CONFIG.anchorPrice) || 0, preco = parseFloat(CONFIG.price) || 0, pEl = $('lx-bst-price');
+      if (pEl && de > preco && !reduzirMovimento()) {
+        var t0 = null, dur = 1300;
+        (function desce(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); pEl.textContent = Math.round(de - (de - preco) * e).toLocaleString('pt-BR'); if (p < 1) requestAnimationFrame(desce); else preencherBooster(); })(performance.now());
+      }
       if (window.upscaleSounds && upscaleSounds.reveal) upscaleSounds.reveal();
       try { if (navigator.vibrate) navigator.vibrate([18, 40, 28]); } catch (e) {}
     }
