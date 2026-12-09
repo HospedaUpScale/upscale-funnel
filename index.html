@@ -178,7 +178,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=20">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=21">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -1058,7 +1058,7 @@
   <button type="button" class="btn-cta" id="pix-paid-close" style="min-height: 48px; font-size: 15px;">Concluir e Ver Meus Números</button>
 </dialog>
 
-<script src="/assets/experience-sounds.js?v=2"></script>
+<script src="/assets/experience-sounds.js?v=3"></script>
 <script>
 (function () {
   'use strict';
@@ -1906,9 +1906,9 @@
       var de = parseFloat(CONFIG.anchorPrice) || 0, preco = parseFloat(CONFIG.price) || 0, pEl = $('lx-bst-price');
       if (pEl && de > preco && !reduzirMovimento()) {
         var t0 = null, dur = 1300;
-        (function desce(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); pEl.textContent = Math.round(de - (de - preco) * e).toLocaleString('pt-BR'); if (p < 1) requestAnimationFrame(desce); else preencherBooster(); })(performance.now());
+        (function desce(t) { if (!t0) t0 = t; var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); pEl.textContent = Math.round(de - (de - preco) * e).toLocaleString('pt-BR'); if (p < 1) requestAnimationFrame(desce); else { preencherBooster(); if (window.upscaleSounds && upscaleSounds.kaching) upscaleSounds.kaching(); } })(performance.now());
       }
-      if (window.upscaleSounds && upscaleSounds.reveal) upscaleSounds.reveal();
+      if (window.upscaleSounds) { if (upscaleSounds.booster) upscaleSounds.booster(); else if (upscaleSounds.reveal) upscaleSounds.reveal(); }
       try { if (navigator.vibrate) navigator.vibrate([18, 40, 28]); } catch (e) {}
     }
     function cta() { if (palcoAtivo()) html.classList.add('lx-palco-cta'); }
@@ -2355,7 +2355,7 @@
         // Autoplay: o vídeo começa sozinho e sem som quando a oferta aparece; um toque liga o som.
         if(CONFIG.videoAutoplay&&!isEditorPreview){
           video.autoplay=true;video.loop=false;
-          var som=document.createElement('button');som.type='button';som.className='video-unmute';som.textContent='🔊 Toque para ouvir';
+          var som=document.createElement('button');som.type='button';som.className='video-unmute';som.innerHTML='<i aria-hidden="true"></i><b>Seu vídeo já começou</b><span>Toque para ouvir</span>';
           som.addEventListener('click',function(){video.muted=false;video.volume=1;var p=video.play();if(p&&p.catch)p.catch(function(){});som.remove();});
           video.addEventListener('volumechange',function(){if(!video.muted&&som.parentNode)som.remove();});
           video.addEventListener('ended',function(){if(som.parentNode)som.remove();});
