@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cliente · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .cf-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+  .cf-av { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 18px; background: var(--brand); color: #fff; flex: none; }
+  .cf-head h1 { margin: 0; font-family: var(--f-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .cf-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; font-size: 13px; color: var(--ink-3); align-items: center; }
+  .cf-meta b { color: var(--ink-2); font-weight: 600; }
+  .cf-meta select { height: 28px; font-size: 12.5px; border-radius: 999px; padding: 0 8px; }
+  .cf-head .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .cf-score { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px; background: var(--chip); }
+  .cf-score .num { font-size: 20px; font-weight: 600; }
+  .banner .t { font-weight: 600; }
+  .banner .d { font-size: 13px; color: var(--ink-2); }
+  .banner.bad .t { color: var(--neg); }
+  .chart { padding: 4px 20px 16px; }
+  .chart svg { display: block; width: 100%; height: 200px; }
+  .chart .bar { fill: var(--brand); }
+  .chart .bar.today { fill: var(--accent); }
+  .chart .avg { stroke: var(--warn-dot); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .chart .grid { stroke: var(--line-2); stroke-dasharray: 3 3; }
+  .chart text { fill: var(--ink-3); font-size: 10.5px; font-family: var(--f-ui); }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink-3); padding: 0 20px 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--brand); }
+  .legend i.a { background: none; border-top: 2px dashed var(--warn-dot); height: 0; border-radius: 0; vertical-align: 3px; }
+  .fn { display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 20px; }
+  .fn-row { display: grid; grid-template-columns: 130px 1fr 70px; gap: 12px; align-items: center; font-size: 13px; }
+  .fn-tr { height: 24px; border-radius: 6px; background: var(--chip); overflow: hidden; }
+  .fn-tr i { display: block; height: 100%; background: var(--brand); border-radius: 6px; min-width: 2px; transition: width .36s var(--ease); }
+  .fn-row:nth-child(n+3) .fn-tr i { background: color-mix(in srgb, var(--brand) 70%, var(--accent)); }
+  .fn-row .num { text-align: right; font-weight: 600; }
+  .fn-row small { display: block; font-size: 11px; color: var(--ink-3); font-weight: 400; }
+  .tk { display: flex; align-items: flex-start; gap: 10px; padding: 10px 20px; border-top: 1px solid var(--line-2); }
+  .tk input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--brand); flex: none; cursor: pointer; }
+  .tk .t { font-size: 13.5px; font-weight: 500; }
+  .tk.done .t { text-decoration: line-through; color: var(--ink-3); }
+  .tk .d { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+  .tk .d .late { color: var(--neg); font-weight: 600; }
+  .tl { padding: 0 20px 16px; }
+  .tl-i { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-2); }
+  .tl-i:first-child { border-top: 0; }
+  .tl-dot { width: 28px; height: 28px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--chip); color: var(--ink-2); }
+  .tl-dot svg { width: 14px; height: 14px; }
+  .tl-i.alert .tl-dot { background: var(--neg-soft); color: var(--neg); }
+  .tl-i.edit .tl-dot { background: var(--brand-soft); color: var(--brand-text); }
+  .tl-i.contact .tl-dot, .tl-i.task_done .tl-dot { background: var(--pos-soft); color: var(--pos); }
+  .tl-i .t { font-size: 13px; font-weight: 600; }
+  .tl-i .x { font-size: 13px; color: var(--ink-2); margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+  .tl-i .w { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+  .qn { padding: 0 20px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .qn textarea { min-height: 76px; resize: vertical; }
+  .qn .row2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .qn label.ck { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+  .qn label.ck input { accent-color: var(--brand); }
+  .qn .btn { margin-left: auto; }
+  .info dl { margin: 0; padding: 0 20px 16px; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 13px; }
+  .info dt { color: var(--ink-3); }
+  .info dd { margin: 0; font-weight: 500; word-break: break-word; }
+  @media (max-width: 760px) {
+    .cf-head .actions { margin-left: 0; width: 100%; }
+    .cf-head .actions .btn { flex: 1; }
+    #cf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #cf-kpis .kpi { border-right: 0; border-bottom: 1px solid var(--line-2); padding: 14px 16px; }
+    #cf-kpis .kpi .val { font-size: 22px; }
+    #cf-kpis .kpi.hero { border-radius: var(--r-card) 0 0 0; }
+    .fn-row { grid-template-columns: 96px 1fr 56px; font-size: 12.5px; }
+  }
+</style>
+</head>
+<body data-page="clientes" data-crumb="Clientes" data-title="Cliente">
+<main class="v2-main" id="page">
+  <div id="cf-top"><div class="cf-head"><div class="cf-av skel"></div><div style="flex:1"><div class="skel" style="width:220px;height:26px"></div><div class="skel" style="width:320px;margin-top:10px"></div></div></div></div>
+  <div id="cf-banner"></div>
+  <section class="card kpis" id="cf-kpis">
+    <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
+    <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
+    <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
+    <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
+  </section>
+  <div class="row">
+    <div class="grow" style="display:flex;flex-direction:column;gap:20px">
+      <section class="card"><div class="card-h"><h2>Vendas dos últimos 14 dias</h2><span class="more muted" id="cf-src" style="font-weight:500;font-size:12px"></span></div>
+        <div class="legend"><span><i></i>Vendas das páginas</span><span><i class="a"></i>Média diária das 3 semanas anteriores</span></div>
+        <div class="chart" id="cf-chart"><div class="skel" style="height:200px"></div></div></section>
+      <section class="card"><div class="card-h"><h2>Funil de hoje</h2></div><div class="fn" id="cf-funnel"><div class="skel" style="height:120px"></div></div></section>
+      <section class="card"><div class="card-h"><h2>Linha do tempo</h2></div>
+        <div class="qn"><textarea class="input" id="cf-note" placeholder="Nota rápida: o que aconteceu, o que foi combinado…" aria-label="Nota rápida" style="height:auto;padding:10px 12px"></textarea>
+          <div class="row2"><label class="ck"><input type="checkbox" id="cf-contact"> Foi um contato com o cliente</label><button class="btn sm pri" type="button" id="cf-save-note">Salvar nota</button></div></div>
+        <div class="tl" id="cf-tl"><div class="skel" style="height:60px"></div></div></section>
+    </div>
+    <div class="side">
+      <section class="card"><div class="card-h"><h2>Tarefas</h2><button class="btn sm more" type="button" id="cf-task-2" style="margin-left:auto">Nova tarefa</button></div><div id="cf-tasks"><div class="card-b"><div class="skel" style="height:60px"></div></div></div></section>
+      <section class="card info"><div class="card-h"><h2>Dados do cliente</h2><button class="btn sm" type="button" id="cf-edit" style="margin-left:auto" hidden>Editar</button></div><div id="cf-info"><div class="card-b"><div class="skel" style="height:60px"></div></div></div></section>
+      <section class="card"><div class="card-h"><h2>Saúde</h2></div><div class="card-b" id="cf-health"><div class="skel" style="height:80px"></div></div></section>
+    </div>
+  </div>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(function (me) {
+  var esc = v2.esc;
+  var qs = new URLSearchParams(location.search);
+  var ID = +(qs.get('id') || qs.get('ws') || 0);
+  var D = null, TL_ALL = false;
+  var ICON = {
+    note: '<path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/>',
+    contact: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+    stage: '<path d="M4 12h12M12 6l6 6-6 6"/>', manager: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',
+    task: '<rect x="4" y="4" width="16" height="16" rx="3"/>', task_done: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/>', system: '<circle cx="12" cy="12" r="8"/>'
+  };
+  function ic(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[n] || ICON.system) + '</svg>'; }
+  function since(v) { if (!v) return '—'; var d = new Date(String(v).replace(' ', 'T') + 'Z'); return isNaN(d) ? '—' : d.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }); }
+  function when(v) { if (!v) return ''; var d = new Date(String(v).replace(' ', 'T') + (String(v).length > 10 ? 'Z' : '')); return isNaN(d) ? esc(v) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function today() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); }
+  async function post(body) { return v2.api('/api/admin/v2/clientes.php', { method: 'POST', body: Object.assign({ workspace_id: ID }, body) }); }
+
+  if (!ID) { document.getElementById('page').innerHTML = '<div class="card empty"><b>Cliente não informado</b><a href="/hub/v2/clientes.html">Voltar para a lista de clientes</a></div>'; return; }
+
+  function top(d) {
+    var c = d.client;
+    document.title = c.name + ' · upScale';
+    var crumb = document.querySelector('.v2-crumb b'); if (crumb) crumb.textContent = c.name;
+    var mgr = d.can.assign_manager
+      ? '<select class="input" id="cf-mgr" aria-label="Gestor"><option value="">Sem gestor</option>' + d.managers.map(function (m) { return '<option value="' + m.id + '"' + (c.manager && +c.manager.id === +m.id ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('') + '</select>'
+      : '<b>' + (c.manager ? esc(c.manager.name) : 'Sem gestor') + '</b>';
+    var stage = d.can.manage
+      ? '<select class="input" id="cf-stage" aria-label="Estágio">' + d.stages.map(function (s) { return '<option value="' + s.id + '"' + (s.id === c.stage ? ' selected' : '') + '>' + esc(s.label) + '</option>'; }).join('') + '</select>'
+      : '<span class="tag info">' + esc(c.stage_label) + '</span>';
+    document.getElementById('cf-top').innerHTML = '<div class="cf-head"><div class="cf-av">' + esc(c.initials) + '</div><div style="min-width:0">' +
+      '<h1>' + esc(c.name) + '</h1><div class="cf-meta">' +
+      (c.domain ? '<a href="https://' + esc(c.domain) + '" target="_blank" rel="noopener">' + esc(c.domain) + '</a>' : '<span>' + esc(c.type_label) + '</span>') +
+      '<span>Gestor ' + mgr + '</span><span>Estágio ' + stage + '</span><span>Cliente desde <b>' + since(c.since) + '</b></span></div></div>' +
+      '<div class="actions"><span class="cf-score" title="Saúde de 0 a 100"><span class="st ' + c.health.level + '">' + esc(c.health.label) + '</span><span class="num">' + c.health.score + '</span></span>' +
+      '<button class="btn" type="button" id="cf-task">Nova tarefa</button><a class="btn pri" href="/hub/v2/funil.html?ws=' + c.id + '">Abrir workspace</a></div></div>';
+    document.getElementById('cf-task').onclick = newTask;
+    var ms = document.getElementById('cf-mgr');
+    if (ms) ms.onchange = async function () { try { var r = await post({ action: 'manager', manager_user_id: ms.value ? +ms.value : null }); v2.toast(r.message); load(); } catch (e) { v2.toast(e.message); } };
+    var ss = document.getElementById('cf-stage');
+    if (ss) ss.onchange = async function () { try { var r = await post({ action: 'stage', stage: ss.value }); v2.toast(r.message); load(); } catch (e) { v2.toast(e.message); } };
+  }
+
+  function banner(b) {
+    var el = document.getElementById('cf-banner');
+    if (!b) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="banner bad" role="alert"><span class="st bad"></span><div style="flex:1;min-width:200px"><div class="t">' + esc(b.title) + '</div><div class="d">' + esc(b.text) + (b.at ? ' · ' + when(b.at) : '') + '</div></div>' +
+      (b.kind === 'conversion_after_edit' ? '<a class="btn sm" href="/hub/v2/funil.html?ws=' + ID + '">Ver a página</a>' : b.kind === 'alert' ? '<a class="btn sm" href="/hub/v2/alertas.html">Ver alertas</a>' : '') + '</div>';
+  }
+
+  function kpis(d) {
+    var k = d.kpis, b = k.booster;
+    document.getElementById('cf-kpis').innerHTML =
+      '<div class="kpi hero"><div class="lbl">Vendas hoje</div><div class="val">' + v2.brl(k.sales_today) + '</div><div class="sub">Páginas do funil</div></div>' +
+      '<div class="kpi"><div class="lbl">Últimos 7 dias</div><div class="val">' + v2.brl(k.sales_7d) + '</div><div class="sub">' + (k.delta_pct === null ? 'Sem média anterior' : '<span class="delta ' + (k.delta_pct >= 0 ? 'up' : 'down') + '">' + v2.signed(k.delta_pct) + '</span> vs média') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Pix pago (7 dias)</div><div class="val">' + v2.int(k.pix_paid_7d) + '</div><div class="sub">' + (k.pix_generated_7d ? v2.pct(k.pix_rate_7d || 0) + ' de ' + v2.int(k.pix_generated_7d) + ' gerados' : 'Nenhum Pix gerado') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Aceite do booster</div><div class="val">' + (b.rate === null ? '—' : v2.pct(b.rate)) + '</div><div class="sub">' + (b.buyers ? v2.int(b.accepted) + ' de ' + v2.int(b.buyers) + ' compradores da rifa' : 'Sem compras da rifa em 7 dias') + '</div></div>';
+  }
+
+  function chart(c) {
+    var el = document.getElementById('cf-chart'), days = c.days;
+    if (!days.some(function (x) { return x.value > 0; }) && !c.average) { el.innerHTML = '<div class="empty"><b>Sem vendas nos últimos 14 dias</b>Quando as páginas venderem, o gráfico aparece aqui.</div>'; return; }
+    var W = 700, H = 200, L = 46, B = 22, T = 8, n = days.length;
+    var max = Math.max.apply(null, days.map(function (x) { return x.value; }).concat([c.average * 1.15, 1]));
+    var step = (W - L) / n, bw = Math.max(6, step * 0.62), y = function (v) { return T + (H - T - B) * (1 - v / max); };
+    var g = '';
+    [0, 0.5, 1].forEach(function (f) { var v = max * f; g += '<line class="grid" x1="' + L + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 3) + '" text-anchor="end">' + esc(v2.brl(v)) + '</text>'; });
+    var bars = days.map(function (x, i) {
+      var h = Math.max(x.value > 0 ? 2 : 0, H - B - y(x.value)), cx = L + step * i + (step - bw) / 2, last = i === n - 1;
+      var lbl = (i % 2 === (n - 1) % 2) ? '<text x="' + (cx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + x.day.slice(8, 10) + '/' + x.day.slice(5, 7) + '</text>' : '';
+      return '<rect class="bar' + (last ? ' today' : '') + '" x="' + cx.toFixed(1) + '" y="' + (H - B - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3"><title>' + x.day.slice(8, 10) + '/' + x.day.slice(5, 7) + ': ' + v2.brl(x.value, true) + '</title></rect>' + lbl;
+    }).join('');
+    var avg = c.average > 0 ? '<line class="avg" x1="' + L + '" x2="' + W + '" y1="' + y(c.average) + '" y2="' + y(c.average) + '"><title>Média: ' + v2.brl(c.average, true) + ' por dia</title></line>' : '';
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Vendas por dia nos últimos 14 dias">' + g + bars + avg + '</svg>';
+  }
+
+  function funnel(f) {
+    var el = document.getElementById('cf-funnel');
+    var top = Math.max.apply(null, f.map(function (s) { return s.value || 0; }).concat([1]));
+    if (!f.some(function (s) { return s.value; })) { el.innerHTML = '<div class="empty" style="padding:20px"><b>Ainda sem movimento hoje</b>Visitas, Pix e vendas do dia aparecem aqui.</div>'; return; }
+    el.innerHTML = f.map(function (s, i) {
+      var prev = i ? f[i - 1].value : null;
+      var rate = s.value !== null && prev ? ' <small>' + v2.pct(s.value / prev * 100, 0) + ' da etapa anterior</small>' : (s.value === null ? ' <small>sem medição</small>' : '');
+      return '<div class="fn-row"><div>' + esc(s.label) + rate + '</div><div class="fn-tr"><i style="width:' + (s.value ? Math.max(1, s.value / top * 100) : 0) + '%"></i></div><div class="num">' + (s.value === null ? '—' : v2.int(s.value)) + '</div></div>';
+    }).join('');
+  }
+
+  function tasks(list) {
+    var el = document.getElementById('cf-tasks'), t = today();
+    if (!list.length) { el.innerHTML = '<div class="empty" style="padding:24px 20px"><b>Nenhuma tarefa</b>Crie a primeira para combinar o próximo passo.</div>'; return; }
+    el.innerHTML = list.slice(0, 30).map(function (k) {
+      var late = !k.done && k.due_date && k.due_date < t;
+      var d = [k.due_date ? (late ? '<span class="late">Atrasada · ' + v2.date(k.due_date) + '</span>' : 'Até ' + v2.date(k.due_date)) : '', k.assignee_name ? esc(k.assignee_name) : ''].filter(Boolean).join(' · ');
+      return '<label class="tk' + (k.done ? ' done' : '') + '"><input type="checkbox" data-task="' + k.id + '"' + (k.done ? ' checked' : '') + '><div><div class="t">' + esc(k.title) + '</div>' + (d ? '<div class="d">' + d + '</div>' : '') + '</div></label>';
+    }).join('');
+  }
+
+  function timeline(items) {
+    var el = document.getElementById('cf-tl');
+    if (!items.length) { el.innerHTML = '<div class="empty" style="padding:20px"><b>Nada por aqui ainda</b>Notas, tarefas, edições de página e alertas aparecem nesta linha do tempo.</div>'; return; }
+    var all = items; items = TL_ALL ? all : all.slice(0, 10);
+    el.innerHTML = items.map(function (i) {
+      return '<div class="tl-i ' + esc(i.type) + '"><span class="tl-dot">' + ic(i.type) + '</span><div style="min-width:0"><div class="t">' + esc(i.title) + '</div>' + (i.text ? '<div class="x">' + esc(i.text) + '</div>' : '') +
+        '<div class="w">' + when(i.at) + (i.who ? ' · ' + esc(i.who) : '') + '</div></div></div>';
+    }).join('') + (all.length > items.length ? '<div style="padding-top:10px"><button class="btn sm" type="button" id="cf-tl-more">Mostrar mais ' + (all.length - items.length) + '</button></div>' : '');
+    var mb = document.getElementById('cf-tl-more');
+    if (mb) mb.onclick = function () { TL_ALL = true; timeline(all); };
+  }
+
+  function info(d) {
+    var p = d.profile, c = d.client;
+    var wa = p.contact_whatsapp ? '<a href="https://wa.me/55' + esc(p.contact_whatsapp.replace(/^55(?=\d{10,11}$)/, '')) + '" target="_blank" rel="noopener">' + esc(p.contact_whatsapp) + '</a>' : '<span class="muted">—</span>';
+    document.getElementById('cf-info').innerHTML = '<dl><dt>Contato</dt><dd>' + (p.contact_name ? esc(p.contact_name) : '<span class="muted">—</span>') + '</dd><dt>WhatsApp</dt><dd>' + wa + '</dd>' +
+      '<dt>Plataforma da rifa</dt><dd>' + (p.raffle_platform ? esc(p.raffle_platform) : '<span class="muted">—</span>') + '</dd>' +
+      '<dt>Último contato</dt><dd>' + (c.last_contact_at ? when(c.last_contact_at) + ' <span class="muted">(' + c.days_since_contact + ' dias)</span>' : '<span class="neg">Nunca registrado</span>') + '</dd>' +
+      (c.parent_name ? '<dt>Parceiro</dt><dd>' + esc(c.parent_name) + '</dd>' : '') + '</dl>';
+    var b = document.getElementById('cf-edit'); b.hidden = !d.can.manage; b.onclick = editInfo;
+  }
+
+  function healthCard(h) {
+    var names = { sales: 'Vendas vs média', pix: 'Pix pago ÷ gerado', alerts: 'Alertas e erros', contact: 'Dias sem contato' };
+    document.getElementById('cf-health').innerHTML = Object.keys(names).map(function (k) {
+      var v = h.parts[k];
+      return '<div class="fn-row" style="grid-template-columns:1fr 90px 34px;margin-top:8px"><div style="font-size:12.5px">' + names[k] + ' <small>peso ' + v2.pct(h.weights[k], 0) + '</small></div>' +
+        '<div class="fn-tr" style="height:8px"><i style="width:' + (v === null ? 0 : v) + '%"></i></div><div class="num" style="font-size:12.5px">' + (v === null ? '—' : v) + '</div></div>';
+    }).join('') + '<p class="muted" style="font-size:12px;margin:12px 0 0">Itens sem dado saem da conta e o peso vai para os outros.</p>';
+  }
+
+  function newTask() {
+    var opts = '<option value="">Sem responsável</option>' + D.managers.map(function (m) { return '<option value="' + m.id + '"' + (me.user_id && +me.user_id === +m.id ? ' selected' : '') + '>' + esc(m.name) + '</option>'; }).join('');
+    v2.modal({ title: 'Nova tarefa', ok: 'Criar tarefa',
+      body: '<p class="muted" style="margin:0 0 14px;font-size:13px">' + esc(D.client.name) + '</p><div style="display:flex;flex-direction:column;gap:12px">' +
+        '<label class="field">O que precisa ser feito<input name="title" maxlength="200" placeholder="Ex.: revisar a página do booster"></label>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label class="field">Responsável<select name="who">' + opts + '</select></label>' +
+        '<label class="field">Prazo<input name="due" type="date"></label></div></div>',
+      onOk: async function (m) {
+        var title = m.querySelector('[name=title]').value.trim();
+        if (!title) { v2.toast('Escreva o que precisa ser feito.'); return false; }
+        var r = await post({ action: 'task', title: title, assignee_user_id: +m.querySelector('[name=who]').value || null, due_date: m.querySelector('[name=due]').value || null });
+        v2.toast(r.message); load();
+      } });
+  }
+
+  function editInfo() {
+    var p = D.profile;
+    v2.modal({ title: 'Dados do cliente', ok: 'Salvar',
+      body: '<div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">' +
+        '<label class="field">Nome do contato<input name="contact_name" maxlength="120" value="' + esc(p.contact_name || '') + '"></label>' +
+        '<label class="field">WhatsApp (DDD + número)<input name="contact_whatsapp" inputmode="tel" value="' + esc(p.contact_whatsapp || '') + '" placeholder="11 98765-4321"></label>' +
+        '<label class="field">Plataforma da rifa<input name="raffle_platform" maxlength="80" value="' + esc(p.raffle_platform || '') + '" placeholder="Ex.: Incrível Tech"></label></div>',
+      onOk: async function (m) {
+        var b = { action: 'info' };
+        ['contact_name', 'contact_whatsapp', 'raffle_platform'].forEach(function (k) { b[k] = m.querySelector('[name=' + k + ']').value; });
+        var r = await post(b); v2.toast(r.message); load();
+      } });
+  }
+
+  document.getElementById('cf-task-2').onclick = function () { if (D) newTask(); };
+  document.getElementById('cf-tasks').addEventListener('change', async function (e) {
+    var id = e.target.dataset.task; if (!id) return;
+    e.target.disabled = true;
+    try { var r = await post({ action: 'task_done', task_id: +id, done: e.target.checked }); v2.toast(r.message); load(); }
+    catch (x) { e.target.checked = !e.target.checked; e.target.disabled = false; v2.toast(x.message); }
+  });
+  document.getElementById('cf-save-note').onclick = async function () {
+    var ta = document.getElementById('cf-note'), body = ta.value.trim(), btn = this;
+    if (!body) { ta.focus(); v2.toast('Escreva a nota.'); return; }
+    btn.disabled = true;
+    try { var r = await post({ action: 'note', body: body, contact: document.getElementById('cf-contact').checked }); ta.value = ''; document.getElementById('cf-contact').checked = false; v2.toast(r.message); load(); }
+    catch (e) { v2.toast(e.message); } finally { btn.disabled = false; }
+  };
+
+  async function load() {
+    try {
+      D = await v2.api('/api/admin/v2/clientes.php?action=detail&id=' + ID);
+      top(D); banner(D.banner); kpis(D); chart(D.chart); funnel(D.funnel); tasks(D.tasks); timeline(D.timeline); info(D); healthCard(D.health);
+      document.getElementById('cf-src').textContent = D.source === 'metrics' ? 'Números atualizados a cada 5 min' : 'Números ao vivo';
+    } catch (e) {
+      document.getElementById('page').innerHTML = '<div class="card empty"><b>' + (e.status === 403 ? 'Você não tem acesso a este cliente' : e.status === 404 ? 'Cliente não encontrado' : 'Não foi possível carregar o cliente') + '</b>' + esc(e.message) +
+        '<div style="margin-top:12px"><a class="btn sm" href="/hub/v2/clientes.html">Voltar para clientes</a></div></div>';
+    }
+  }
+  load();
+});
+</script>
+</body>
+</html>
