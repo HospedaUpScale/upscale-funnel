@@ -40,8 +40,17 @@ $withLinks = function (array $inv) use ($pdo, $clientName): array {
     $msg = Billing::message($inv, $clientName($inv['workspace_id'], $acc), Billing::settings($pdo));
     $inv['whatsapp_url'] = $acc['whatsapp'] !== '' ? Billing::whatsappUrl($acc['whatsapp'], $msg) : null;
     $inv['message'] = $msg;
+    // Painel antigo só conhece open/sent/paid/cancelled: "vista" e "vencida" aparecem como enviada (com overdue), estorno como cancelada.
+    $inv['status_v2'] = $inv['status'];
+    $inv['status'] = ['viewed' => 'sent', 'overdue' => 'sent', 'refunded' => 'cancelled'][$inv['status']] ?? $inv['status'];
     return $inv;
 };
+$actor = $auth ? ['id' => $auth['user_id'] ?? null, 'name' => !empty($auth['user_id']) ? null : 'Master (conta principal)', 'role' => $auth['role']] : ['name' => 'Ambiente local'];
+if (!empty($actor['id'])) {
+    $st = $pdo->prepare('SELECT name FROM users WHERE id = ?');
+    $st->execute([(int)$actor['id']]);
+    $actor['name'] = (string)($st->fetchColumn() ?: 'Usuário #' . $actor['id']);
+}
 
 try {
     if ($request->method() === 'GET') {
@@ -80,13 +89,13 @@ try {
     switch ($action) {
         case 'save_account':
             $needClient();
-            JsonResponse::success(['account' => Billing::saveAccount($pdo, $wsId, $in), 'message' => 'Cadastro de cobrança salvo.']);
+            JsonResponse::success(['account' => Billing::saveAccount($pdo, $wsId, $in, $actor), 'message' => 'Cadastro de cobrança salvo.']);
         case 'preview':
             $needClient();
             JsonResponse::success(['preview' => Billing::preview($pdo, $wsId, SalesLedger::cleanDate((string)($in['from'] ?? '')), SalesLedger::cleanDate((string)($in['to'] ?? '')), $campaignId)]);
         case 'create_invoice':
             $needClient();
-            $inv = Billing::createInvoice($pdo, $wsId, (string)($in['from'] ?? ''), (string)($in['to'] ?? ''), $campaignId);
+            $inv = Billing::createInvoice($pdo, $wsId, (string)($in['from'] ?? ''), (string)($in['to'] ?? ''), $campaignId, ['origin' => 'manual', 'actor' => $actor]);
             JsonResponse::success(['invoice' => $withLinks($inv), 'message' => 'Fatura #' . $inv['id'] . ' criada.']);
         case 'generate_due':
             // Gera a fatura do último período fechado de cada cliente ativo com ciclo diário ou semanal.
@@ -98,7 +107,7 @@ try {
                 if (!$period) continue;
                 if (Billing::preview($pdo, $id, $period[0], $period[1])['amount'] <= 0) { $skipped++; continue; }
                 try {
-                    $inv = Billing::createInvoice($pdo, $id, $period[0], $period[1]);
+                    $inv = Billing::createInvoice($pdo, $id, $period[0], $period[1], null, ['origin' => 'manual', 'actor' => $actor]);
                     $created[] = $inv['id'];
                 } catch (\DomainException $e) {
                     $skipped++;
@@ -107,10 +116,10 @@ try {
             JsonResponse::success(['created' => $created, 'skipped' => $skipped,
                 'message' => count($created) ? count($created) . ' fatura(s) criada(s).' : 'Nenhuma fatura nova: os períodos fechados já foram cobrados.']);
         case 'set_status':
-            $inv = Billing::setStatus($pdo, (int)($in['invoice_id'] ?? 0), (string)($in['status'] ?? ''));
+            $inv = Billing::setStatus($pdo, (int)($in['invoice_id'] ?? 0), (string)($in['status'] ?? ''), $actor);
             JsonResponse::success(['invoice' => $withLinks($inv)]);
         case 'save_settings':
-            JsonResponse::success(['settings' => Billing::saveSettings($pdo, $in), 'message' => 'Configurações de cobrança salvas.']);
+            JsonResponse::success(['settings' => Billing::saveSettings($pdo, array_intersect_key($in, array_flip(Billing::SETTINGS)), $actor), 'message' => 'Configurações de cobrança salvas.']);
         case 'save_goal':
             Billing::saveGoal($pdo, (string)($in['period'] ?? ''), (float)str_replace(',', '.', (string)($in['target'] ?? 0)));
             JsonResponse::success(['message' => 'Meta salva.']);
@@ -120,5 +129,5 @@ try {
 } catch (\InvalidArgumentException | \DomainException $e) {
     JsonResponse::error($e->getMessage(), 422);
 } catch (\PDOException $e) {
-    JsonResponse::error('Faça o deploy para criar as tabelas do financeiro (migração 0041).', 503);
+    JsonResponse::error('Faça o deploy para criar as tabelas do financeiro (migrações 0041 e 0050).', 503);
 }
