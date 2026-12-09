@@ -16,6 +16,7 @@ if ($request->method() !== 'POST') {
 }
 
 $input = $request->all();
+\App\Errors\Recorder::watch($pdo, $workspace->id, 'server_pix', ['offer_id' => (int)($input['offer_id'] ?? 0) ?: null, 'session_key' => (string)($input['token'] ?? '')]); // Central de erros: registra se gerar este Pix falhar
 
 // 1. Resolve Offer
 $offerRepo = new OfferRepository($pdo);

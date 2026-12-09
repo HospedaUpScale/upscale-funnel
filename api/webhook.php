@@ -112,6 +112,7 @@ $logEntry = [
 
 // 3.1 Token precisa ser o segredo global ou o token de API de algum workspace ativo.
 if (!$webhookAuth->isGlobalSecret($webhookToken) && !$webhookAuth->workspaceForToken($webhookToken)) {
+    \App\Errors\Recorder::server($pdo, null, 'webhook_refused', 'Aviso de pagamento com token de webhook inválido', ['http_status' => 401]); // Central de erros
     http_response_code(401);
     echo json_encode(['status' => 'error', 'message' => 'Token de webhook inválido.'], JSON_UNESCAPED_UNICODE);
     exit;
@@ -188,6 +189,7 @@ if ($transaction && !$order) {
 // do pedido — devolve 404 (mesma resposta, para não revelar pedidos de outros clientes).
 if (!$transaction || !$order
     || !$webhookAuth->authorizesWorkspace($webhookToken, (int) $order['workspace_id'])) {
+    \App\Errors\Recorder::server($pdo, $webhookAuth->workspaceForToken($webhookToken)?->id, 'webhook_refused', 'Aviso de pagamento para pedido não encontrado', ['http_status' => 404, 'txid' => is_scalar($txid) ? (string)$txid : null, 'pedido' => is_scalar($externalOrderId) ? (string)$externalOrderId : null], is_scalar($txid) ? (string)$txid : null); // Central de erros
     http_response_code(404);
     echo json_encode([
         'status'  => 'error',
@@ -221,6 +223,7 @@ if ($isPaid) {
     $quotasToAdd = $settled['quotas_awarded'];
     $customer = $settled['customer'];
     $postbackResult = $settled['postback_delivery'];
+    if (is_array($postbackResult) && empty($postbackResult['delivered'])) \App\Errors\Recorder::server($pdo, $workspaceId, 'raffle_notify', 'A rifa não confirmou o aviso de cotas pagas (HTTP ' . (int)($postbackResult['status_code'] ?? 0) . ')', ['order_id' => (int)$order['id'], 'offer_id' => $order['offer_id'] ?? null, 'tentativas' => $postbackResult['attempts'] ?? null, 'http_status' => $postbackResult['status_code'] ?? null, 'resposta' => mb_substr((string)($postbackResult['response'] ?? ''), 0, 300)], 'order:' . $order['id']); // Central de erros
 
     echo json_encode([
         'status'             => 'success',

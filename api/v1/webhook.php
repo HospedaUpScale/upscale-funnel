@@ -74,6 +74,7 @@ if (!$tokenWorkspace) {
 }
 
 $targetWsId = $tokenWorkspace->id;
+\App\Errors\Recorder::watch($pdo, $targetWsId, 'sale_refused'); // Central de erros: registra se esta venda for recusada ou falhar
 
 // 2. Extração Flexível do Payload de Venda da Rifa
 $input = $request->all();
@@ -204,11 +205,11 @@ if ($campaignRef !== '') {
 // Viu todas → sem oferta: o comprador vai direto para os números.
 $semOferta = false;
 if ($campaignId) {
-    $flow = \App\Campaigns\OfferFlow::active($pdo, $targetWsId, $campaignId);
+    $flow = \App\Campaigns\OfferFlow::active($pdo, $targetWsId, $campaignId, \App\Campaigns\OfferFlow::buyerSeed($extOrderIdRaw));
     if ($flow) {
         $customerKey = \App\Campaigns\OfferFlow::customerKey(['customer_cpf' => $cpf, 'customer_phone' => $phone]);
         $servable = \App\Campaigns\OfferFlow::servableIds($pdo, $targetWsId, $campaignId);
-        $entryId = \App\Campaigns\OfferFlow::entry($flow, $servable, \App\Campaigns\OfferFlow::seen($pdo, $targetWsId, $customerKey));
+        $entryId = \App\Campaigns\OfferFlow::entry($flow, $servable, \App\Campaigns\OfferFlow::seen($pdo, $targetWsId, $customerKey), $amount);
         if ($entryId) {
             $offer = $offerRepo->find($entryId, $targetWsId) ?: $offer;
         } else {

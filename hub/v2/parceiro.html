@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do parceiro · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .pt-top { background: var(--side); color: var(--side-text); }
+  .pt-bar { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 16px 28px 0; flex-wrap: wrap; }
+  .pt-bar img { height: 24px; }
+  .pt-who { display: flex; flex-direction: column; padding-left: 14px; border-left: 1px solid var(--side-act); }
+  .pt-who b { color: #fff; font-size: 15px; font-weight: 600; }
+  .pt-who span { font-size: 12px; color: var(--side-muted); }
+  .pt-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .pt-ro { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--side-2); color: var(--side-text); font-size: 12px; font-weight: 600; }
+  .pt-top .icon-btn { background: var(--side-2); border-color: var(--side-act); color: var(--side-text); }
+  .pt-top .icon-btn:hover { background: var(--side-act); color: #fff; }
+  .pt-out { height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--side-act); background: transparent; color: var(--side-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .pt-out:hover { background: var(--side-2); color: #fff; }
+  .pt-tabs { max-width: 1280px; margin: 0 auto; display: flex; gap: 4px; padding: 14px 28px 0; overflow-x: auto; }
+  .pt-tabs button { height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--side-text); font-size: 13.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .pt-tabs button:hover { color: #fff; }
+  .pt-tabs button.on { color: #fff; font-weight: 600; border-bottom-color: var(--accent); }
+  .pt-main { margin: 0 auto; }
+  .pt-hero .val { font-size: 36px; }
+  .pt-note { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--ink-3); padding: 0 4px; }
+  .pt-note::before { content: ''; flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
+  .pt-paid { background: var(--brand-soft); border-color: transparent; }
+  .pt-paid b { color: var(--ink); }
+  .pt-paid .acts { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .pt-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 20px 14px; }
+  .pt-filters .input { height: 36px; border-radius: 999px; }
+  .pt-reason { white-space: normal; font-size: 12.5px; color: var(--ink-2); max-width: 300px; }
+  .pt-sec[hidden] { display: none; }
+  .pt-month { height: 34px; border-radius: 999px; }
+  @media (max-width: 700px) { .pt-bar, .pt-tabs { padding-left: 16px; padding-right: 16px; } .pt-hide-sm { display: none; } .pt-who { border-left: 0; padding-left: 0; } }
+</style>
+</head>
+<body data-page="parceiro" data-layout="bare" data-title="Painel do parceiro">
+<header class="pt-top">
+  <div class="pt-bar">
+    <img src="/hub/v2/img/logo-upscale-white.svg" alt="upScale">
+    <div class="pt-who"><b id="pt-name"><span class="skel" style="display:inline-block;width:120px;height:14px"></span></b><span>Parceiro upScale</span></div>
+    <div class="pt-right">
+      <span class="pt-ro" id="pt-ro">Somente leitura</span>
+      <button class="icon-btn" type="button" id="v2-theme" aria-label="Trocar tema"></button>
+      <button class="pt-out" type="button" id="pt-out">Sair</button>
+    </div>
+  </div>
+  <nav class="pt-tabs" role="tablist" aria-label="Seções do painel">
+    <button type="button" role="tab" data-tab="resumo" class="on" aria-selected="true">Resumo</button>
+    <button type="button" role="tab" data-tab="clientes" aria-selected="false">Clientes</button>
+    <button type="button" role="tab" data-tab="extrato" aria-selected="false">Extrato</button>
+    <button type="button" role="tab" data-tab="repasses" aria-selected="false">Repasses</button>
+  </nav>
+</header>
+<main class="v2-main pt-main" id="page">
+  <div id="pt-view">
+    <section class="card kpis">
+      <div class="kpi"><div class="skel" style="width:140px"></div><div class="skel" style="width:160px;height:36px;margin-top:12px"></div></div>
+      <div class="kpi"><div class="skel" style="width:100px"></div><div class="skel" style="width:110px;height:28px;margin-top:12px"></div></div>
+      <div class="kpi"><div class="skel" style="width:100px"></div><div class="skel" style="width:110px;height:28px;margin-top:12px"></div></div>
+      <div class="kpi"><div class="skel" style="width:100px"></div><div class="skel" style="width:110px;height:28px;margin-top:12px"></div></div>
+    </section>
+    <section class="card"><div class="card-b" style="padding-top:18px"><div class="skel" style="height:40px"></div><div class="skel" style="height:40px;margin-top:10px"></div><div class="skel" style="height:40px;margin-top:10px"></div></div></section>
+  </div>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+(function () {
+  // Tema e sair funcionam mesmo antes dos dados chegarem.
+  var paint = function () { v2.setTheme(document.documentElement.classList.contains('dark')); };
+  paint();
+  document.getElementById('v2-theme').onclick = function () { v2.setTheme(!document.documentElement.classList.contains('dark')); };
+  document.getElementById('pt-out').onclick = function () {
+    v2.api('/api/admin/logout.php', { method: 'POST' }).catch(function () {}).then(function () {
+      try { localStorage.removeItem('upscale_admin_token'); } catch (e) {}
+      location.href = '/hub/';
+    });
+  };
+})();
+
+v2.ready(async function (me) {
+  var esc = v2.esc, brl = function (v) { return v2.brl(v, true); };
+  var $ = function (id) { return document.getElementById(id); };
+  var view = $('pt-view');
+  var qs = new URLSearchParams(location.search);
+  var partnerId = +qs.get('partner_id') || 0;
+  var API = '/api/admin/v2/parceiro.php';
+  var withP = function (u) { return partnerId ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'partner_id=' + partnerId : u; };
+  var PAYOUT = { agendado: ['info', 'Agendado'], pago: ['att', 'Pago, falta confirmar'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
+  var ENTRY = { previsto: ['', 'Previsto'], disponivel: ['info', 'Disponível'], pago: ['att', 'Pago'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
+  var PAY = { paid: ['ok', 'Pagou'], open: ['att', 'Em aberto'], overdue: ['bad', 'Atrasado'], none: ['', 'Sem fatura'] };
+  var MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  function pctTxt(v) { return v == null ? '—' : v2.pct(v, 2); }
+  function tag(map, k) { var m = map[k] || ['', k]; return '<span class="tag ' + m[0] + '">' + esc(m[1]) + '</span>'; }
+  function st(map, k) { var m = map[k] || ['', k]; return '<span class="st ' + m[0] + '">' + esc(m[1]) + '</span>'; }
+  function period(a, b) { if (!a) return '—'; return a === b || !b ? v2.date(a) : v2.date(a) + ' a ' + v2.date(b); }
+  function ini(n) { return String(n || '?').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
+  function monthLabel(m) { var p = m.split('-'); return MONTHS[+p[1] - 1] + ' de ' + p[0]; }
+
+  if (me.role !== 'partner_admin' && !partnerId) {
+    view.innerHTML = '<section class="card"><div class="empty"><b>Escolha um parceiro</b>Abra este painel pela tela <a href="/hub/v2/parceiros.html">Parceiros</a> para ver como o parceiro vê.</div></section>';
+    $('pt-name').textContent = 'Visualização da agência';
+    return;
+  }
+
+  var d = null, entries = null, tab = (location.hash || '#resumo').slice(1), month = qs.get('month') || '';
+  if (['resumo', 'clientes', 'extrato', 'repasses'].indexOf(tab) < 0) tab = 'resumo';
+
+  document.querySelectorAll('.pt-tabs [data-tab]').forEach(function (b) {
+    b.onclick = function () { tab = b.dataset.tab; history.replaceState(null, '', location.pathname + location.search + '#' + tab); render(); };
+  });
+
+  async function load() {
+    try { d = await v2.api(withP(API + (month ? '?month=' + month : ''))); }
+    catch (e) { view.innerHTML = '<section class="card"><div class="empty"><b>Não foi possível carregar</b>' + esc(e.message) + '</div></section>'; return; }
+    month = d.summary.month;
+    $('pt-name').textContent = d.partner.name;
+    document.title = d.partner.name + ' · Parceiro upScale';
+    $('pt-ro').textContent = d.read_only ? 'Visualização da agência · somente leitura' : 'Somente leitura';
+    render();
+  }
+
+  function render() {
+    document.querySelectorAll('.pt-tabs [data-tab]').forEach(function (b) { var on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    if (!d) return;
+    if (tab === 'resumo') view.innerHTML = resumo();
+    else if (tab === 'clientes') view.innerHTML = clientesCard(true);
+    else if (tab === 'repasses') view.innerHTML = repassesCard(false);
+    else { view.innerHTML = extratoShell(); loadEntries(); }
+    wire();
+  }
+
+  function paidBanners() {
+    return (d.summary.awaiting_confirmation || []).map(function (p) {
+      return '<div class="banner pt-paid"><div><b>Lote #' + p.id + ' foi pago para você · <span class="num">' + brl(p.total) + '</span></b>' +
+        (p.receipt_url ? ' · <a href="' + esc(p.receipt_url) + '" target="_blank" rel="noopener">ver comprovante</a>' : '') +
+        '<div class="muted" style="font-size:12.5px;margin-top:2px">Pago em ' + v2.date(p.paid_at) + '. Confira na sua conta e confirme.</div></div>' +
+        (d.read_only ? '' : '<div class="acts"><button class="btn" type="button" data-contest="' + p.id + '">Contestar</button><button class="btn pri" type="button" data-confirm="' + p.id + '">Confirmar recebimento</button></div>') + '</div>';
+    }).join('');
+  }
+
+  function resumo() {
+    var s = d.summary, n = s.next_payout;
+    return paidBanners() +
+      '<div class="page-head"><div><h1>Olá, ' + esc(d.partner.name) + '</h1><p>Você ganha ' + pctTxt(d.partner.pct) + ' ' + (d.partner.base === 'client_gmv' ? 'sobre o faturamento dos seus clientes' : 'sobre o que a upScale recebe dos seus clientes') + '.</p></div>' +
+      '<div class="actions"><input type="month" class="input pt-month" id="pt-month" value="' + esc(month) + '" aria-label="Mês"></div></div>' +
+      '<section class="card kpis">' +
+      '<div class="kpi hero pt-hero"><div class="lbl">Disponível para receber</div><div class="val num">' + brl(s.available) + '</div><div class="sub">próximo repasse ' + v2.date(n.date) + (n.amount > 0 ? ' · ' + brl(n.amount) : '') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Previsto</div><div class="val num">' + brl(s.forecast) + '</div><div class="sub">faturas que o cliente ainda vai pagar</div></div>' +
+      '<div class="kpi"><div class="lbl">Recebido em ' + esc(monthLabel(month)) + '</div><div class="val num">' + brl(s.received_month) + '</div><div class="sub">lotes pagos no mês</div></div>' +
+      '<div class="kpi"><div class="lbl">Total recebido</div><div class="val num">' + brl(s.total) + '</div><div class="sub">desde o início</div></div></section>' +
+      '<p class="pt-note">Só entra no disponível o que o cliente já pagou à upScale. Repasse ' + esc(n.label.toLowerCase()) + '.</p>' +
+      '<div class="row"><div class="grow">' + clientesCard(false) + '</div><div class="side">' + repassesCard(true) + '</div></div>';
+  }
+
+  function clientesCard(full) {
+    var c = d.clients || [];
+    var h = '<section class="card"><div class="card-h"><h2>Seus clientes</h2>' + (full ? '<input type="month" class="input pt-month more" id="pt-month" value="' + esc(month) + '" aria-label="Mês" style="margin-left:auto">' : '<span class="more muted" style="font-weight:500">' + esc(monthLabel(month)) + '</span>') + '</div>';
+    if (!c.length) return h + '<div class="empty"><b>Nenhum cliente ligado ainda</b>Quando a upScale ligar um cliente a você, ele aparece aqui com as vendas e a sua parte.</div></section>';
+    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th class="r pt-hide-sm">Vendas do cliente</th><th class="r">Fatura upScale</th><th>Cliente pagou?</th><th class="r">Sua parte</th>' + (full ? '<th class="r pt-hide-sm">%</th><th>Situação</th>' : '') + '</tr></thead><tbody>' +
+      c.map(function (x) {
+        var sit = x.available > 0 ? '<span class="st info">Disponível</span>' : x.forecast > 0 ? '<span class="st">Previsto</span>' : x.your_share > 0 ? '<span class="st ok">Repassado</span>' : '<span class="muted">—</span>';
+        return '<tr><td><div class="who"><i>' + esc(ini(x.name)) + '</i><div>' + esc(x.name) + (x.invoices ? '<small>' + x.invoices + (x.invoices === 1 ? ' fatura' : ' faturas') + ' no mês</small>' : '') + '</div></div></td>' +
+          '<td class="r num pt-hide-sm">' + brl(x.client_sales) + '</td><td class="r num">' + brl(x.upscale_invoice) + '</td><td>' + st(PAY, x.payment.state) + '</td>' +
+          '<td class="r num"><b>' + brl(x.your_share) + '</b></td>' +
+          (full ? '<td class="r num pt-hide-sm">' + pctTxt(x.pct) + (x.share_pct < 100 ? ' <span class="muted">· divisão ' + pctTxt(x.share_pct) + '</span>' : '') + '</td><td>' + sit + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div></section>';
+  }
+
+  function repassesCard(compact) {
+    var p = d.payouts || [];
+    var h = (compact ? '' : paidBanners()) + '<section class="card"><div class="card-h"><h2>Repasses</h2>' + (compact && p.length ? '<a class="more" href="#repasses" data-goto="repasses">Ver todos</a>' : '') + '</div>';
+    if (!p.length) return h + '<div class="empty"><b>Nenhum repasse ainda</b>O primeiro repasse sai no próximo dia de pagamento, se houver saldo disponível.</div></section>';
+    if (compact) {
+      return h + '<div class="list">' + p.slice(0, 5).map(function (x) {
+        return '<div><div><div class="t">Lote #' + x.id + ' · <span class="num">' + brl(x.total) + '</span></div><div class="d">' + tag(PAYOUT, x.status) + '</div></div><span class="when">' + v2.date(x.paid_at || x.scheduled_for) + '</span></div>';
+      }).join('') + '</div></section>';
+    }
+    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Lote</th><th class="pt-hide-sm">Período</th><th class="r">Valor</th><th>Situação</th><th class="r">Comprovante</th></tr></thead><tbody>' +
+      p.map(function (x) {
+        var when = x.status === 'agendado' ? 'previsto para ' + v2.date(x.scheduled_for) : x.confirmed_at ? 'confirmado ' + v2.date(x.confirmed_at) : x.paid_at ? 'pago ' + v2.date(x.paid_at) : '';
+        var extra = x.status === 'contestado' && x.contest_reason ? '<div class="pt-reason">Seu motivo: “' + esc(x.contest_reason) + '”</div>' : x.resolution_note ? '<div class="pt-reason">upScale: ' + esc(x.resolution_note) + '</div>' : '';
+        return '<tr><td><b class="num">#' + x.id + '</b> <span class="muted">· ' + x.items_count + (x.items_count === 1 ? ' item' : ' itens') + '</span></td><td class="pt-hide-sm">' + period(x.period_start, x.period_end) + '</td>' +
+          '<td class="r num"><b>' + brl(x.total) + '</b></td><td>' + tag(PAYOUT, x.status) + ' <span class="muted" style="font-size:12px">' + esc(when) + '</span>' + extra + '</td>' +
+          '<td class="r">' + (x.receipt_url ? '<a class="btn sm" href="' + esc(x.receipt_url) + '" target="_blank" rel="noopener">Ver</a>' : '<span class="muted">—</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div></section>';
+  }
+
+  function extratoShell() {
+    var opts = (d.clients || []).map(function (c) { return '<option value="' + c.workspace_id + '">' + esc(c.name) + '</option>'; }).join('');
+    return '<section class="card"><div class="card-h"><h2>Extrato</h2><button class="btn sm more" type="button" id="pt-csv">Baixar CSV</button></div>' +
+      '<div class="pt-filters"><select class="input" id="pt-f-status" aria-label="Situação"><option value="">Todas as situações</option>' +
+      Object.keys(ENTRY).map(function (k) { return '<option value="' + k + '">' + ENTRY[k][1] + '</option>'; }).join('') + '</select>' +
+      '<select class="input" id="pt-f-client" aria-label="Cliente"><option value="">Todos os clientes</option>' + opts + '</select></div>' +
+      '<div id="pt-entries"><div class="card-b">' + [1, 2, 3].map(function () { return '<div class="skel" style="height:36px;margin-top:10px"></div>'; }).join('') + '</div></div></section>' +
+      '<p class="pt-note">Cada linha mostra a base, a porcentagem e a sua parte. Estornos aparecem como valor negativo e são descontados no próximo repasse.</p>';
+  }
+  function filterQs() {
+    var s = $('pt-f-status').value, c = $('pt-f-client').value;
+    return (s ? '&status=' + encodeURIComponent(s) : '') + (c ? '&client=' + encodeURIComponent(c) : '');
+  }
+  async function loadEntries() {
+    var box = $('pt-entries');
+    try { entries = (await v2.api(withP(API + '?view=extrato' + filterQs()))).entries; }
+    catch (e) { box.innerHTML = '<div class="empty"><b>Não foi possível carregar</b>' + esc(e.message) + '</div>'; return; }
+    if (!entries.length) { box.innerHTML = '<div class="empty"><b>Nada por aqui</b>Os lançamentos aparecem quando a upScale emite a fatura de um cliente seu.</div>'; return; }
+    box.innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Data</th><th>Cliente</th><th class="pt-hide-sm">Período</th><th class="r pt-hide-sm">Base × %</th><th class="r">Sua parte</th><th>Situação</th></tr></thead><tbody>' +
+      entries.map(function (e) {
+        return '<tr><td>' + v2.date(e.created_at) + '</td><td>' + esc(e.client_name || '—') + (e.kind === 'estorno' ? ' <span class="tag bad">estorno</span>' : '') + (e.invoice_id ? ' <span class="muted" style="font-size:12px">fatura #' + e.invoice_id + '</span>' : '') + '</td>' +
+          '<td class="pt-hide-sm">' + period(e.period_start, e.period_end) + '</td><td class="r num pt-hide-sm">' + brl(e.base_amount) + ' × ' + pctTxt(e.pct) + (e.share_pct < 100 ? ' × ' + pctTxt(e.share_pct) : '') + '</td>' +
+          '<td class="r num ' + (e.amount < 0 ? 'neg' : '') + '"><b>' + brl(e.amount) + '</b></td><td>' + st(ENTRY, e.status) + (e.payout_id ? ' <span class="muted" style="font-size:12px">lote #' + e.payout_id + '</span>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  async function downloadCsv() {
+    var t = ''; try { t = localStorage.getItem('upscale_admin_token') || ''; } catch (e) {}
+    try {
+      var r = await fetch(withP(API + '?view=extrato&format=csv' + filterQs()), { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var blob = await r.blob(), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'extrato-upscale.csv'; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    } catch (e) { v2.toast('Não foi possível baixar: ' + e.message); }
+  }
+
+  function wire() {
+    var m = $('pt-month'); if (m) m.onchange = function () { if (m.value) { month = m.value; load(); } };
+    view.querySelectorAll('[data-goto]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); tab = a.dataset.goto; history.replaceState(null, '', location.pathname + location.search + '#' + tab); render(); }; });
+    view.querySelectorAll('[data-confirm]').forEach(function (b) { b.onclick = function () { confirmPayout(+b.dataset.confirm); }; });
+    view.querySelectorAll('[data-contest]').forEach(function (b) { b.onclick = function () { contestPayout(+b.dataset.contest); }; });
+    var csv = $('pt-csv'); if (csv) csv.onclick = downloadCsv;
+    var fs = $('pt-f-status'), fc = $('pt-f-client');
+    if (fs) fs.onchange = loadEntries; if (fc) fc.onchange = loadEntries;
+  }
+
+  function payoutById(id) { return (d.payouts || []).concat(d.summary.awaiting_confirmation || []).find(function (p) { return p.id === id; }); }
+  function confirmPayout(id) {
+    var p = payoutById(id);
+    v2.modal({
+      title: 'Confirmar recebimento do lote #' + id, ok: 'Confirmar recebimento',
+      body: '<p style="font-size:13.5px;color:var(--ink-2)">Você confirma que recebeu <b class="num">' + brl(p ? p.total : 0) + '</b> na sua conta?</p>',
+      onOk: async function () { var r = await v2.api(withP(API), { method: 'POST', body: { action: 'confirm', payout_id: id } }); v2.toast(r.message); load(); }
+    });
+  }
+  function contestPayout(id) {
+    v2.modal({
+      title: 'Contestar lote #' + id, ok: 'Enviar contestação',
+      body: '<div style="display:grid;gap:12px;margin-top:12px"><p style="margin:0;font-size:13px;color:var(--ink-3)">Conte o que aconteceu (valor diferente, não caiu na conta…). A upScale analisa e responde.</p>' +
+        '<label class="field">Motivo<textarea name="reason" maxlength="500" required></textarea></label><p class="pt-err" style="margin:0;color:var(--neg);font-size:12.5px" hidden></p></div>',
+      onOk: async function (s) {
+        var reason = s.querySelector('[name=reason]').value.trim(), err = s.querySelector('.pt-err');
+        if (reason.length < 5) { err.textContent = 'Escreva o motivo da contestação.'; err.hidden = false; return false; }
+        var r = await v2.api(withP(API), { method: 'POST', body: { action: 'contest', payout_id: id, reason: reason } }); v2.toast(r.message); load();
+      }
+    });
+  }
+
+  load();
+});
+</script>
+</body>
+</html>

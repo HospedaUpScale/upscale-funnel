@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clientes · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .cl-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line-2); }
+  .cl-bar .grow { flex: 1; }
+  .cl-find { width: 240px; height: 36px; border-radius: 999px; }
+  .cl-sel { height: 32px; border-radius: 999px; padding: 0 10px; font-size: 12.5px; }
+  .chip .n { font-family: var(--f-num); font-size: 11px; font-weight: 600; opacity: .75; }
+  .tbl tbody tr[data-id] { cursor: pointer; }
+  .tbl th button { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+  .tbl th button[aria-sort] { color: var(--ink); font-weight: 600; }
+  .cl-health { display: flex; align-items: center; gap: 8px; }
+  .cl-health .num { font-weight: 600; color: var(--ink); min-width: 22px; }
+  .cl-next { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .cl-next.sug { color: var(--ink-3); font-style: italic; }
+  .cl-next small { display: block; font-size: 11.5px; color: var(--ink-3); font-style: normal; }
+  .cl-next small.late { color: var(--neg); font-weight: 600; }
+  .cl-foot { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line-2); font-size: 12.5px; color: var(--ink-3); }
+  .cl-foot .pg { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  /* Funil comercial (kanban) */
+  .kb { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 14px; overflow-x: auto; padding: 16px 20px 20px; }
+  .kb-col { background: var(--surf-2); border: 1px solid var(--line-2); border-radius: 14px; display: flex; flex-direction: column; min-height: 220px; transition: border-color .14s var(--ease), background .14s var(--ease); }
+  .kb-col.over { border-color: var(--brand); background: var(--brand-soft); }
+  .kb-col h3 { margin: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px; font-size: 13px; font-weight: 600; }
+  .kb-col h3 .num { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+  .kb-list { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 12px; }
+  .kb-card { background: var(--surf); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: grab; box-shadow: var(--shadow); }
+  .kb-card:active { cursor: grabbing; }
+  .kb-card.drag { opacity: .45; }
+  .kb-card .top { display: flex; align-items: center; gap: 8px; }
+  .kb-card .nm { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .kb-card .meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+  .kb-card select { margin-top: 8px; width: 100%; height: 30px; font-size: 12px; border-radius: 8px; }
+  .kb-empty { padding: 18px 10px; text-align: center; font-size: 12.5px; color: var(--ink-3); }
+  .kb-more { font-size: 12px; color: var(--ink-3); text-align: center; padding: 4px 0; }
+  .spark { display: block; }
+  .spark .ln { fill: none; stroke: var(--brand); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .spark .ar { fill: var(--brand); opacity: .1; }
+  @media (max-width: 760px) {
+    .cl-find { width: 100%; }
+    .cl-hide-sm { display: none; }
+    .tbl th, .tbl td { padding: 0 10px; }
+    .kb { grid-template-columns: repeat(4, 82%); scroll-snap-type: x mandatory; }
+    .kb-col { scroll-snap-align: start; }
+    .cl-foot { flex-wrap: wrap; }
+  }
+  @media (hover: hover) and (min-width: 761px) { .kb-card select { display: none; } }
+</style>
+</head>
+<body data-page="clientes" data-title="Clientes">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Clientes <span class="num muted" id="cl-n"></span></h1><p>Saúde, vendas e próximo passo de cada cliente</p></div>
+    <div class="actions">
+      <div class="seg" role="tablist" aria-label="Visão">
+        <button type="button" class="on" data-view="list" role="tab" aria-selected="true">Lista</button>
+        <button type="button" data-view="board" role="tab" aria-selected="false">Funil comercial</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="cl-bar" id="cl-chips" aria-label="Filtros"></div>
+    <div class="cl-bar">
+      <input class="input cl-find" id="cl-q" type="search" placeholder="Buscar cliente, domínio ou gestor" aria-label="Buscar cliente">
+      <select class="input cl-sel" id="cl-manager" aria-label="Gestor"><option value="">Todos os gestores</option></select>
+      <select class="input cl-sel" id="cl-stage" aria-label="Estágio"><option value="">Todos os estágios</option></select>
+      <span class="grow"></span>
+      <span class="muted" style="font-size:12px" id="cl-info"></span>
+    </div>
+    <div id="cl-body"></div>
+  </section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(function (me) {
+  var esc = v2.esc;
+  var S = { view: 'list', filter: 'all', q: '', manager: '', stage: '', sort: 'health', dir: '', page: 1, data: null, loading: false };
+  var body = document.getElementById('cl-body');
+  var qs = new URLSearchParams(location.search);
+  ['filter', 'manager', 'stage', 'q', 'view'].forEach(function (k) { if (qs.get(k)) S[k] = qs.get(k); });
+  document.getElementById('cl-q').value = S.q;
+
+  function link(id) { return '/hub/v2/cliente.html?id=' + encodeURIComponent(id); }
+
+  function spark(vals, avg) {
+    var w = 96, h = 26, n = vals.length;
+    if (!n) return '';
+    var max = Math.max.apply(null, vals.concat([avg || 0, 1]));
+    var pts = vals.map(function (v, i) { return [(i / Math.max(1, n - 1)) * (w - 2) + 1, h - 2 - (v / max) * (h - 4)]; });
+    var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    var area = d + ' L' + pts[n - 1][0].toFixed(1) + ' ' + h + ' L' + pts[0][0].toFixed(1) + ' ' + h + ' Z';
+    return '<svg class="spark" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Vendas dos últimos 14 dias"><path class="ar" d="' + area + '"/><path class="ln" d="' + d + '"/></svg>';
+  }
+  function delta(v) {
+    if (v === null || v === undefined) return '<span class="muted">sem média</span>';
+    var cls = v >= 5 ? 'up' : v <= -5 ? 'down' : '';
+    return '<span class="delta ' + cls + ' num">' + v2.signed(v) + '</span>';
+  }
+  function health(h) { return '<span class="cl-health"><span class="st ' + h.level + '"></span><span class="num">' + h.score + '</span><span class="muted">' + esc(h.label) + '</span></span>'; }
+  function nextStep(n) {
+    var sub = n.due_date ? '<small class="' + (n.overdue ? 'late' : '') + '">' + (n.overdue ? 'Atrasada · ' : 'Até ') + v2.date(n.due_date) + '</small>' : (n.suggested ? '<small>Sugestão</small>' : '');
+    return '<div class="cl-next' + (n.suggested ? ' sug' : '') + '" title="' + esc(n.title) + '">' + esc(n.title) + sub + '</div>';
+  }
+  function pix(r) {
+    if (!r.pix_generated_7d) return '<span class="muted">—</span>';
+    return '<span class="num">' + v2.int(r.pix_paid_7d) + '</span> <span class="muted">· ' + v2.pct(r.pix_rate_7d || 0, 0) + '</span>';
+  }
+
+  function skeleton() {
+    var rows = '';
+    for (var i = 0; i < 6; i++) rows += '<tr>' + [180, 90, 80, 60, 96, 70, 90, 140].map(function (w) { return '<td><div class="skel" style="width:' + w + 'px"></div></td>'; }).join('') + '</tr>';
+    body.innerHTML = '<div class="tbl-wrap"><table class="tbl"><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function chips(d) {
+    var c = d.counts.filters;
+    document.getElementById('cl-chips').innerHTML = d.filters.map(function (f) {
+      return '<button type="button" class="chip' + (S.filter === f.id ? ' on' : '') + '" data-filter="' + f.id + '" aria-pressed="' + (S.filter === f.id) + '">' + esc(f.label) + ' <span class="n">' + v2.int(c[f.id] || 0) + '</span></button>';
+    }).join('');
+    var ms = document.getElementById('cl-manager'), mc = d.counts.managers;
+    ms.innerHTML = '<option value="">Todos os gestores</option>' + d.managers.map(function (m) {
+      return '<option value="' + m.id + '"' + (String(S.manager) === String(m.id) ? ' selected' : '') + '>' + esc(m.name) + ' (' + (mc[m.id] || 0) + ')</option>';
+    }).join('') + '<option value="none"' + (S.manager === 'none' ? ' selected' : '') + '>Sem gestor (' + (mc.none || 0) + ')</option>';
+    var ss = document.getElementById('cl-stage'), sc = d.counts.stages;
+    ss.innerHTML = '<option value="">Todos os estágios</option>' + d.stages.map(function (s) {
+      return '<option value="' + s.id + '"' + (S.stage === s.id ? ' selected' : '') + '>' + esc(s.label) + ' (' + (sc[s.id] || 0) + ')</option>';
+    }).join('');
+  }
+
+  function th(key, label, cls) {
+    var on = S.sort === key;
+    return '<th class="' + (cls || '') + '"><button type="button" data-sort="' + key + '"' + (on ? ' aria-sort="' + (S.dir || 'default') + '"' : '') + '>' + label + (on ? (S.dir === 'desc' ? ' ↓' : S.dir === 'asc' ? ' ↑' : ' •') : '') + '</button></th>';
+  }
+
+  function renderList(d) {
+    if (!d.items.length) {
+      body.innerHTML = '<div class="empty"><b>' + (d.all_total ? 'Nenhum cliente com esses filtros' : 'Nenhum cliente ainda') + '</b>' + (d.all_total ? 'Tente limpar a busca ou escolher outro filtro.' : 'Quando um cliente for cadastrado ele aparece aqui.') + '</div>';
+      return;
+    }
+    var rows = d.items.map(function (r) {
+      var avg = r.sales_prev_weekly_avg / 7;
+      return '<tr data-id="' + r.id + '" tabindex="0">' +
+        '<td><a class="who" href="' + link(r.id) + '"><i>' + esc(r.initials) + '</i><div>' + esc(r.name) + '<small>' + esc(r.domain || r.type_label) + '</small></div></a></td>' +
+        '<td class="cl-hide-sm">' + (r.manager ? esc(r.manager.name) : '<span class="muted">Sem gestor</span>') + '</td>' +
+        '<td class="r num">' + v2.brl(r.sales_7d) + '</td>' +
+        '<td class="r">' + delta(r.delta_pct) + '</td>' +
+        '<td class="cl-hide-sm">' + spark(r.spark, avg) + '</td>' +
+        '<td class="r cl-hide-sm">' + pix(r) + '</td>' +
+        '<td>' + health(r.health) + '</td>' +
+        '<td class="cl-hide-sm">' + nextStep(r.next_step) + '</td></tr>';
+    }).join('');
+    body.innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr>' +
+      th('name', 'Cliente') + '<th class="cl-hide-sm">Gestor</th>' + th('sales', 'Vendas 7 dias', 'r') + th('delta', 'vs média', 'r') +
+      '<th class="cl-hide-sm">14 dias</th>' + th('pix', 'Pix pago', 'r cl-hide-sm') + th('health', 'Saúde') + '<th class="cl-hide-sm">Próximo passo</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="cl-foot"><span>Mostrando ' + ((d.page - 1) * d.per + 1) + '–' + Math.min(d.total, d.page * d.per) + ' de ' + v2.int(d.total) + '</span>' +
+      '<div class="pg"><button class="btn sm" type="button" data-page="' + (d.page - 1) + '"' + (d.page <= 1 ? ' disabled' : '') + '>Anterior</button>' +
+      '<span class="num">' + d.page + ' / ' + d.pages + '</span>' +
+      '<button class="btn sm" type="button" data-page="' + (d.page + 1) + '"' + (d.page >= d.pages ? ' disabled' : '') + '>Próxima</button></div></div>';
+  }
+
+  function renderBoard(d) {
+    var by = {};
+    d.stages.forEach(function (s) { by[s.id] = []; });
+    d.items.forEach(function (r) { (by[r.stage] = by[r.stage] || []).push(r); });
+    var canMove = d.can && d.can.manage;
+    body.innerHTML = '<div class="kb">' + d.stages.map(function (s) {
+      var list = by[s.id] || [], shown = list.slice(0, 60);
+      return '<div class="kb-col" data-stage="' + s.id + '"><h3>' + esc(s.label) + '<span class="num">' + list.length + '</span></h3><div class="kb-list">' +
+        (shown.length ? shown.map(function (r) {
+          return '<div class="kb-card" data-id="' + r.id + '"' + (canMove ? ' draggable="true"' : '') + ' tabindex="0">' +
+            '<div class="top"><span class="st ' + r.health.level + '" title="Saúde ' + r.health.score + '"></span><span class="nm">' + esc(r.name) + '</span><span class="num muted" style="font-size:12px">' + r.health.score + '</span></div>' +
+            '<div class="meta"><span>' + (r.manager ? esc(r.manager.name) : 'Sem gestor') + '</span><span class="num">' + v2.brl(r.sales_7d) + '</span></div>' +
+            (canMove ? '<select class="input" data-move="' + r.id + '" aria-label="Mover ' + esc(r.name) + '">' + d.stages.map(function (o) { return '<option value="' + o.id + '"' + (o.id === r.stage ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('') + '</select>' : '') +
+            '</div>';
+        }).join('') + (list.length > shown.length ? '<div class="kb-more">+ ' + (list.length - shown.length) + ' clientes (use a busca)</div>' : '') : '<div class="kb-empty">Nenhum cliente aqui</div>') +
+        '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  async function moveStage(id, stage) {
+    var r = S.data.items.find(function (x) { return +x.id === +id; });
+    if (!r || r.stage === stage) return;
+    var old = r.stage; r.stage = stage; renderBoard(S.data);
+    try {
+      await v2.api('/api/admin/v2/clientes.php', { method: 'POST', body: { action: 'stage', workspace_id: +id, stage: stage } });
+      v2.toast(r.name + ' foi para ' + (S.data.stages.find(function (s) { return s.id === stage; }) || {}).label);
+      load();
+    } catch (e) { r.stage = old; renderBoard(S.data); v2.toast(e.message); }
+  }
+
+  var seq = 0;
+  async function load() {
+    var my = ++seq;
+    if (!S.data) skeleton();
+    var p = new URLSearchParams({ action: 'list', filter: S.filter, q: S.q, manager: S.manager, stage: S.view === 'board' ? '' : S.stage, sort: S.sort, dir: S.dir, page: S.page, per: S.view === 'board' ? 500 : 25 });
+    try {
+      var d = await v2.api('/api/admin/v2/clientes.php?' + p.toString());
+      if (my !== seq) return;
+      S.data = d; S.page = d.page;
+      document.getElementById('cl-n').textContent = v2.int(d.all_total);
+      document.getElementById('cl-info').textContent = d.total === d.all_total ? '' : v2.int(d.total) + ' encontrados';
+      document.getElementById('cl-stage').style.display = S.view === 'board' ? 'none' : '';
+      chips(d);
+      (S.view === 'board' ? renderBoard : renderList)(d);
+      var u = new URL(location.href);
+      ['filter', 'manager', 'stage', 'q', 'view'].forEach(function (k) { var v = S[k]; if (v && !(k === 'filter' && v === 'all') && !(k === 'view' && v === 'list')) u.searchParams.set(k, v); else u.searchParams.delete(k); });
+      history.replaceState(null, '', u);
+    } catch (e) {
+      body.innerHTML = '<div class="empty"><b>Não foi possível carregar os clientes</b>' + esc(e.message) + '<div style="margin-top:12px"><button class="btn sm" type="button" id="cl-retry">Tentar de novo</button></div></div>';
+      document.getElementById('cl-retry').onclick = load;
+    }
+  }
+
+  function setView(v) {
+    S.view = v; S.page = 1;
+    document.querySelectorAll('[data-view]').forEach(function (b) { var on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    S.data = null; load();
+  }
+  document.querySelectorAll('[data-view]').forEach(function (b) { b.onclick = function () { setView(b.dataset.view); }; });
+  if (S.view === 'board') setView('board');
+
+  document.getElementById('cl-chips').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-filter]'); if (!b) return;
+    S.filter = b.dataset.filter; S.page = 1; load();
+  });
+  var t;
+  document.getElementById('cl-q').addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { S.q = e.target.value.trim(); S.page = 1; load(); }, 250); });
+  document.getElementById('cl-manager').onchange = function (e) { S.manager = e.target.value; S.page = 1; load(); };
+  document.getElementById('cl-stage').onchange = function (e) { S.stage = e.target.value; S.page = 1; load(); };
+
+  body.addEventListener('click', function (e) {
+    var s = e.target.closest('[data-sort]');
+    if (s) { var k = s.dataset.sort; if (S.sort === k) S.dir = S.dir === 'asc' ? 'desc' : 'asc'; else { S.sort = k; S.dir = ''; } load(); return; }
+    var pg = e.target.closest('[data-page]');
+    if (pg) { S.page = +pg.dataset.page; load(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (e.target.closest('a, select, button')) return;
+    var row = e.target.closest('tr[data-id], .kb-card');
+    if (row) location.href = link(row.dataset.id);
+  });
+  body.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.target.matches('select')) return;
+    var row = e.target.closest('tr[data-id], .kb-card'); if (row) location.href = link(row.dataset.id);
+  });
+  body.addEventListener('change', function (e) { if (e.target.dataset.move) moveStage(e.target.dataset.move, e.target.value); });
+
+  // Arrastar e soltar no funil comercial muda o estágio.
+  var dragId = null;
+  body.addEventListener('dragstart', function (e) { var c = e.target.closest('.kb-card'); if (!c) return; dragId = c.dataset.id; c.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch (x) {} });
+  body.addEventListener('dragend', function (e) { var c = e.target.closest('.kb-card'); if (c) c.classList.remove('drag'); document.querySelectorAll('.kb-col.over').forEach(function (x) { x.classList.remove('over'); }); });
+  body.addEventListener('dragover', function (e) { var col = e.target.closest('.kb-col'); if (!col || !dragId) return; e.preventDefault(); document.querySelectorAll('.kb-col.over').forEach(function (x) { if (x !== col) x.classList.remove('over'); }); col.classList.add('over'); });
+  body.addEventListener('drop', function (e) { var col = e.target.closest('.kb-col'); if (!col || !dragId) return; e.preventDefault(); col.classList.remove('over'); var id = dragId; dragId = null; moveStage(id, col.dataset.stage); });
+
+  if (S.view !== 'board') load();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipe · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .eq-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 0 20px 14px; }
+  .eq-tools .input { flex: 1 1 220px; max-width: 320px; height: 36px; border-radius: 999px; }
+  #eq-filter { max-width: 100%; overflow-x: auto; }
+  #eq-filter button { white-space: nowrap; }
+  .eq-sel { margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
+  .eq-ck { width: 16px; height: 16px; accent-color: var(--brand); cursor: pointer; }
+  .tbl td.ck, .tbl th.ck { width: 44px; padding-right: 0; }
+  .eq-chips { display: flex; flex-wrap: nowrap; gap: 4px; max-width: 220px; }
+  .eq-chip { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 22px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--ink-2); font-size: 11.5px; font-weight: 600; }
+  .eq-acts { display: flex; gap: 6px; justify-content: flex-end; }
+  .eq-link { border: 0; background: none; padding: 0; margin-top: 2px; display: block; color: var(--brand-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .eq-link:hover { text-decoration: underline; }
+  .eq-roles { display: flex; flex-direction: column; }
+  .eq-roles > div { padding: 12px 20px; border-top: 1px solid var(--line-2); }
+  .eq-roles b { display: block; font-size: 13.5px; }
+  .eq-roles span { display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+  .eq-form { display: grid; gap: 14px; margin-top: 14px; }
+  .eq-opts { display: grid; gap: 8px; }
+  .eq-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-in); cursor: pointer; }
+  .eq-opt:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); }
+  .eq-opt input { margin-top: 3px; accent-color: var(--brand); }
+  .eq-opt b { display: block; font-size: 13.5px; color: var(--ink); }
+  .eq-opt span { display: block; font-size: 12.5px; color: var(--ink-3); font-weight: 400; margin-top: 2px; }
+  .eq-pick { border: 1px solid var(--line); border-radius: var(--r-in); overflow: hidden; }
+  .eq-pick .input { width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .eq-pick-list { max-height: 230px; overflow-y: auto; }
+  .eq-pick-list label { display: flex; gap: 10px; align-items: center; padding: 8px 12px; font-size: 13px; font-weight: 500; color: var(--ink); border-top: 1px solid var(--line-2); cursor: pointer; }
+  .eq-pick-list label:first-child { border-top: 0; }
+  .eq-pick-list label small { margin-left: auto; color: var(--ink-3); font-size: 11.5px; }
+  .eq-pick-foot { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--surf-2); border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-3); }
+  .eq-pick-foot button { border: 0; background: none; color: var(--brand-text); font-weight: 600; cursor: pointer; padding: 0; }
+  .eq-note { font-size: 12.5px; color: var(--ink-3); margin: 0; }
+  @media (max-width: 700px) { .eq-hide-sm { display: none; } .eq-sel { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body data-page="equipe" data-title="Equipe" data-crumb="Operação">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Equipe</h1><p>Quem trabalha nos clientes da agência e o que cada pessoa pode fazer.</p></div>
+    <div class="actions">
+      <button class="btn" type="button" id="eq-assign" disabled>Atribuir clientes</button>
+      <button class="btn pri" type="button" id="eq-invite">Convidar pessoa</button>
+    </div>
+  </div>
+
+  <section class="card kpis" id="eq-kpis">
+    <div class="kpi"><div class="lbl">Pessoas na equipe</div><div class="val skel" style="width:60px;height:30px"></div></div>
+    <div class="kpi"><div class="lbl">Gestores de contas</div><div class="val skel" style="width:60px;height:30px"></div></div>
+    <div class="kpi"><div class="lbl">Operadores</div><div class="val skel" style="width:60px;height:30px"></div></div>
+    <div class="kpi"><div class="lbl">Clientes sem responsável</div><div class="val skel" style="width:60px;height:30px"></div></div>
+  </section>
+
+  <div class="row">
+    <section class="card grow">
+      <div class="card-h"><h2>Time</h2></div>
+      <div class="eq-tools">
+        <div class="seg" id="eq-filter" role="group" aria-label="Filtrar por papel">
+          <button type="button" class="on" data-f="">Todos</button>
+          <button type="button" data-f="super_admin">Super admin</button>
+          <button type="button" data-f="account_manager">Gestores</button>
+          <button type="button" data-f="operator">Operadores</button>
+        </div>
+        <input class="input" type="search" id="eq-q" placeholder="Buscar por nome ou e-mail" aria-label="Buscar na equipe">
+        <span class="eq-sel" id="eq-sel"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr>
+            <th class="ck"><input type="checkbox" class="eq-ck" id="eq-all" aria-label="Selecionar todos"></th>
+            <th>Pessoa</th><th>Papel</th><th class="eq-hide-sm">Clientes</th><th class="eq-hide-sm">Último acesso</th><th class="r">Ações</th>
+          </tr></thead>
+          <tbody id="eq-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <div class="card-h"><h2>O que cada papel faz</h2></div>
+        <div class="eq-roles">
+          <div><b>Super admin</b><span>Vê todos os clientes, financeiro, parceiros e a equipe.</span></div>
+          <div><b>Gestor de contas</b><span>Só os clientes atribuídos. Monta páginas, ajusta gateway e domínio, vê o financeiro sem editar.</span></div>
+          <div><b>Operador</b><span>Só os clientes atribuídos. Monta páginas. Não mexe em gateway nem financeiro.</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Convites</h2></div>
+        <div class="card-b"><p class="eq-note">Quem é convidado recebe um link por e-mail para criar a própria senha. Ninguém, nem a agência, vê a senha de outra pessoa.</p></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script src="/hub/v2/search.js"></script>
+<script>
+v2.ready(async function (me) {
+  var esc = v2.esc;
+  var state = { team: [], clients: [], roles: [], me: 0, filter: '', q: '', sel: new Set() };
+  var ROLE_HELP = {
+    super_admin: 'Vê e mexe em tudo, inclusive financeiro, parceiros e equipe.',
+    account_manager: 'Só os clientes atribuídos. Páginas, gateway e domínio. Financeiro só leitura.',
+    operator: 'Só os clientes atribuídos. Monta páginas. Sem gateway e sem financeiro.'
+  };
+  var ROLE_TAG = { super_admin: 'info', account_manager: 'ok', operator: 'att' };
+  var $ = function (id) { return document.getElementById(id); };
+  var rows = $('eq-rows');
+
+  if (me.role && me.role !== 'super_admin') {
+    $('eq-invite').disabled = true;
+    $('eq-kpis').remove();
+    rows.closest('.card').innerHTML = '<div class="empty"><b>Área do super admin</b>Só o super admin da agência gerencia a equipe.</div>';
+    return;
+  }
+
+  function skeleton() {
+    var r = '';
+    for (var i = 0; i < 4; i++) r += '<tr><td class="ck"></td><td><div class="skel" style="width:180px"></div></td><td><div class="skel" style="width:90px"></div></td><td class="eq-hide-sm"><div class="skel" style="width:140px"></div></td><td class="eq-hide-sm"><div class="skel" style="width:70px"></div></td><td></td></tr>';
+    rows.innerHTML = r;
+  }
+
+  async function load() {
+    try {
+      var d = await v2.api('/api/admin/v2/equipe.php');
+      state.team = d.team || []; state.clients = d.clients || []; state.roles = d.roles || []; state.me = +d.me || 0;
+      var ids = new Set(state.team.map(function (u) { return u.id; }));
+      state.sel.forEach(function (id) { if (!ids.has(id)) state.sel.delete(id); });
+      renderKpis(); render();
+    } catch (e) {
+      rows.innerHTML = '<tr><td colspan="6"><div class="empty"><b>Não deu para carregar a equipe</b>' + esc(e.message) + '</div></td></tr>';
+    }
+  }
+
+  function renderKpis() {
+    var t = state.team, n = function (r) { return t.filter(function (u) { return u.role === r; }).length; };
+    var covered = new Set();
+    t.forEach(function (u) { (u.clients || []).forEach(function (c) { covered.add(c.id); }); });
+    var orphan = state.clients.filter(function (c) { return c.type !== 'partner_whitelabel' && !covered.has(c.id); }).length;
+    $('eq-kpis').innerHTML =
+      '<div class="kpi"><div class="lbl">Pessoas na equipe</div><div class="val">' + v2.int(t.length) + '</div><div class="sub">' + v2.int(n('super_admin')) + ' super admin</div></div>' +
+      '<div class="kpi"><div class="lbl">Gestores de contas</div><div class="val">' + v2.int(n('account_manager')) + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Operadores</div><div class="val">' + v2.int(n('operator')) + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Clientes sem responsável</div><div class="val' + (orphan ? ' warn' : '') + '">' + v2.int(orphan) + '</div><div class="sub">de ' + v2.int(state.clients.filter(function (c) { return c.type !== 'partner_whitelabel'; }).length) + ' clientes</div></div>';
+  }
+
+  function visible() {
+    var q = state.q.toLowerCase();
+    return state.team.filter(function (u) {
+      if (state.filter && u.role !== state.filter) return false;
+      return !q || String(u.name || '').toLowerCase().indexOf(q) >= 0 || String(u.email || '').toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function lastAccess(u) {
+    if (!u.last_access) return '<span class="st att">Ainda não entrou</span><button class="eq-link" type="button" data-act="link">Reenviar convite</button>';
+    return '<span class="num">' + v2.date(u.last_access, true) + '</span>';
+  }
+
+  function clientsCell(u) {
+    if (u.all_clients) return '<span class="muted">Todos os clientes</span>';
+    var c = u.clients || [];
+    if (!c.length) return '<span class="st att">Nenhum cliente</span>';
+    var show = c.slice(0, 1).map(function (x) { return '<span class="eq-chip">' + esc(x.name) + '</span>'; }).join('');
+    return '<div class="eq-chips">' + show + (c.length > 1 ? '<span class="eq-chip" title="' + esc(c.slice(1).map(function (x) { return x.name; }).join(', ')) + '">+' + (c.length - 1) + '</span>' : '') + '</div>';
+  }
+
+  function render() {
+    var list = visible();
+    if (!state.team.length) {
+      rows.innerHTML = '<tr><td colspan="6"><div class="empty"><b>Ninguém na equipe ainda</b>Convide gestores de contas e operadores para cuidar dos clientes.<br><br><button class="btn pri sm" type="button" data-act="invite">Convidar pessoa</button></div></td></tr>';
+    } else if (!list.length) {
+      rows.innerHTML = '<tr><td colspan="6"><div class="empty"><b>Ninguém encontrado</b>Mude o filtro ou a busca.</div></td></tr>';
+    } else {
+      rows.innerHTML = list.map(function (u) {
+        var self = u.id === state.me, team = u.role !== 'super_admin';
+        var ini = String(u.name || u.email || '?').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
+        return '<tr data-id="' + u.id + '">' +
+          '<td class="ck">' + (team ? '<input type="checkbox" class="eq-ck" data-ck="' + u.id + '"' + (state.sel.has(u.id) ? ' checked' : '') + ' aria-label="Selecionar ' + esc(u.name) + '">' : '') + '</td>' +
+          '<td><div class="who"><i>' + esc(ini) + '</i><div>' + esc(u.name) + (self ? ' <span class="muted" style="font-weight:400">(você)</span>' : '') + '<small>' + esc(u.email) + '</small></div></div></td>' +
+          '<td><span class="tag ' + (ROLE_TAG[u.role] || 'info') + '">' + esc(u.role_label) + '</span></td>' +
+          '<td class="eq-hide-sm">' + clientsCell(u) + '</td>' +
+          '<td class="eq-hide-sm" style="white-space:normal">' + lastAccess(u) + '</td>' +
+          '<td class="r"><div class="eq-acts">' +
+            (team ? '<button class="btn sm" type="button" data-act="clients">Clientes</button>' : '') +
+            (self ? '' : '<button class="btn sm" type="button" data-act="role">Mudar papel</button>') +
+          '</div></td></tr>';
+      }).join('');
+    }
+    var selectable = list.filter(function (u) { return u.role !== 'super_admin'; });
+    $('eq-all').checked = selectable.length > 0 && selectable.every(function (u) { return state.sel.has(u.id); });
+    $('eq-all').disabled = !selectable.length;
+    $('eq-assign').disabled = !state.sel.size;
+    $('eq-sel').textContent = state.sel.size ? state.sel.size + (state.sel.size === 1 ? ' pessoa selecionada' : ' pessoas selecionadas') : '';
+  }
+
+  /* Lista de clientes com filtro e marcação (usada no convite e na atribuição). */
+  function pickerHtml(checked) {
+    if (!state.clients.length) return '<div class="eq-pick"><div class="empty" style="padding:20px">Nenhum cliente cadastrado ainda.</div></div>';
+    return '<div class="eq-pick"><input class="input" type="search" placeholder="Filtrar clientes" data-pick-q aria-label="Filtrar clientes">' +
+      '<div class="eq-pick-list">' + state.clients.map(function (c) {
+        return '<label data-name="' + esc(String(c.name + ' ' + c.slug + ' ' + (c.domain || '')).toLowerCase()) + '"><input type="checkbox" class="eq-ck" value="' + c.id + '"' + (checked.has(c.id) ? ' checked' : '') + '>' + esc(c.name) +
+          '<small>' + (c.type === 'partner_whitelabel' ? 'parceiro' : esc(c.domain || c.slug)) + (c.status !== 'active' ? ' · suspenso' : '') + '</small></label>';
+      }).join('') + '</div><div class="eq-pick-foot"><span data-pick-n></span><span><button type="button" data-pick-all>Marcar visíveis</button> · <button type="button" data-pick-none>Limpar</button></span></div></div>';
+  }
+  function wirePicker(el) {
+    var q = el.querySelector('[data-pick-q]'); if (!q) return;
+    var labels = el.querySelectorAll('.eq-pick-list label');
+    var count = function () { var n = el.querySelectorAll('.eq-pick-list input:checked').length; el.querySelector('[data-pick-n]').textContent = n + (n === 1 ? ' cliente marcado' : ' clientes marcados'); };
+    q.addEventListener('input', function () { var t = q.value.trim().toLowerCase(); labels.forEach(function (l) { l.style.display = !t || l.dataset.name.indexOf(t) >= 0 ? '' : 'none'; }); });
+    el.querySelector('[data-pick-all]').addEventListener('click', function () { labels.forEach(function (l) { if (l.style.display !== 'none') l.querySelector('input').checked = true; }); count(); });
+    el.querySelector('[data-pick-none]').addEventListener('click', function () { labels.forEach(function (l) { l.querySelector('input').checked = false; }); count(); });
+    el.querySelector('.eq-pick-list').addEventListener('change', count);
+    count();
+  }
+  function picked(el) { return Array.prototype.map.call(el.querySelectorAll('.eq-pick-list input:checked'), function (i) { return +i.value; }); }
+  function roleOptions(name, current) {
+    return '<div class="eq-opts">' + state.roles.map(function (r) {
+      return '<label class="eq-opt"><input type="radio" name="' + name + '" value="' + esc(r.id) + '"' + (r.id === current ? ' checked' : '') + '><div><b>' + esc(r.label) + '</b><span>' + esc(ROLE_HELP[r.id] || '') + '</span></div></label>';
+    }).join('') + '</div>';
+  }
+
+  function invite() {
+    var m = v2.modal({
+      title: 'Convidar pessoa',
+      ok: 'Enviar convite',
+      body: '<p class="eq-note">A pessoa recebe um link por e-mail para criar a senha dela.</p><div class="eq-form">' +
+        '<label class="field">Nome<input name="name" autocomplete="off" maxlength="150" required></label>' +
+        '<label class="field">E-mail<input name="email" type="email" autocomplete="off" maxlength="190" required></label>' +
+        '<div class="field">Papel' + roleOptions('inv-role', 'account_manager') + '</div>' +
+        '<div class="field" data-inv-clients>Clientes atribuídos' + pickerHtml(new Set()) + '</div></div>',
+      onOk: async function (el) {
+        var role = (el.querySelector('input[name="inv-role"]:checked') || {}).value;
+        var body = { action: 'invite', name: el.querySelector('[name=name]').value.trim(), email: el.querySelector('[name=email]').value.trim(), role: role, workspace_ids: role === 'super_admin' ? [] : picked(el) };
+        if (!body.name || !body.email) { v2.toast('Preencha nome e e-mail.'); return false; }
+        var d = await v2.api('/api/admin/v2/equipe.php', { method: 'POST', body: body });
+        v2.toast(d.message || 'Convite enviado.');
+        load();
+        return true;
+      }
+    });
+    wirePicker(m.el);
+    var box = m.el.querySelector('[data-inv-clients]');
+    var sync = function () { var r = (m.el.querySelector('input[name="inv-role"]:checked') || {}).value; box.style.display = r === 'super_admin' ? 'none' : ''; };
+    m.el.querySelectorAll('input[name="inv-role"]').forEach(function (i) { i.addEventListener('change', sync); });
+    sync();
+  }
+
+  function changeRole(u) {
+    v2.modal({
+      title: 'Mudar papel de ' + u.name,
+      ok: 'Salvar papel',
+      body: '<p class="eq-note">A pessoa precisa entrar de novo para usar o papel novo.</p><div class="eq-form">' + roleOptions('role', u.role) + '</div>',
+      onOk: async function (el) {
+        var role = (el.querySelector('input[name="role"]:checked') || {}).value;
+        if (!role || role === u.role) return true;
+        var d = await v2.api('/api/admin/v2/equipe.php', { method: 'POST', body: { action: 'set_role', user_id: u.id, role: role } });
+        v2.toast(d.message || 'Papel alterado.');
+        load();
+        return true;
+      }
+    });
+  }
+
+  function assign(userIds) {
+    var people = state.team.filter(function (u) { return userIds.indexOf(u.id) >= 0; });
+    var single = people.length === 1;
+    var start = new Set(single ? (people[0].clients || []).map(function (c) { return c.id; }) : []);
+    var m = v2.modal({
+      title: single ? 'Clientes de ' + people[0].name : 'Atribuir clientes a ' + people.length + ' pessoas',
+      ok: 'Salvar',
+      body: '<div class="eq-form">' +
+        (single ? '<p class="eq-note">Marque os clientes que esta pessoa vai cuidar.</p>' :
+          '<div class="seg" data-mode role="group" aria-label="Como aplicar"><button type="button" class="on" data-m="add">Somar aos atuais</button><button type="button" data-m="replace">Trocar pelos marcados</button><button type="button" data-m="remove">Tirar os marcados</button></div>') +
+        pickerHtml(start) + '</div>',
+      onOk: async function (el) {
+        var on = el.querySelector('[data-mode] .on');
+        var mode = single ? 'replace' : (on ? on.dataset.m : 'add');
+        var ws = picked(el);
+        if (!ws.length && mode !== 'replace') { v2.toast('Marque ao menos um cliente.'); return false; }
+        var d = await v2.api('/api/admin/v2/equipe.php', { method: 'POST', body: { action: 'assign', user_ids: userIds, workspace_ids: ws, mode: mode } });
+        v2.toast(d.message || 'Clientes atualizados.');
+        state.sel.clear();
+        load();
+        return true;
+      }
+    });
+    wirePicker(m.el);
+    var seg = m.el.querySelector('[data-mode]');
+    if (seg) seg.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; seg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); });
+  }
+
+  async function resend(u, btn) {
+    btn.disabled = true;
+    try { var d = await v2.api('/api/admin/v2/equipe.php', { method: 'POST', body: { action: 'send_link', user_id: u.id } }); v2.toast(d.message || 'Convite reenviado.'); }
+    catch (e) { v2.toast(e.message); }
+    finally { btn.disabled = false; }
+  }
+
+  rows.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'invite') return invite();
+    var u = state.team.find(function (x) { return x.id === +b.closest('tr').dataset.id; }); if (!u) return;
+    if (b.dataset.act === 'role') changeRole(u);
+    else if (b.dataset.act === 'clients') assign([u.id]);
+    else if (b.dataset.act === 'link') resend(u, b);
+  });
+  rows.addEventListener('change', function (e) {
+    var c = e.target.closest('[data-ck]'); if (!c) return;
+    if (c.checked) state.sel.add(+c.dataset.ck); else state.sel.delete(+c.dataset.ck);
+    render();
+  });
+  $('eq-all').addEventListener('change', function (e) {
+    visible().forEach(function (u) { if (u.role === 'super_admin') return; if (e.target.checked) state.sel.add(u.id); else state.sel.delete(u.id); });
+    render();
+  });
+  $('eq-filter').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    state.filter = b.dataset.f; render();
+  });
+  $('eq-q').addEventListener('input', function () { state.q = this.value.trim(); render(); });
+  $('eq-invite').addEventListener('click', invite);
+  $('eq-assign').addEventListener('click', function () { if (state.sel.size) assign(Array.from(state.sel)); });
+
+  skeleton();
+  load();
+});
+</script>
+</body>
+</html>

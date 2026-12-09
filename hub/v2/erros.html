@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de erros · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  /* Central de erros: só variáveis do app.css */
+  .er-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line-2); }
+  .er-filters .input { height: 34px; border-radius: 999px; font-size: 13px; }
+  .er-filters .q { flex: 1 1 180px; min-width: 140px; }
+  .er-split { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; min-height: 560px; }
+  .er-list { border-right: 1px solid var(--line-2); max-height: 76vh; overflow-y: auto; }
+  .er-item { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line-2); background: transparent; padding: 14px 18px; cursor: pointer; color: var(--ink); transition: background .14s var(--ease); }
+  .er-item:hover { background: var(--surf-2); }
+  .er-item.on { background: var(--brand-soft); box-shadow: inset 3px 0 0 var(--brand); }
+  .er-item .top { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-3); }
+  .er-item .top .when { margin-left: auto; white-space: nowrap; }
+  .er-item .ttl { font-size: 13.5px; font-weight: 600; margin: 6px 0 4px; line-height: 1.35; }
+  .er-item .meta { font-size: 12px; color: var(--ink-3); display: flex; gap: 12px; flex-wrap: wrap; }
+  .er-item .meta b { color: var(--ink-2); font-weight: 600; }
+  .er-detail { padding: 22px 24px 26px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  .er-back { display: none; }
+  .er-head .tags { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-3); }
+  .er-head h2 { margin: 10px 0 6px; font-family: var(--f-display); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+  .er-head p { margin: 0; color: var(--ink-2); font-size: 13.5px; max-width: 70ch; }
+  .er-nums { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .er-nums .kpi { padding: 14px 16px; }
+  .er-nums .kpi .val { font-size: 22px; margin-top: 6px; }
+  .er-nums .kpi .val.txt { font-family: var(--f-ui); font-size: 15px; font-weight: 600; letter-spacing: 0; margin-top: 10px; }
+  .er-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .er-sec h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  .er-where { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .er-where .box { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; background: var(--surf-2); }
+  .er-where .box h4 { margin: 0 0 8px; font-size: 11.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+  .er-where .ln { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 2px 0; }
+  .er-bars { display: flex; align-items: flex-end; gap: 4px; height: 44px; margin-top: 4px; }
+  .er-bars i { flex: 1; background: var(--brand); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .85; }
+  .er-bars i.zero { background: var(--line); }
+  .er-people { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .er-tl { list-style: none; margin: 0; padding: 0 0 0 4px; }
+  .er-tl li { position: relative; padding: 0 0 16px 26px; }
+  .er-tl li::before { content: ''; position: absolute; left: 5px; top: 16px; bottom: -2px; width: 2px; background: var(--line); }
+  .er-tl li:last-child::before { display: none; }
+  .er-tl .dot { position: absolute; left: 0; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--surf); border: 2px solid var(--ink-3); }
+  .er-tl li.err .dot { border-color: var(--neg-dot); background: var(--neg-soft); }
+  .er-tl li.this .dot { background: var(--neg-dot); border-color: var(--neg-dot); box-shadow: 0 0 0 4px var(--neg-soft); }
+  .er-tl li.ok .dot { border-color: var(--pos-dot); background: var(--pos-soft); }
+  .er-tl .t { font-size: 13.5px; font-weight: 600; }
+  .er-tl li.err .t { color: var(--neg); }
+  .er-tl .d { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+  .er-tech { border: 1px solid var(--line); border-radius: 12px; background: var(--surf-2); }
+  .er-tech summary { cursor: pointer; padding: 12px 14px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .er-tech pre { margin: 0; padding: 0 14px 14px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: var(--ink-2); font-family: var(--f-num); max-height: 340px; overflow: auto; }
+  .er-skel-item { padding: 16px 18px; border-bottom: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 8px; }
+  .er-none { display: grid; place-items: center; min-height: 360px; }
+  @media (max-width: 900px) {
+    .er-split { grid-template-columns: 1fr; min-height: 0; }
+    .er-list { border-right: 0; max-height: none; }
+    .er-split .er-detail { display: none; }
+    .er-split.show-detail .er-list { display: none; }
+    .er-split.show-detail .er-detail { display: flex; padding: 16px; }
+    .er-back { display: inline-flex; align-self: flex-start; }
+    .er-nums { grid-template-columns: 1fr 1fr; }
+    .er-nums .kpi:last-child { grid-column: 1 / -1; border-top: 1px solid var(--line-2); }
+  }
+</style>
+</head>
+<body data-page="erros" data-title="Central de erros" data-crumb="Operação">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Central de erros</h1><p>O que está travando a venda dos clientes, do mais grave para o mais leve</p></div>
+    <div class="actions"><button class="btn" type="button" id="er-reload">Atualizar</button></div>
+  </div>
+
+  <section class="card kpis" id="er-kpis" aria-label="Resumo">
+    <div class="kpi"><div class="lbl">Erros abertos</div><div class="val"><span class="skel" style="display:block;width:60px;height:26px"></span></div></div>
+    <div class="kpi"><div class="lbl">Críticos (impedem a venda)</div><div class="val"><span class="skel" style="display:block;width:40px;height:26px"></span></div></div>
+    <div class="kpi"><div class="lbl">Pessoas afetadas</div><div class="val"><span class="skel" style="display:block;width:70px;height:26px"></span></div></div>
+    <div class="kpi"><div class="lbl">Sem responsável</div><div class="val"><span class="skel" style="display:block;width:40px;height:26px"></span></div></div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" role="tablist" id="er-tabs">
+      <button type="button" role="tab" data-tab="abertos" class="on">Abertos <span class="num muted" data-c="abertos"></span></button>
+      <button type="button" role="tab" data-tab="resolvidos">Resolvidos <span class="num muted" data-c="resolvidos"></span></button>
+      <button type="button" role="tab" data-tab="ignorados">Ignorados <span class="num muted" data-c="ignorados"></span></button>
+    </div>
+    <div class="er-filters">
+      <select class="input" id="f-ws" aria-label="Cliente"><option value="">Todos os clientes</option></select>
+      <select class="input" id="f-sev" aria-label="Gravidade">
+        <option value="">Toda gravidade</option><option value="critical">Crítico</option><option value="high">Alto</option><option value="medium">Médio</option><option value="low">Baixo</option>
+      </select>
+      <select class="input" id="f-period" aria-label="Período">
+        <option value="">Qualquer data</option><option value="24h">Últimas 24 horas</option><option value="7d">Últimos 7 dias</option><option value="30d">Últimos 30 dias</option><option value="90d">Últimos 90 dias</option>
+      </select>
+      <input class="input q" id="f-q" type="search" placeholder="Buscar por erro ou cliente" aria-label="Buscar">
+    </div>
+    <div class="er-split" id="er-split">
+      <div class="er-list" id="er-list" role="listbox" aria-label="Erros"></div>
+      <div class="er-detail" id="er-detail" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(async function (me) {
+  'use strict';
+  var API = '/api/admin/v2/erros.php';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = v2.esc;
+  var params = new URLSearchParams(location.search);
+  var state = { tab: params.get('tab') || 'abertos', id: +params.get('id') || 0, groups: [], loaded: false };
+  if (['abertos', 'resolvidos', 'ignorados'].indexOf(state.tab) < 0) state.tab = 'abertos';
+  if (params.get('ws')) state.ws = params.get('ws');
+
+  var SEV = { critical: ['Crítico', 'bad'], high: ['Alto', 'att'], medium: ['Médio', 'info'], low: ['Baixo', ''] };
+  var STATUS = { novo: ['Novo', 'bad'], investigando: ['Investigando', 'att'], resolvido: ['Resolvido', 'ok'], ignorado: ['Ignorado', ''] };
+  var STEP = { pagina: 'Abrindo a página', raspadinha: 'Raspadinha', oferta: 'Oferta', checkout: 'Botão de comprar', pix: 'Janela do Pix', pagamento: 'Depois do pagamento', webhook: 'Aviso de pagamento', rifa: 'Aviso para a rifa', live: 'Live' };
+
+  function sevTag(s) { var x = SEV[s] || SEV.medium; return '<span class="tag ' + x[1] + '">' + x[0] + '</span>'; }
+  function stTag(s) { var x = STATUS[s] || ['—', '']; return '<span class="st ' + x[1] + '">' + x[0] + '</span>'; }
+  function ago(sec) {
+    sec = Math.max(0, +sec || 0);
+    if (sec < 60) return 'agora';
+    if (sec < 3600) return 'há ' + Math.floor(sec / 60) + ' min';
+    if (sec < 86400) return 'há ' + Math.floor(sec / 3600) + ' h';
+    var d = Math.floor(sec / 86400); return 'há ' + d + (d === 1 ? ' dia' : ' dias');
+  }
+  function agoIso(iso) { var t = Date.parse(iso || ''); return isNaN(t) ? '—' : ago((Date.now() - t) / 1000); }
+  function when(iso) { var t = new Date(iso || ''); if (isNaN(t)) return '—'; return t.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  function people(n) { n = +n || 0; return v2.int(n) + (n === 1 ? ' pessoa' : ' pessoas'); }
+  function syncUrl() {
+    var u = new URL(location.href);
+    u.searchParams.set('tab', state.tab);
+    if (state.id) u.searchParams.set('id', state.id); else u.searchParams.delete('id');
+    history.replaceState(null, '', u.toString());
+  }
+
+  /* ── Lista ─────────────────────────────────────── */
+  function skelList() {
+    var h = '';
+    for (var i = 0; i < 5; i++) h += '<div class="er-skel-item"><span class="skel" style="width:40%"></span><span class="skel" style="width:90%;height:16px"></span><span class="skel" style="width:60%"></span></div>';
+    $('er-list').innerHTML = h;
+    $('er-detail').innerHTML = '<div style="display:flex;flex-direction:column;gap:12px"><span class="skel" style="width:30%"></span><span class="skel" style="width:80%;height:24px"></span><span class="skel" style="width:95%"></span><span class="skel" style="height:84px"></span><span class="skel" style="height:160px"></span></div>';
+  }
+
+  async function load(keepSel, listOnly) {
+    if (!state.loaded) skelList();
+    var q = new URLSearchParams({ action: 'list', tab: state.tab });
+    if ($('f-ws').value || state.ws) q.set('workspace_id', $('f-ws').value || state.ws);
+    if ($('f-sev').value) q.set('severity', $('f-sev').value);
+    if ($('f-period').value) q.set('period', $('f-period').value);
+    if ($('f-q').value.trim()) q.set('q', $('f-q').value.trim());
+    var d;
+    try { d = await v2.api(API + '?' + q.toString()); }
+    catch (e) {
+      $('er-list').innerHTML = '<div class="empty"><b>Não foi possível carregar os erros</b>' + esc(e.message) + '</div>';
+      $('er-detail').innerHTML = '';
+      return;
+    }
+    if (!state.loaded) fillClients(d.clients || []);
+    state.loaded = true;
+    state.groups = d.groups || [];
+    paintKpis(d.summary || {});
+    Object.keys(d.counts || {}).forEach(function (k) { var el = document.querySelector('[data-c="' + k + '"]'); if (el) el.textContent = d.counts[k] ? v2.int(d.counts[k]) : ''; });
+    paintList();
+    if (listOnly && state.id && state.groups.some(function (g) { return g.id === state.id; })) return;
+    var sel = state.groups.some(function (g) { return g.id === state.id; }) ? state.id : (keepSel && state.id ? state.id : (window.matchMedia('(max-width: 900px)').matches ? 0 : (state.groups[0] ? state.groups[0].id : 0)));
+    if (sel) select(sel, true); else { state.id = 0; paintNone(); }
+  }
+
+  function fillClients(list) {
+    var s = $('f-ws');
+    list.sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); }).forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.name; s.appendChild(o); });
+    if (state.ws) s.value = state.ws;
+    s.hidden = list.length <= 1;
+  }
+
+  function paintKpis(s) {
+    var k = $('er-kpis').querySelectorAll('.kpi .val');
+    k[0].textContent = v2.int(s.open);
+    k[1].innerHTML = '<span class="' + (s.critical ? 'neg' : '') + '">' + v2.int(s.critical) + '</span>';
+    k[2].textContent = v2.int(s.people);
+    k[3].textContent = v2.int(s.unassigned);
+  }
+
+  function paintList() {
+    var box = $('er-list');
+    if (!state.groups.length) {
+      var msg = { abertos: ['Nenhum erro aberto', 'Tudo funcionando. Quando algo travar para um comprador, aparece aqui.'], resolvidos: ['Nada resolvido ainda', 'Os erros marcados como resolvidos ficam guardados aqui.'], ignorados: ['Nenhum erro ignorado', 'Erros que não precisam de ação ficam aqui.'] }[state.tab];
+      box.innerHTML = '<div class="empty"><b>' + msg[0] + '</b>' + msg[1] + '</div>';
+      return;
+    }
+    box.innerHTML = state.groups.map(function (g) {
+      return '<button type="button" role="option" class="er-item' + (g.id === state.id ? ' on' : '') + '" data-id="' + g.id + '" aria-selected="' + (g.id === state.id) + '">' +
+        '<div class="top">' + sevTag(g.severity) + '<span>' + esc(g.workspace_name) + '</span><span class="when">' + ago(g.last_seen_ago) + '</span></div>' +
+        '<div class="ttl">' + esc(g.title) + '</div>' +
+        '<div class="meta"><span><b class="num">' + v2.int(g.occurrences) + '</b> ' + (g.occurrences === 1 ? 'vez' : 'vezes') + '</span><span><b class="num">' + v2.int(g.affected_people) + '</b> ' + (g.affected_people === 1 ? 'pessoa' : 'pessoas') + '</span>' +
+        (g.status === 'investigando' ? '<span class="st att">Investigando</span>' : '') + (g.assignee ? '<span>' + esc(g.assignee.name || '') + '</span>' : '') + '</div></button>';
+    }).join('');
+  }
+
+  $('er-list').addEventListener('click', function (e) {
+    var b = e.target.closest('.er-item'); if (!b) return;
+    select(+b.dataset.id);
+  });
+
+  function paintNone() {
+    $('er-detail').innerHTML = state.groups.length ? '<div class="er-none"><div class="empty"><b>Escolha um erro na lista</b>Você vê quem foi afetado, quanto de venda está em risco e o caminho da pessoa.</div></div>' : '<div class="er-none"><div class="empty"><b>Sem erros para mostrar</b>Mude a aba ou os filtros para ver outros erros.</div></div>';
+    $('er-split').classList.remove('show-detail');
+  }
+
+  /* ── Detalhe ───────────────────────────────────── */
+  var reqSeq = 0;
+  async function select(id, silent) {
+    state.id = id; syncUrl();
+    document.querySelectorAll('.er-item').forEach(function (b) { var on = +b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    $('er-split').classList.add('show-detail');
+    var seq = ++reqSeq;
+    if (!silent || !$('er-detail').dataset.id || +$('er-detail').dataset.id !== id) $('er-detail').innerHTML = '<div style="display:flex;flex-direction:column;gap:12px"><span class="skel" style="width:30%"></span><span class="skel" style="width:80%;height:24px"></span><span class="skel" style="height:84px"></span><span class="skel" style="height:160px"></span></div>';
+    try {
+      var d = await v2.api(API + '?action=detail&id=' + id);
+      if (seq !== reqSeq) return;
+      paintDetail(d.group);
+    } catch (e) {
+      if (seq !== reqSeq) return;
+      $('er-detail').innerHTML = '<div class="empty"><b>Não foi possível abrir este erro</b>' + esc(e.message) + '</div>';
+    }
+  }
+
+  function list4(title, rows) {
+    if (!rows || !rows.length) return '<div class="box"><h4>' + title + '</h4><div class="muted" style="font-size:12.5px">Sem dados</div></div>';
+    return '<div class="box"><h4>' + title + '</h4>' + rows.map(function (r) { return '<div class="ln"><span>' + esc(r.label) + '</span><span class="num muted">' + v2.int(r.n) + '</span></div>'; }).join('') + '</div>';
+  }
+
+  function paintDetail(g) {
+    var box = $('er-detail'); box.dataset.id = g.id;
+    var max = Math.max.apply(null, (g.daily || []).map(function (x) { return x.n; }).concat([1]));
+    var open = g.status === 'novo' || g.status === 'investigando';
+    var mainBtn = open ? '<button class="btn pri" type="button" data-act="resolvido">Marcar como resolvido</button>' : '<button class="btn pri" type="button" data-act="novo">Reabrir</button>';
+    var tech = { mensagem: g.message, tipo: g.kind, passo: g.step, primeira_vez: g.first_seen_at, ultima_vez: g.last_seen_at, exemplo: g.example ? { quando: g.example.at, aparelho: [g.example.device, g.example.os, g.example.browser].filter(Boolean).join(' · '), origem: g.example.utm_source || g.example.origin || null, detalhe: g.example.detail } : null };
+    box.innerHTML =
+      '<button class="btn sm er-back" type="button" data-back>Voltar para a lista</button>' +
+      '<div class="er-head"><div class="tags">' + sevTag(g.severity) + stTag(g.status) + '<span>' + esc(g.workspace_name) + '</span>' + (g.step && STEP[g.step] ? '<span>· ' + STEP[g.step] + '</span>' : '') + '</div>' +
+      '<h2>' + esc(g.title) + '</h2><p>' + esc(g.explanation || '') + '</p></div>' +
+      '<div class="er-nums">' +
+        '<div class="kpi"><div class="lbl">Pessoas afetadas</div><div class="val">' + v2.int(g.affected_people) + '</div><div class="sub">' + v2.int(g.occurrences) + (g.occurrences === 1 ? ' vez' : ' vezes') + ' no total</div></div>' +
+        '<div class="kpi"><div class="lbl">Venda em risco</div><div class="val ' + (g.value_at_risk > 0 && open ? 'neg' : '') + '">' + v2.brl(g.value_at_risk) + '</div><div class="sub">Ticket médio ' + v2.brl(g.average_ticket, true) + '</div></div>' +
+        '<div class="kpi"><div class="lbl">Responsável</div><div class="val txt">' + (g.assignee ? esc(g.assignee.name || 'Atribuído') : '<span class="muted">Ninguém ainda</span>') + '</div><div class="sub">Visto pela última vez ' + agoIso(g.last_seen_at) + '</div></div>' +
+      '</div>' +
+      '<div class="er-actions">' + mainBtn +
+        '<button class="btn" type="button" data-assign>Atribuir</button>' +
+        (g.status === 'novo' ? '<button class="btn" type="button" data-act="investigando">Estou investigando</button>' : '') +
+        (g.status !== 'ignorado' ? '<button class="btn" type="button" data-act="ignorado">Ignorar</button>' : '') +
+      '</div>' +
+      '<div class="er-sec"><h3>Onde acontece</h3><div class="er-where">' + list4('Aparelho', g.devices) + list4('Navegador', g.browsers) + list4('Sistema', g.systems) +
+        '<div class="box"><h4>Últimos 14 dias</h4><div class="er-bars" aria-label="Ocorrências por dia">' + (g.daily || []).map(function (x) { return '<i class="' + (x.n ? '' : 'zero') + '" style="height:' + Math.max(4, Math.round(x.n / max * 100)) + '%" title="' + esc(v2.date(x.date)) + ': ' + x.n + '"></i>'; }).join('') + '</div></div>' +
+      '</div></div>' +
+      '<div class="er-sec"><h3>O caminho de uma pessoa afetada</h3>' +
+        (g.sessions && g.sessions.length
+          ? '<div class="er-people" id="er-people">' + g.sessions.map(function (s, i) { return '<button type="button" class="chip' + (i === 0 ? ' on' : '') + '" data-session="' + esc(s.session) + '">' + esc(s.label) + ' · ' + agoIso(s.last_at) + '</button>'; }).join('') + '</div><ol class="er-tl" id="er-tl"><li><span class="skel" style="display:block;height:40px"></span></li></ol>'
+          : '<div class="empty" style="padding:20px"><b>Sem caminho guardado</b>As visitas com mais de 30 dias são apagadas; a contagem continua.</div>') +
+      '</div>' +
+      '<details class="er-tech"><summary>Detalhe técnico</summary><pre>' + esc(JSON.stringify(tech, null, 2)) + '</pre></details>';
+    if (g.sessions && g.sessions.length) loadTimeline(g.id, g.sessions[0].session);
+  }
+
+  async function loadTimeline(id, session) {
+    var tl = $('er-tl'); if (!tl) return;
+    tl.innerHTML = '<li><span class="skel" style="display:block;height:40px"></span></li>';
+    try {
+      var d = await v2.api(API + '?action=timeline&id=' + id + '&session=' + encodeURIComponent(session));
+      if (!d.events.length) { tl.innerHTML = '<li class="muted">Sem passos guardados para esta pessoa.</li>'; return; }
+      var first = d.events[0];
+      var head = '<p class="muted" style="margin:0 0 12px;font-size:12.5px">' + esc([first.device, first.os, first.browser].filter(Boolean).join(' · ') || 'Aparelho desconhecido') + (first.utm_source ? ' · veio de ' + esc(first.utm_source) : (first.origin ? ' · veio de ' + esc(first.origin) : '')) + '</p>';
+      tl.outerHTML = head + '<ol class="er-tl" id="er-tl">' + d.events.map(function (ev) {
+        var cls = ev.type === 'error' ? 'err' + (ev.is_this_error ? ' this' : '') : (ev.event === 'paid' || ev.event === 'pix_open' || ev.event === 'pix_ok' ? 'ok' : '');
+        var extra = ev.type === 'error' && ev.detail && ev.detail.message ? ev.detail.message : (STEP[ev.step] || '');
+        return '<li class="' + cls + '"><span class="dot"></span><div class="t">' + esc(ev.label) + (ev.is_this_error ? ' <span class="tag bad" style="margin-left:6px">Este erro</span>' : '') + '</div><div class="d">' + when(ev.at) + (extra ? ' · ' + esc(extra) : '') + '</div></li>';
+      }).join('') + '</ol>';
+    } catch (e) {
+      tl.innerHTML = '<li class="muted">Não foi possível carregar o caminho: ' + esc(e.message) + '</li>';
+    }
+  }
+
+  $('er-detail').addEventListener('click', async function (e) {
+    var t = e.target;
+    if (t.closest('[data-back]')) { $('er-split').classList.remove('show-detail'); state.id = 0; syncUrl(); document.querySelectorAll('.er-item.on').forEach(function (b) { b.classList.remove('on'); }); return; }
+    var p = t.closest('[data-session]');
+    if (p) { document.querySelectorAll('#er-people .chip').forEach(function (c) { c.classList.toggle('on', c === p); }); loadTimeline(state.id, p.dataset.session); return; }
+    var a = t.closest('[data-act]');
+    if (a) {
+      a.disabled = true;
+      try {
+        await v2.api(API, { method: 'POST', body: { action: 'status', id: state.id, status: a.dataset.act } });
+        v2.toast({ resolvido: 'Marcado como resolvido. Se voltar a acontecer, ele reabre sozinho.', ignorado: 'Erro ignorado.', investigando: 'Marcado como investigando.', novo: 'Erro reaberto.' }[a.dataset.act] || 'Salvo.');
+        var stay = (a.dataset.act === 'investigando');
+        if (!stay) state.id = 0;
+        await load(stay);
+      } catch (err) { a.disabled = false; v2.toast(err.message); }
+      return;
+    }
+    if (t.closest('[data-assign]')) openAssign();
+  });
+
+  async function openAssign() {
+    var d;
+    try { d = await v2.api(API + '?action=assignees'); } catch (e) { v2.toast(e.message); return; }
+    var g = state.groups.find(function (x) { return x.id === state.id; }) || {};
+    var cur = g.assignee && g.assignee.id;
+    var opts = '<option value="">Ninguém</option>' + (d.users || []).map(function (u) { return '<option value="' + u.id + '"' + (+u.id === +cur ? ' selected' : '') + '>' + esc(u.name) + (d.me && +d.me === +u.id ? ' (eu)' : '') + '</option>'; }).join('');
+    v2.modal({
+      title: 'Quem vai cuidar deste erro?',
+      body: (d.users && d.users.length ? '' : '<p class="muted" style="margin:0 0 10px">Ainda não há pessoas cadastradas na equipe.</p>') + '<label class="field">Responsável<select id="er-assignee">' + opts + '</select></label><p class="muted" style="font-size:12.5px;margin:10px 0 0">Ao atribuir, o erro passa para "Investigando".</p>',
+      ok: 'Salvar',
+      onOk: async function (s) {
+        var v = s.querySelector('#er-assignee').value;
+        await v2.api(API, { method: 'POST', body: { action: 'assign', id: state.id, user_id: v ? +v : null } });
+        v2.toast(v ? 'Responsável definido.' : 'Responsável removido.');
+        await load(true);
+        return true;
+      }
+    });
+  }
+
+  /* ── Abas e filtros ────────────────────────────── */
+  document.querySelectorAll('#er-tabs [data-tab]').forEach(function (b) {
+    b.classList.toggle('on', b.dataset.tab === state.tab);
+    b.setAttribute('aria-selected', b.dataset.tab === state.tab);
+    b.addEventListener('click', function () {
+      if (b.dataset.tab === state.tab) return;
+      state.tab = b.dataset.tab; state.id = 0;
+      document.querySelectorAll('#er-tabs [data-tab]').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+      syncUrl(); state.loaded = true; skelList(); load();
+    });
+  });
+  ['f-ws', 'f-sev', 'f-period'].forEach(function (id) { $(id).addEventListener('change', function () { state.ws = ''; state.id = 0; skelList(); load(); }); });
+  var qt; $('f-q').addEventListener('input', function () { clearTimeout(qt); qt = setTimeout(function () { state.id = 0; load(); }, 300); });
+  $('er-reload').addEventListener('click', function () { load(true); });
+  // Atualiza sozinho a cada minuto enquanto a aba está visível.
+  setInterval(function () { if (document.visibilityState === 'visible' && !document.querySelector('.scrim')) load(true, true); }, 60000);
+
+  load(true);
+});
+</script>
+</body>
+</html>

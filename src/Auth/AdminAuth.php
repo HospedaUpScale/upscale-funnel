@@ -13,9 +13,17 @@ class AdminAuth
         private string $superAdminToken
     ) {}
 
-    public function authenticate(?string $token): ?array
+    /**
+     * @param bool $allowTeam aceita também os papéis de equipe (account_manager, operator).
+     *   Fica desligado por padrão: os endpoints antigos só conhecem super_admin/partner_admin/merchant_admin
+     *   e não filtram por clientes atribuídos. Endpoints do hub/v2 usam App\Auth\Access::auth().
+     */
+    public function authenticate(?string $token, bool $allowTeam = false): ?array
     {
         $auth = $this->resolve($token);
+        if ($auth && !$allowTeam && Access::isTeamRole($auth['role'] ?? null)) {
+            return null;
+        }
         if ($auth) \App\Support\AuditLog::setActor($auth);
         return $auth;
     }
@@ -67,6 +75,15 @@ class AdminAuth
                 ];
             }
 
+            // Equipe da agência (Gestor de contas / Operador): sem workspace próprio; enxerga os clientes atribuídos.
+            if (Access::isTeamRole($session['role'] ?? null)) {
+                return [
+                    'role' => (string) $session['role'],
+                    'workspace' => null,
+                    'user_id' => (int) $session['user_id'],
+                ];
+            }
+
             $ws = $this->workspaceRepo->findById((int) $session['workspace_id']);
             if ($ws && $ws->status === 'active') {
                 return [
@@ -93,6 +110,10 @@ class AdminAuth
             return false;
         }
         try {
+            if (Access::isTeamRole($role)) {
+                // Vale enquanto o papel gravado for o mesmo da sessão (mudou o papel = entra de novo).
+                return Access::teamRole(Connection::make(), $userId) === $role;
+            }
             $users = new \App\Repositories\UserRepository(Connection::make());
             $memberships = $users->activeMemberships($userId);
             if ($role === 'super_admin') {

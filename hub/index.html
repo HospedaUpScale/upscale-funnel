@@ -4184,6 +4184,7 @@
 
   function iniciarSessao(data, tipo) {
     localStorage.setItem('upscale_admin_token', data.token);
+    if (data.redirect) { location.href = data.redirect; return; }
     localStorage.setItem('upscale_login_type', data.login_type || tipo || 'master');
     if (data.user) localStorage.setItem('upscale_user', JSON.stringify(data.user));
     sessionHandled = false;

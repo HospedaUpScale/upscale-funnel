@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alertas · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  /* Alertas (frente 5): só variáveis do app.css */
+  #page [hidden] { display: none !important; }
+  .al-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line-2); }
+  .al-bar .input { height: 34px; border-radius: 999px; font-size: 13px; min-width: 180px; }
+  .al-bar .grow { flex: 1; }
+  .al-group h3 { margin: 0; padding: 16px 20px 8px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .al-group h3 .num { color: var(--ink-2); }
+  .al-item { display: flex; gap: 14px; align-items: flex-start; padding: 14px 20px; border-top: 1px solid var(--line-2); transition: background .14s var(--ease); }
+  .al-item:hover { background: var(--surf-2); }
+  .al-item.new { box-shadow: inset 3px 0 0 var(--brand); }
+  .al-item .main { flex: 1; min-width: 0; }
+  .al-item .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-3); }
+  .al-item .top b { color: var(--ink); font-weight: 600; }
+  .al-item .ttl { font-size: 14px; font-weight: 600; margin: 6px 0 2px; }
+  .al-item .det { font-size: 13px; color: var(--ink-2); max-width: 78ch; }
+  .al-item .meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+  .al-item .acts { display: flex; gap: 8px; flex: none; align-items: center; }
+  .al-rule { display: flex; gap: 16px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--line-2); }
+  .al-rule .main { flex: 1; min-width: 0; }
+  .al-rule .ttl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 600; }
+  .al-rule .det { font-size: 13px; color: var(--ink-3); margin-top: 3px; }
+  .al-rule .params { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .al-rule .params span { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--chip); color: var(--ink-2); }
+  .al-rule .params .num { color: var(--ink); font-weight: 600; }
+  .al-rule .st { margin-top: 8px; }
+  .al-rule.off .main { opacity: .6; }
+  .sw { position: relative; width: 42px; height: 24px; flex: none; border-radius: 999px; border: 0; background: var(--line); cursor: pointer; transition: background .22s var(--ease); }
+  .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surf); box-shadow: 0 1px 2px rgba(5,21,63,.2); transition: transform .22s cubic-bezier(.34,1.56,.64,1); }
+  .sw[aria-checked="true"] { background: var(--brand); }
+  .sw[aria-checked="true"]::after { transform: translateX(18px); }
+  .sw[disabled] { opacity: .42; pointer-events: none; }
+  .al-form { display: grid; gap: 14px; margin-top: 16px; }
+  .al-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .al-form .unit { display: flex; align-items: center; gap: 8px; }
+  .al-form .unit input { flex: 1; min-width: 0; }
+  .al-form .unit span { font-size: 12.5px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+  .al-chan { padding: 14px 20px; border-top: 1px solid var(--line-2); font-size: 12.5px; color: var(--ink-3); }
+  .al-skel { padding: 16px 20px; display: grid; gap: 14px; }
+  .al-skel div { height: 54px; }
+  @media (max-width: 700px) {
+    .al-item, .al-rule { flex-wrap: wrap; }
+    .al-item .acts { width: 100%; }
+    .al-bar .input { flex: 1 1 100%; }
+    .al-form .two { grid-template-columns: 1fr; }
+    #kpis { grid-template-columns: 1fr 1fr; }
+    #kpis .kpi { padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+    #kpis .kpi .val { font-size: 24px; }
+  }
+</style>
+</head>
+<body data-page="alertas" data-crumb="Operação" data-title="Alertas">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Alertas</h1><p id="sub">As regras rodam sozinhas a cada 5 minutos.</p></div>
+    <div class="actions" id="head-actions"></div>
+  </div>
+
+  <section class="card kpis" id="kpis">
+    <div class="kpi"><div class="lbl">Críticos abertos</div><div class="val skel" style="width:60px">&nbsp;</div></div>
+    <div class="kpi"><div class="lbl">Atenção</div><div class="val skel" style="width:60px">&nbsp;</div></div>
+    <div class="kpi"><div class="lbl">Avisos</div><div class="val skel" style="width:60px">&nbsp;</div></div>
+    <div class="kpi"><div class="lbl">Resolvidos em 7 dias</div><div class="val skel" style="width:60px">&nbsp;</div></div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="on" data-tab="abertos" role="tab">Abertos</button>
+      <button data-tab="resolvidos" role="tab">Resolvidos</button>
+      <button data-tab="regras" role="tab" hidden>Regras</button>
+    </div>
+    <div class="al-bar" id="bar">
+      <div class="seg" id="sev">
+        <button class="on" data-sev="">Todos</button>
+        <button data-sev="critico">Crítico</button>
+        <button data-sev="atencao">Atenção</button>
+        <button data-sev="aviso">Aviso</button>
+      </div>
+      <select class="input" id="client" aria-label="Cliente"><option value="">Todos os clientes</option></select>
+      <span class="grow"></span>
+      <button class="btn sm" id="seen-all" hidden>Marcar todos como vistos</button>
+    </div>
+    <div id="body"><div class="al-skel"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div>
+  </section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(async () => {
+  const API = '/api/admin/v2/alertas.php';
+  const SEV = { critico: { tag: 'bad', label: 'CRÍTICO', group: 'Críticos' }, atencao: { tag: 'att', label: 'ATENÇÃO', group: 'Atenção' }, aviso: { tag: 'info', label: 'AVISO', group: 'Avisos' } };
+  const STATUS = { ok: ['ok', 'Funcionando'], sem_dados: ['att', 'Aguardando dados'], desligada: ['', 'Desligada'], erro: ['bad', 'Erro na checagem'] };
+  const qs = new URLSearchParams(location.search);
+  const st = { tab: ['abertos', 'resolvidos', 'regras'].includes(qs.get('tab')) ? qs.get('tab') : 'abertos', sev: qs.get('sev') || '', ws: qs.get('ws') || '', data: null, rules: null, can: {}, clientsLoaded: false };
+  const $ = (s) => document.querySelector(s);
+  const esc = v2.esc;
+
+  function ago(iso) {
+    if (!iso) return '—';
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return 'agora';
+    if (s < 3600) return 'há ' + Math.floor(s / 60) + ' min';
+    if (s < 86400) return 'há ' + Math.floor(s / 3600) + ' h';
+    const d = Math.floor(s / 86400);
+    return 'há ' + d + (d === 1 ? ' dia' : ' dias');
+  }
+  function syncUrl() {
+    const u = new URL(location.href);
+    u.searchParams.set('tab', st.tab);
+    st.sev ? u.searchParams.set('sev', st.sev) : u.searchParams.delete('sev');
+    st.ws ? u.searchParams.set('ws', st.ws) : u.searchParams.delete('ws');
+    history.replaceState(null, '', u);
+  }
+  function loading() { $('#body').innerHTML = '<div class="al-skel"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>'; }
+
+  function paintKpis(c) {
+    $('#kpis').innerHTML =
+      '<div class="kpi"><div class="lbl">Críticos abertos</div><div class="val ' + (c.critico ? 'neg' : '') + '">' + v2.int(c.critico) + '</div><div class="sub">' + (c.critico ? 'Resolver primeiro' : 'Nada crítico agora') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Atenção</div><div class="val">' + v2.int(c.atencao) + '</div><div class="sub">Olhar ainda hoje</div></div>' +
+      '<div class="kpi"><div class="lbl">Avisos</div><div class="val">' + v2.int(c.aviso) + '</div><div class="sub">Quando der</div></div>' +
+      '<div class="kpi"><div class="lbl">Resolvidos em 7 dias</div><div class="val">' + v2.int(c.resolvidos_7d) + '</div><div class="sub">Pelo time ou sozinhos</div></div>';
+  }
+
+  async function load(quiet) {
+    syncUrl();
+    if (st.tab === 'regras') return loadRules();
+    if (!quiet) loading();
+    const p = new URLSearchParams({ view: 'alerts', status: st.tab });
+    if (st.sev) p.set('severity', st.sev);
+    if (st.ws) p.set('workspace_id', st.ws);
+    try {
+      st.data = await v2.api(API + '?' + p);
+    } catch (e) {
+      $('#body').innerHTML = '<div class="empty"><b>Não foi possível carregar os alertas</b>' + esc(e.message) + '</div>';
+      return;
+    }
+    st.can = st.data.can || {};
+    paintKpis(st.data.counts);
+    $('#sub').textContent = 'As regras rodam sozinhas a cada 5 minutos' + (st.data.last_run ? ' · última checagem ' + ago(st.data.last_run) : ' · ainda não rodou nenhuma vez') + (st.data.counts.novos ? ' · ' + v2.int(st.data.counts.novos) + (st.data.counts.novos === 1 ? ' alerta novo, ainda não visto' : ' alertas novos, ainda não vistos') : '') + '.';
+    $('[data-tab="regras"]').hidden = !st.can.rules;
+    $('#head-actions').innerHTML = st.can.rules ? '<button class="btn pri" id="run">Checar agora</button>' : '';
+    if (st.can.rules) $('#run').onclick = runNow;
+    if (!st.clientsLoaded) {
+      $('#client').innerHTML = '<option value="">Todos os clientes</option>' + st.data.clients.map(c => '<option value="' + c.id + '"' + (String(c.id) === st.ws ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
+      $('#client').hidden = st.data.clients.length < 2;
+      st.clientsLoaded = true;
+    }
+    renderAlerts();
+  }
+
+  function actionBtn(a) {
+    if (!a.action_url) return '';
+    return '<a class="btn sm" href="' + esc(a.action_url) + '" data-open="' + a.id + '">' + esc(a.action_label || 'Abrir') + '</a>';
+  }
+
+  function item(a) {
+    const s = SEV[a.severity] || SEV.aviso, open = st.tab === 'abertos';
+    const who = a.workspace_name ? '<b>' + esc(a.workspace_name) + '</b>' : '<b>Agência</b>';
+    const meta = open
+      ? '<span>Começou ' + ago(a.first_seen_at) + '</span><span>Visto pelo motor <span class="num">' + v2.int(a.occurrences) + '</span>' + (a.occurrences === 1 ? ' vez' : ' vezes') + '</span>' + (a.status === 'visto' ? '<span class="st info">Visto' + (a.seen_by ? ' por ' + esc(a.seen_by) : '') + '</span>' : '<span class="st att">Novo</span>') + (a.notified ? '<span>Time avisado</span>' : '')
+      : '<span class="st ok">Resolvido ' + ago(a.resolved_at) + (a.resolved_by === 'sistema' ? ' sozinho (a condição sumiu)' : ' por ' + esc(a.resolved_by || '—')) + '</span><span>Durou de ' + v2.date(a.first_seen_at, true) + ' a ' + v2.date(a.resolved_at, true) + '</span>';
+    return '<div class="al-item' + (a.status === 'aberto' ? ' new' : '') + '">' +
+      '<div class="main"><div class="top"><span class="tag ' + s.tag + '">' + s.label + '</span>' + who + '<span>·</span><span>' + ago(open ? a.last_seen_at : a.resolved_at) + '</span></div>' +
+      '<div class="ttl">' + esc(a.title) + '</div><div class="det">' + esc(a.detail || '') + '</div><div class="meta">' + meta + '</div></div>' +
+      '<div class="acts">' + actionBtn(a) + (open && st.can.act ? '<button class="btn sm" data-resolve="' + a.id + '">Resolver</button>' : '') + '</div></div>';
+  }
+
+  function renderAlerts() {
+    const list = st.data.alerts, open = st.tab === 'abertos';
+    $('#seen-all').hidden = !(open && st.can.act && list.some(a => a.status === 'aberto'));
+    if (!list.length) {
+      const filt = st.sev || st.ws;
+      $('#body').innerHTML = open
+        ? '<div class="empty"><b>' + (filt ? 'Nenhum alerta aberto com esse filtro' : 'Tudo em ordem') + '</b>' + (filt ? 'Tire o filtro para ver todos.' : 'Nenhum cliente precisa de atenção agora. As regras continuam checando a cada 5 minutos.') + '</div>'
+        : '<div class="empty"><b>Nenhum alerta resolvido ainda</b>Quando um alerta for resolvido, pelo time ou sozinho, ele aparece aqui.</div>';
+      return;
+    }
+    if (!open) { $('#body').innerHTML = list.map(item).join(''); return; }
+    $('#body').innerHTML = ['critico', 'atencao', 'aviso'].map(k => {
+      const g = list.filter(a => a.severity === k);
+      if (!g.length) return '';
+      return '<div class="al-group"><h3>' + SEV[k].group + ' <span class="num">' + g.length + '</span></h3>' + g.map(item).join('') + '</div>';
+    }).join('');
+  }
+
+  async function post(body) { return v2.api(API, { method: 'POST', body }); }
+
+  $('#body').addEventListener('click', async (e) => {
+    const r = e.target.closest('[data-resolve]');
+    if (r) {
+      r.disabled = true;
+      try { await post({ action: 'resolve', id: +r.dataset.resolve }); v2.toast('Alerta resolvido. Se a condição voltar depois, ele reabre.'); load(); }
+      catch (err) { r.disabled = false; v2.toast(err.message); }
+      return;
+    }
+    const o = e.target.closest('[data-open]');
+    if (o && st.can.act) {
+      const a = st.data.alerts.find(x => x.id === +o.dataset.open);
+      if (a && a.status === 'aberto') { e.preventDefault(); post({ action: 'seen', ids: [a.id] }).catch(() => {}).finally(() => { location.href = o.href; }); }
+    }
+  });
+
+  $('#seen-all').onclick = async () => {
+    const ids = st.data.alerts.filter(a => a.status === 'aberto').map(a => a.id);
+    try { const r = await post({ action: 'seen', ids }); v2.toast(r.changed + (r.changed === 1 ? ' alerta marcado' : ' alertas marcados') + ' como visto.'); load(); }
+    catch (err) { v2.toast(err.message); }
+  };
+
+  async function runNow() {
+    const b = $('#run'); b.disabled = true; b.textContent = 'Checando…';
+    try {
+      const r = await post({ action: 'run_now' });
+      const s = r.summary;
+      v2.toast('Checagem feita: ' + s.opened + ' novos, ' + s.resolved + ' resolvidos.');
+      st.tab === 'regras' ? loadRules() : load();
+    } catch (err) { v2.toast(err.message); }
+    finally { b.disabled = false; b.textContent = 'Checar agora'; }
+  }
+
+  /* ── Regras ── */
+  function fmtParam(v, s) {
+    const n = Number.isInteger(v) ? v2.int(v) : String(v).replace('.', ',');
+    return s.unit === 'R$' ? v2.brl(v) : n + (s.unit ? (s.unit === '%' ? '%' : ' ' + s.unit) : '');
+  }
+  async function loadRules() {
+    loading();
+    $('#bar').hidden = true;
+    try { st.rules = await v2.api(API + '?view=rules'); }
+    catch (e) { $('#body').innerHTML = '<div class="empty"><b>Não foi possível carregar as regras</b>' + esc(e.message) + '</div>'; return; }
+    renderRules();
+  }
+  function renderRules() {
+    const ch = st.rules.channels || {};
+    const chan = (ch.telegram || ch.webhook)
+      ? 'Críticos novos vão para o time por ' + [ch.telegram && 'Telegram', ch.webhook && 'webhook (WhatsApp)'].filter(Boolean).join(' e ') + '.'
+      : 'Aviso ao time desligado: configure o Telegram ou o webhook no Ambiente do servidor (chaves ALERTS_* — veja src/Alerts/Notifier.php). Os alertas continuam aparecendo aqui.';
+    $('#body').innerHTML = st.rules.rules.map(r => {
+      const s = SEV[r.severity] || SEV.aviso, stt = STATUS[r.last_status] || ['', 'Ainda não rodou'];
+      const params = Object.keys(r.spec).map(k => '<span>' + esc(r.spec[k].label) + ' <span class="num">' + esc(fmtParam(r.params[k], r.spec[k])) + '</span></span>').join('');
+      return '<div class="al-rule' + (r.is_active ? '' : ' off') + '">' +
+        '<div class="main"><div class="ttl"><span class="tag ' + s.tag + '">' + s.label + '</span>' + esc(r.name) + '</div>' +
+        '<div class="det">' + esc(r.description) + '</div><div class="params">' + params + '</div>' +
+        '<div class="st ' + stt[0] + '">' + stt[1] + (r.last_message ? ' · ' + esc(r.last_message) : '') + (r.last_run_at ? ' · ' + ago(r.last_run_at) : '') + '</div></div>' +
+        '<button class="btn sm" data-edit="' + r.key + '">Editar</button>' +
+        '<button class="sw" role="switch" aria-checked="' + r.is_active + '" aria-label="' + (r.is_active ? 'Desligar ' : 'Ligar ') + esc(r.name) + '" data-toggle="' + r.key + '"></button></div>';
+    }).join('') + '<div class="al-chan">' + esc(chan) + '</div>';
+  }
+  async function saveRule(key, body) {
+    const r = await post(Object.assign({ action: 'save_rule', key }, body));
+    const i = st.rules.rules.findIndex(x => x.key === key);
+    if (i >= 0 && r.rule) st.rules.rules[i] = r.rule;
+    renderRules();
+    return r.rule;
+  }
+  function editRule(key) {
+    const r = st.rules.rules.find(x => x.key === key);
+    const fields = Object.keys(r.spec).map(k => {
+      const s = r.spec[k];
+      return '<label class="field">' + esc(s.label) + '<span class="unit"><input type="number" name="' + k + '" value="' + r.params[k] + '"' + (s.min != null ? ' min="' + s.min + '"' : '') + (s.max != null ? ' max="' + s.max + '"' : '') + ' step="' + (s.step || 1) + '" inputmode="decimal"><span>' + esc(s.unit || '') + '</span></span></label>';
+    }).join('');
+    v2.modal({
+      title: r.name,
+      body: '<p class="muted" style="margin:0;font-size:13px">' + esc(r.description) + '</p><form class="al-form" onsubmit="return false">' +
+        '<label class="field">Gravidade<select name="severity">' + ['critico', 'atencao', 'aviso'].map(k => '<option value="' + k + '"' + (k === r.severity ? ' selected' : '') + '>' + SEV[k].group.replace('Críticos', 'Crítico').replace('Avisos', 'Aviso') + (k === r.default_severity ? ' (padrão)' : '') + '</option>').join('') + '</select></label>' +
+        '<div class="two">' + fields + '</div>' +
+        (r.needs && r.needs.length ? '<p class="muted" style="margin:0;font-size:12px">Usa os dados de: ' + esc(r.needs.join(', ')) + '. Sem eles a regra fica parada sozinha.</p>' : '') + '</form>',
+      ok: 'Salvar',
+      onOk: async (el) => {
+        const f = el.querySelector('form'), params = {};
+        Object.keys(r.spec).forEach(k => { params[k] = f.elements[k].value; });
+        await saveRule(key, { severity: f.elements.severity.value, params });
+        v2.toast('Regra salva. Vale a partir da próxima checagem.');
+        return true;
+      }
+    });
+  }
+  $('#body').addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-toggle]');
+    if (t) {
+      const r = st.rules.rules.find(x => x.key === t.dataset.toggle), on = !r.is_active;
+      if (!on && !confirm('Desligar "' + r.name + '"? Os alertas abertos dela serão resolvidos.')) return;
+      t.disabled = true;
+      try { await saveRule(r.key, { is_active: on }); v2.toast(on ? 'Regra ligada.' : 'Regra desligada.'); }
+      catch (err) { t.disabled = false; v2.toast(err.message); }
+      return;
+    }
+    const ed = e.target.closest('[data-edit]');
+    if (ed) editRule(ed.dataset.edit);
+  });
+
+  /* ── Abas e filtros ── */
+  function paintTabs() {
+    document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.tab === st.tab); b.setAttribute('aria-selected', b.dataset.tab === st.tab); });
+    document.querySelectorAll('#sev button').forEach(b => b.classList.toggle('on', b.dataset.sev === st.sev));
+    $('#bar').hidden = st.tab === 'regras';
+  }
+  $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (!b || b.dataset.tab === st.tab) return; st.tab = b.dataset.tab; paintTabs(); load(); });
+  $('#sev').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.sev = b.dataset.sev; paintTabs(); load(); });
+  $('#client').addEventListener('change', (e) => { st.ws = e.target.value; load(); });
+
+  paintTabs();
+  if (st.tab === 'regras') {
+    // Precisa saber se pode ver regras: carrega os números primeiro.
+    try { const d = await v2.api(API + '?view=alerts&limit=1'); st.can = d.can || {}; paintKpis(d.counts); $('[data-tab="regras"]').hidden = !st.can.rules; if (st.can.rules) { $('#head-actions').innerHTML = '<button class="btn pri" id="run">Checar agora</button>'; $('#run').onclick = runNow; } } catch (e) {}
+    if (!st.can.rules) { st.tab = 'abertos'; paintTabs(); }
+  }
+  load();
+  // Atualiza sozinho a cada minuto na aba Abertos (sem atrapalhar quem está com um modal aberto).
+  setInterval(() => { if (st.tab === 'abertos' && !document.querySelector('.scrim') && document.visibilityState === 'visible') load(true); }, 60000);
+});
+</script>
+</body>
+</html>

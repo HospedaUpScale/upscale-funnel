@@ -27,7 +27,7 @@ class AuditLog
     ];
 
     /** Endpoints que não entram no histórico. */
-    private const IGNORED_ENDPOINTS = ['login', 'logout', 'auth-status', 'ai-copy', 'metrics', 'logs', 'audit-log', 'partner-metrics', 'webhook-info'];
+    private const IGNORED_ENDPOINTS = ['login', 'logout', 'auth-status', 'ai-copy', 'metrics', 'logs', 'audit-log', 'partner-metrics', 'webhook-info', 'financeiro', 'parceiros', 'parceiro', 'badges', 'search', 'visao', 'ranking'];
 
     private const ENTITY_LABELS = [
         'campaigns' => 'Campanha', 'campaign-identity' => 'Identidade visual', 'offer' => 'Oferta',
@@ -73,7 +73,7 @@ class AuditLog
         if (($data['status'] ?? 'success') === 'error') return;
 
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
-        if (!preg_match('#/api/admin/([a-z0-9-]+)\.php$#i', $path, $m)) return;
+        if (!preg_match('#/api/admin/(?:v2/)?([a-z0-9-]+)\.php$#i', $path, $m)) return;
         $endpoint = strtolower($m[1]);
         if (in_array($endpoint, self::IGNORED_ENDPOINTS, true)) return;
 

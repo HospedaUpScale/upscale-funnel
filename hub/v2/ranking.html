@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .rk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .rk-bar .seg { max-width: 100%; overflow-x: auto; }
+  .rk-bar .seg button { white-space: nowrap; }
+  .rk-bar .grow { flex: 1; }
+  .rk-find { width: 220px; height: 36px; border-radius: 999px; }
+  .rk-pod { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rk-pod > div { padding: 20px 22px; border-right: 1px solid var(--line-2); display: flex; gap: 16px; align-items: flex-start; cursor: pointer; transition: background .14s var(--ease); min-width: 0; }
+  .rk-pod > div:last-child { border-right: 0; }
+  .rk-pod > div:hover { background: var(--surf-2); }
+  .rk-pod .n { font-family: var(--f-num); font-size: 44px; font-weight: 600; line-height: .9; letter-spacing: -0.04em; color: var(--ink-3); }
+  .rk-pod > div:first-child .n { color: var(--brand-text); }
+  .rk-pod .nm { font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rk-pod .vl { font-family: var(--f-num); font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; }
+  .rk-pod .sb { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+  .rk-pct { display: flex; align-items: center; gap: 8px; }
+  .rk-pct .tr { width: 72px; height: 6px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+  .rk-pct .tr i { display: block; height: 100%; border-radius: 999px; background: var(--brand); }
+  .rk-pct .num { font-size: 12.5px; color: var(--ink-2); min-width: 30px; }
+  .rk-chg { font-size: 12.5px; font-weight: 600; }
+  .rk-chg.eq { color: var(--ink-3); font-weight: 500; }
+  .tbl tbody tr[data-id] { cursor: pointer; }
+  .tbl td.rk-n { font-family: var(--f-num); font-weight: 600; font-size: 15px; width: 56px; }
+  .rk-spark { display: block; }
+  .rk-tier { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line-2); cursor: pointer; }
+  .rk-tier:hover { background: var(--surf-2); }
+  .rk-tier.on { background: var(--brand-soft); }
+  .rk-tier b { font-size: 13.5px; }
+  .rk-tier span { font-size: 12.5px; color: var(--ink-3); }
+  .rk-tier .num { margin-left: auto; font-size: 13px; color: var(--ink-2); }
+  .rk-below .d { white-space: normal; }
+  .rk-note { font-size: 12px; color: var(--ink-3); padding: 0 20px 16px; }
+  @media (max-width: 760px) {
+    .rk-pod { grid-template-columns: 1fr; }
+    .rk-pod > div { border-right: 0; border-bottom: 1px solid var(--line-2); padding: 14px 18px; }
+    .rk-pod > div:last-child { border-bottom: 0; }
+    .rk-pod .n { font-size: 32px; }
+    .rk-find { width: 100%; }
+    .rk-hide-sm { display: none; }
+    .rk-bar .seg { flex-wrap: wrap; border-radius: 18px; }
+    #rk-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #rk-kpis .kpi { border-right: 0; border-bottom: 1px solid var(--line-2); padding: 14px 16px; }
+    #rk-kpis .kpi .val { font-size: 22px; }
+    #rk-kpis .kpi .sub, .rk-sub-sm { display: none; }
+    .tbl th, .tbl td { padding: 0 10px; }
+    .tbl td { white-space: normal; }
+    .tbl td.r { white-space: nowrap; }
+  }
+</style>
+</head>
+<body data-page="ranking" data-title="Ranking">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Ranking</h1><p id="rk-sub">Quem mais vende nas páginas, comparado com o resto da carteira</p></div>
+    <div class="actions"><button class="btn pri" id="rk-csv" type="button" disabled>Exportar CSV</button></div>
+  </div>
+
+  <div class="rk-bar">
+    <div class="seg" id="rk-period" role="group" aria-label="Período">
+      <button type="button" data-v="today">Hoje</button><button type="button" data-v="7d">7 dias</button><button type="button" data-v="30d">30 dias</button>
+    </div>
+    <div class="seg" id="rk-metric" role="group" aria-label="Métrica">
+      <button type="button" data-v="faturamento">Faturamento</button><button type="button" data-v="aceite">Aceite</button><button type="button" data-v="receita_por_comprador">Receita por comprador</button><button type="button" data-v="crescimento">Crescimento</button>
+    </div>
+    <div class="seg" id="rk-porte" role="group" aria-label="Porte do cliente">
+      <button type="button" data-v="">Todos</button><button type="button" data-v="pequeno">Pequeno</button><button type="button" data-v="medio">Médio</button><button type="button" data-v="grande">Grande</button>
+    </div>
+  </div>
+
+  <section class="card kpis" id="rk-kpis"></section>
+  <section class="card rk-pod" id="rk-pod" aria-label="Três primeiros"></section>
+
+  <div class="row">
+    <section class="card rk-below grow" style="flex-basis:520px">
+      <div class="card-h"><h2>Abaixo da carteira</h2><span class="muted rk-sub-sm" style="font-size:12.5px">25% de baixo, com o motivo provável</span></div>
+      <div class="list" id="rk-below"></div>
+    </section>
+    <div class="side">
+      <section class="card">
+        <div class="card-h"><h2>Faixas de porte</h2></div>
+        <div id="rk-tiers"></div>
+        <p class="rk-note">Porte pelo faturamento total do período (rifa + páginas), em três grupos do mesmo tamanho. Compare cada cliente com quem é do mesmo tamanho.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card">
+      <div class="card-h"><h2 id="rk-tbl-title">Carteira</h2><span class="muted" id="rk-count" style="font-size:12.5px"></span>
+        <input class="input rk-find" id="rk-find" type="search" placeholder="Filtrar cliente" aria-label="Filtrar cliente" style="margin-left:auto">
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr>
+            <th>Posição</th><th class="rk-hide-sm">Variação</th><th>Cliente</th><th class="r" id="rk-th-val">Valor</th>
+            <th class="rk-hide-sm">Percentil</th><th class="r rk-hide-sm">Para a mediana</th><th class="rk-hide-sm">Últimos 14 dias</th>
+          </tr></thead>
+          <tbody id="rk-body"></tbody>
+        </table>
+      </div>
+    </section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var st = {
+    period: ['today', '7d', '30d'].indexOf(q.get('period')) >= 0 ? q.get('period') : '7d',
+    metric: ['faturamento', 'aceite', 'receita_por_comprador', 'crescimento'].indexOf(q.get('metric')) >= 0 ? q.get('metric') : 'faturamento',
+    porte: ['pequeno', 'medio', 'grande'].indexOf(q.get('porte')) >= 0 ? q.get('porte') : '',
+    find: ''
+  };
+  var data = null, reqId = 0;
+  var PERIOD = { today: 'hoje', '7d': 'nos últimos 7 dias', '30d': 'nos últimos 30 dias' };
+  var TIER = { pequeno: 'Pequeno', medio: 'Médio', grande: 'Grande' };
+
+  function fmt(v, m) {
+    m = m || (data && data.metric) || st.metric;
+    if (v == null) return '—';
+    if (m === 'aceite') return v2.pct(v);
+    if (m === 'crescimento') return v2.signed(v);
+    if (m === 'receita_por_comprador') return v2.brl(v, true);
+    return v2.brl(v);
+  }
+  function fmtDiff(v) {
+    if (v == null) return '—';
+    var mt = (data && data.metric) || st.metric;
+    if (mt === 'aceite' || mt === 'crescimento') return v2.signed(v, function (x) { return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(x) + ' p.p.'; });
+    return v2.signed(v, function (x) { return v2.brl(x, mt === 'receita_por_comprador'); });
+  }
+  function change(c) {
+    if (c == null) return '<span class="rk-chg eq">novo</span>';
+    if (c > 0) return '<span class="rk-chg pos" title="Subiu ' + c + ' posição(ões)">↑ ' + c + '</span>';
+    if (c < 0) return '<span class="rk-chg neg" title="Caiu ' + (-c) + ' posição(ões)">↓ ' + (-c) + '</span>';
+    return '<span class="rk-chg eq" title="Mesma posição">=</span>';
+  }
+  function spark(s) {
+    var w = 104, h = 28, p = 2;
+    if (!s || !s.length) return '';
+    var max = Math.max.apply(null, s), min = Math.min.apply(null, s.concat([0]));
+    var span = max - min || 1, step = (w - p * 2) / Math.max(1, s.length - 1);
+    var pts = s.map(function (v, i) { return [p + i * step, h - p - (v - min) / span * (h - p * 2)]; });
+    var line = pts.map(function (x) { return x[0].toFixed(1) + ',' + x[1].toFixed(1); }).join(' ');
+    var last = pts[pts.length - 1];
+    var area = 'M' + p + ',' + (h - p) + ' L' + line.replace(/ /g, ' L') + ' L' + last[0].toFixed(1) + ',' + (h - p) + ' Z';
+    return '<svg class="rk-spark" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
+      '<path d="' + area + '" fill="var(--brand)" fill-opacity=".1"/>' +
+      '<polyline points="' + line + '" fill="none" stroke="var(--brand)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.4" fill="var(--brand)"/></svg>';
+  }
+  function link(id) { return '/hub/v2/cliente.html?id=' + encodeURIComponent(id); }
+  function ini(n) { return String(n || '?').split(/\s+/).map(function (w) { return w[0] || ''; }).slice(0, 2).join('').toUpperCase(); }
+  function ord(n) { return n == null ? '—' : n + 'º'; }
+
+  function paintSeg(id, val) {
+    $(id).querySelectorAll('button').forEach(function (b) { var on = b.dataset.v === val; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  }
+  function bindSeg(id, key) {
+    $(id).addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.dataset.v === st[key]) return;
+      st[key] = b.dataset.v; paintSeg(id, st[key]); load();
+    });
+  }
+
+  function skeleton() {
+    $('rk-kpis').innerHTML = [1, 2, 3, 4].map(function () { return '<div class="kpi"><div class="skel" style="width:60%"></div><div class="skel" style="height:28px;margin-top:12px;width:70%"></div></div>'; }).join('');
+    $('rk-pod').innerHTML = [1, 2, 3].map(function () { return '<div><div class="skel" style="width:36px;height:40px"></div><div style="flex:1"><div class="skel" style="width:70%"></div><div class="skel" style="height:22px;margin-top:10px;width:50%"></div></div></div>'; }).join('');
+    $('rk-body').innerHTML = [1, 2, 3, 4, 5, 6].map(function () { return '<tr>' + [24, 30, 160, 70, 90, 70, 100].map(function (w, i) { return '<td' + ([1, 4, 5, 6].indexOf(i) >= 0 ? ' class="rk-hide-sm"' : '') + '><div class="skel" style="width:' + w + 'px"></div></td>'; }).join('') + '</tr>'; }).join('');
+    $('rk-below').innerHTML = [1, 2, 3].map(function () { return '<div><div style="flex:1"><div class="skel" style="width:50%"></div><div class="skel" style="width:80%;margin-top:8px"></div></div></div>'; }).join('');
+    $('rk-tiers').innerHTML = '<div style="padding:0 20px 12px"><div class="skel"></div><div class="skel" style="margin-top:10px"></div><div class="skel" style="margin-top:10px"></div></div>';
+    $('rk-csv').disabled = true;
+  }
+
+  function load() {
+    var u = new URL(location.href);
+    u.searchParams.set('period', st.period); u.searchParams.set('metric', st.metric);
+    if (st.porte) u.searchParams.set('porte', st.porte); else u.searchParams.delete('porte');
+    history.replaceState(null, '', u.toString());
+    skeleton();
+    var my = ++reqId;
+    v2.api('/api/admin/v2/ranking.php?period=' + st.period + '&metric=' + st.metric + (st.porte ? '&porte=' + st.porte : '')).then(function (d) {
+      if (my !== reqId) return;
+      data = d; render();
+    }).catch(function (e) {
+      if (my !== reqId) return;
+      data = null;
+      var msg = '<div class="empty"><b>Não foi possível carregar o ranking</b>' + v2.esc(e.message) + '<div style="margin-top:12px"><button class="btn sm" type="button" data-retry>Tentar de novo</button></div></div>';
+      $('rk-kpis').innerHTML = ''; $('rk-pod').innerHTML = ''; $('rk-below').innerHTML = ''; $('rk-tiers').innerHTML = '';
+      $('rk-pod').style.display = 'none'; $('rk-kpis').style.display = 'none';
+      $('rk-body').innerHTML = '<tr><td colspan="7" style="height:auto;white-space:normal">' + msg + '</td></tr>';
+      var r = document.querySelector('[data-retry]'); if (r) r.addEventListener('click', load);
+    });
+  }
+
+  function render() {
+    var d = data, s = d.summary, label = d.metric_label;
+    $('rk-sub').textContent = label + ' ' + PERIOD[st.period] + (st.porte ? ' · porte ' + TIER[st.porte].toLowerCase() : '') + ' · ' + v2.date(d.from + ' 00:00') + ' a ' + v2.date(d.to + ' 00:00');
+    $('rk-th-val').textContent = label;
+    $('rk-tbl-title').textContent = st.porte ? 'Porte ' + TIER[st.porte].toLowerCase() : 'Carteira';
+    $('rk-kpis').style.display = ''; $('rk-pod').style.display = '';
+
+    $('rk-kpis').innerHTML =
+      '<div class="kpi"><div class="lbl">Mediana da carteira</div><div class="val">' + (s.ranked ? fmt(s.median) : '—') + '</div><div class="sub">Metade dos clientes está acima disso</div></div>' +
+      '<div class="kpi"><div class="lbl">Melhor resultado</div><div class="val">' + (s.ranked ? fmt(s.top) : '—') + '</div><div class="sub">' + (d.rows[0] ? v2.esc(d.rows[0].name) : '—') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Clientes no ranking</div><div class="val">' + v2.int(s.ranked) + '</div><div class="sub">' + (s.inactive ? v2.int(s.inactive) + ' sem movimento ficaram fora' : 'Todos com movimento') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Abaixo da carteira</div><div class="val">' + v2.int(s.below) + '</div><div class="sub">Pedem atenção agora</div></div>';
+
+    var ranked = d.rows.filter(function (r) { return r.position != null; });
+    var top = ranked.slice(0, 3);
+    if (!top.length) { $('rk-pod').style.display = 'none'; }
+    $('rk-pod').innerHTML = top.map(function (r) {
+      return '<div data-id="' + r.workspace_id + '" role="link" tabindex="0" aria-label="' + v2.esc(r.position + 'º lugar: ' + r.name) + '">' +
+        '<div class="n">' + r.position + '</div><div style="min-width:0"><div class="nm">' + v2.esc(r.name) + '</div><div class="vl">' + fmt(r.value) + '</div>' +
+        '<div class="sb">' + TIER[r.tier] + ' · ' + ord(r.tier_position) + ' na faixa · ' + change(r.change) + '</div></div></div>';
+    }).join('');
+
+    renderTable();
+
+    renderBelow();
+
+    $('rk-tiers').innerHTML = Object.keys(TIER).map(function (k) {
+      var t = d.tiers[k] || { count: 0 };
+      var range = t.count ? v2.brl(t.min) + ' a ' + v2.brl(t.max) : 'Nenhum cliente';
+      return '<div class="rk-tier' + (st.porte === k ? ' on' : '') + '" data-tier="' + k + '" role="button" tabindex="0"><div><b>' + TIER[k] + '</b><br><span>' + range + '</span></div><span class="num">' + v2.int(t.count) + ' clientes</span></div>';
+    }).join('');
+
+    $('rk-csv').disabled = !d.rows.length;
+  }
+
+  var belowAll = false;
+  function renderBelow() {
+    var d = data, s = d.summary, max = belowAll ? d.below.length : 6;
+    $('rk-below').innerHTML = d.below.length ? d.below.slice(0, max).map(function (b) {
+      return '<a href="' + link(b.workspace_id) + '"><div style="min-width:0;flex:1"><div class="t">' + v2.esc(b.name) + '</div><div class="d">' + v2.esc(b.reason.charAt(0).toUpperCase() + b.reason.slice(1)) +
+        (b.reasons.length > 1 ? ' · ' + v2.esc(b.reasons.slice(1).join(' · ')) : '') + '</div></div><span class="when num">' + fmt(b.value) + '</span></a>';
+    }).join('') + (d.below.length > 6 ? '<div><button class="btn sm" type="button" data-more>' + (belowAll ? 'Mostrar menos' : 'Ver todos (' + d.below.length + ')') + '</button></div>' : '')
+      : '<div style="display:block"><div class="empty" style="padding:20px 0"><b>Ninguém muito abaixo</b>' + (s.ranked < 4 ? 'Precisa de pelo menos 4 clientes no ranking para comparar.' : 'A carteira está equilibrada nesta métrica.') + '</div></div>';
+    var m = $('rk-below').querySelector('[data-more]');
+    if (m) m.addEventListener('click', function () { belowAll = !belowAll; renderBelow(); });
+  }
+
+  function renderTable() {
+    var d = data; if (!d) return;
+    var f = st.find.trim().toLowerCase();
+    var rows = f ? d.rows.filter(function (r) { return String(r.name).toLowerCase().indexOf(f) >= 0; }) : d.rows;
+    $('rk-count').textContent = rows.length ? v2.int(rows.length) + ' clientes' : '';
+    if (!d.rows.length) {
+      $('rk-body').innerHTML = '<tr><td colspan="7" style="height:auto;white-space:normal"><div class="empty"><b>Sem vendas ' + PERIOD[st.period] + '</b>Quando os clientes venderem, o ranking aparece aqui.' + (st.period === 'today' ? ' Tente ver os últimos 7 dias.' : '') + '</div></td></tr>';
+      return;
+    }
+    if (!rows.length) { $('rk-body').innerHTML = '<tr><td colspan="7" style="height:auto"><div class="empty"><b>Nenhum cliente com esse nome</b>Confira o que foi digitado.</div></td></tr>'; return; }
+    $('rk-body').innerHTML = rows.map(function (r) {
+      var pct = r.percentile == null ? null : r.percentile;
+      var sub = TIER[r.tier] + ' · ' + ord(r.tier_position) + ' de ' + r.tier_size + (st.porte && r.position_overall ? ' · ' + ord(r.position_overall) + ' geral' : '');
+      var diffCls = r.median_diff == null ? '' : r.median_diff > 0 ? 'pos' : r.median_diff < 0 ? 'neg' : 'muted';
+      return '<tr data-id="' + r.workspace_id + '">' +
+        '<td class="rk-n">' + (r.position == null ? '<span class="muted">—</span>' : r.position) + '</td>' +
+        '<td class="rk-hide-sm">' + (r.position == null ? '<span class="rk-chg eq">sem base</span>' : change(r.change)) + '</td>' +
+        '<td><a class="who" href="' + link(r.workspace_id) + '"><i>' + v2.esc(ini(r.name)) + '</i><span>' + v2.esc(r.name) + '<small>' + sub + '</small></span></a></td>' +
+        '<td class="r num">' + fmt(r.value) + '</td>' +
+        '<td class="rk-hide-sm">' + (pct == null ? '<span class="muted">—</span>' : '<div class="rk-pct" title="Melhor que ' + v2.pct(pct, 0) + ' da carteira"><span class="tr"><i style="width:' + Math.max(3, pct) + '%"></i></span><span class="num">' + v2.int(pct) + '</span></div>') + '</td>' +
+        '<td class="r num rk-hide-sm ' + diffCls + '">' + fmtDiff(r.median_diff) + '</td>' +
+        '<td class="rk-hide-sm">' + spark(r.series) + '</td></tr>';
+    }).join('');
+  }
+
+  function csv() {
+    if (!data) return;
+    var n = function (v, dec) { return v == null ? '' : String((+v).toFixed(dec == null ? 2 : dec)).replace('.', ','); };
+    var cell = function (s) { s = String(s == null ? '' : s); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    var head = ['Posição', 'Variação', 'Cliente', 'ID', data.metric_label, 'Percentil', 'Diferença para a mediana', 'Porte', 'Posição na faixa', 'Vendas da rifa', 'Upsells pagos', 'Faturamento das páginas', 'Faturamento total'];
+    var lines = [head.join(';')].concat(data.rows.map(function (r) {
+      return [r.position, r.change, r.name, r.workspace_id, n(r.value), n(r.percentile, 1), n(r.median_diff), TIER[r.tier], r.tier_position,
+        r.stats.raffle_count, r.stats.upsell_count, n(r.stats.upsell), n(r.stats.total)].map(cell).join(';');
+    }));
+    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ranking-' + data.metric + '-' + st.period + (st.porte ? '-' + st.porte : '') + '-' + data.to + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    v2.toast('CSV com ' + data.rows.length + ' clientes baixado');
+  }
+
+  function openRow(e) {
+    if (e.target.closest('a')) return;
+    var el = e.target.closest('[data-id]'); if (el) location.href = link(el.dataset.id);
+  }
+  $('rk-body').addEventListener('click', openRow);
+  $('rk-pod').addEventListener('click', openRow);
+  $('rk-pod').addEventListener('keydown', function (e) { if (e.key === 'Enter') openRow(e); });
+  function pickTier(e) {
+    var t = e.target.closest('[data-tier]'); if (!t) return;
+    st.porte = st.porte === t.dataset.tier ? '' : t.dataset.tier; paintSeg('rk-porte', st.porte); load();
+  }
+  $('rk-tiers').addEventListener('click', pickTier);
+  $('rk-tiers').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickTier(e); } });
+  $('rk-find').addEventListener('input', function () { st.find = this.value; renderTable(); });
+  $('rk-csv').addEventListener('click', csv);
+
+  bindSeg('rk-period', 'period'); bindSeg('rk-metric', 'metric'); bindSeg('rk-porte', 'porte');
+  paintSeg('rk-period', st.period); paintSeg('rk-metric', st.metric); paintSeg('rk-porte', st.porte);
+  load();
+});
+</script>
+</body>
+</html>

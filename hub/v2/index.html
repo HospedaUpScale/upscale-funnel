@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visão geral · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  /* Visão geral (frente 2): só variáveis do app.css */
+  .vg-head-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .vg-live { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-3); }
+  .vg-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--pos-dot); }
+  .vg-live.att::before { background: var(--warn-dot); }
+  .vg-live.bad::before { background: var(--neg-dot); }
+  .kpi .spark { display: block; width: 100%; height: 34px; margin-top: 12px; overflow: visible; }
+  .kpi .sub .delta { margin-right: 4px; }
+  .spark .ln { fill: none; stroke: var(--brand-text); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+  .spark .ar { fill: var(--brand); opacity: .09; }
+  .spark .dot { fill: var(--brand-text); stroke: var(--surf); stroke-width: 2; }
+  .vg-chart { position: relative; padding: 0 12px 12px 4px; }
+  .vg-chart svg { display: block; width: 100%; height: 280px; overflow: visible; }
+  .vg-chart .grid { stroke: var(--line); stroke-dasharray: 3 4; stroke-width: 1; }
+  .vg-chart .axis { fill: var(--ink-3); font-size: 11px; font-family: var(--f-ui); }
+  .vg-chart .axis.y { font-family: var(--f-num); }
+  .vg-chart .cur { fill: none; stroke: var(--brand-text); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+  .vg-chart .prev { fill: none; stroke: var(--ink-3); stroke-width: 1.75; stroke-dasharray: 5 5; stroke-linecap: round; opacity: .8; }
+  .vg-chart .last { fill: var(--brand-text); stroke: var(--surf); stroke-width: 2.5; }
+  .vg-chart .cross { stroke: var(--ink-3); stroke-width: 1; opacity: 0; }
+  .vg-chart .hov { fill: var(--surf); stroke-width: 2; opacity: 0; }
+  .vg-tip { position: absolute; top: 8px; pointer-events: none; min-width: 168px; padding: 10px 12px; border-radius: 12px; background: var(--surf); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12.5px; opacity: 0; transition: opacity .14s var(--ease); z-index: 2; }
+  .vg-tip b { display: block; font-size: 12px; color: var(--ink-3); font-weight: 500; margin-bottom: 6px; }
+  .vg-tip div { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-top: 3px; color: var(--ink-2); }
+  .vg-tip .num { color: var(--ink); font-weight: 600; }
+  .vg-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+  .vg-key i { width: 18px; height: 0; border-top: 2.25px solid var(--brand-text); }
+  .vg-key i.dash { border-top: 2px dashed var(--ink-3); }
+  .vg-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-left: auto; }
+  .vg-total { padding: 0 20px 8px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .vg-total .num { color: var(--ink); font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+  .vg-total span { font-size: 12.5px; color: var(--ink-3); }
+  .vg-need { max-height: 412px; overflow-y: auto; }
+  .vg-need .list > a { align-items: flex-start; }
+  .vg-need .st { margin-top: 3px; }
+  .vg-need .when { font-family: var(--f-num); }
+  .tbl .spark { width: 96px; height: 26px; display: block; }
+  .tbl a.who:hover { text-decoration: none; }
+  .tbl a.who:hover b { text-decoration: underline; }
+  .vg-foot { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line-2); font-size: 12.5px; color: var(--ink-3); }
+  .vg-foot a { margin-left: auto; font-weight: 600; }
+  .vg-sys { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; }
+  .vg-sys > div { padding: 14px 20px; border-right: 1px solid var(--line-2); }
+  .vg-sys > div:last-child { border-right: 0; }
+  .vg-sys .lbl { font-size: 12px; color: var(--ink-3); margin-bottom: 6px; }
+  .skel.k { height: 28px; width: 70%; margin-top: 10px; }
+  .skel.s { height: 34px; margin-top: 12px; }
+  .skel.c { height: 260px; margin: 0 20px 18px; border-radius: 12px; }
+  @media (max-width: 640px) {
+    .page-head .actions { margin-left: 0; width: 100%; }
+    .page-head .actions .seg { flex: 1; }
+    .page-head .actions .seg button { flex: 1; padding: 0 8px; }
+    .kpi { border-right: 0; border-bottom: 1px solid var(--line-2); }
+    .kpi .val { font-size: 24px; }
+    .vg-chart svg { height: 220px; }
+    .tbl .hide-sm { display: none; }
+    .tbl td, .tbl th { padding: 0 10px; }
+    .tbl .who i, .tbl .who small { display: none; }
+    .tbl .who b { white-space: normal; }
+    .vg-legend { margin-left: 0; width: 100%; }
+    .card-h { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body data-page="visao" data-title="Visão geral">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div>
+      <h1>Visão geral</h1>
+      <p class="vg-head-meta"><span id="vg-date">&nbsp;</span><span class="vg-live" id="vg-updated" hidden></span></p>
+    </div>
+    <div class="actions">
+      <div class="seg" role="tablist" aria-label="Período" id="vg-period">
+        <button type="button" data-p="today" role="tab">Hoje</button>
+        <button type="button" data-p="7d" role="tab">7 dias</button>
+        <button type="button" data-p="30d" role="tab">30 dias</button>
+      </div>
+      <a class="btn pri" id="vg-new" href="/hub/?novo=workspace" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo cliente
+      </a>
+    </div>
+  </div>
+
+  <div id="vg-banner"></div>
+
+  <section class="card kpis" id="vg-kpis" aria-label="Números da carteira"></section>
+
+  <div class="row">
+    <section class="card grow" aria-labelledby="vg-chart-t">
+      <div class="card-h">
+        <h2 id="vg-chart-t">Faturamento das páginas</h2>
+        <div class="vg-legend" id="vg-legend"></div>
+      </div>
+      <div class="vg-total" id="vg-total"></div>
+      <div class="vg-chart" id="vg-chart"></div>
+    </section>
+    <div class="side">
+      <section class="card vg-need" aria-labelledby="vg-need-t">
+        <div class="card-h"><h2 id="vg-need-t">Precisa de você</h2><a class="more" href="/hub/v2/alertas.html" id="vg-need-more" hidden>Ver alertas</a></div>
+        <div id="vg-need"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" aria-labelledby="vg-tbl-t">
+    <div class="card-h"><h2 id="vg-tbl-t">Clientes hoje</h2></div>
+    <div class="tabs" role="tablist" id="vg-tabs">
+      <button type="button" class="on" data-t="top" role="tab" aria-selected="true">Maior faturamento</button>
+      <button type="button" data-t="drop" role="tab" aria-selected="false">Maiores quedas</button>
+    </div>
+    <div class="tbl-wrap" id="vg-tbl"></div>
+    <div class="vg-foot" id="vg-tbl-foot" hidden></div>
+  </section>
+
+  <section class="card" id="vg-sys-card" hidden aria-labelledby="vg-sys-t">
+    <div class="card-h"><h2 id="vg-sys-t">Saúde do sistema</h2></div>
+    <div class="vg-sys" id="vg-sys"></div>
+  </section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var esc = v2.esc;
+  var state = { period: 'today', tab: 'top', data: null, me: null, loading: false, alerts: undefined };
+  var PERIOD_TXT = { today: 'hoje', '7d': 'nos últimos 7 dias', '30d': 'nos últimos 30 dias' };
+  var $ = function (id) { return document.getElementById(id); };
+
+  try { var qp = new URLSearchParams(location.search).get('period'); if (PERIOD_TXT[qp]) state.period = qp; } catch (e) {}
+
+  /* ── utilitários de gráfico ─────────────────────────────── */
+  function niceMax(v) {
+    if (v <= 0) return 100;
+    var p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+  }
+  function short(v) {
+    v = +v || 0;
+    if (v >= 1e6) return 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
+    if (v >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
+    return 'R$ ' + Math.round(v);
+  }
+  /* curva suave sem passar dos pontos (monotônica) */
+  function smooth(pts) {
+    var n = pts.length; if (!n) return '';
+    if (n === 1) return 'M' + pts[0][0] + ',' + pts[0][1];
+    var d = [], m = [], i;
+    for (i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / ((pts[i + 1][0] - pts[i][0]) || 1));
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (i = 0; i < n - 1; i++) {
+      if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+      var a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+      if (s > 9) { var t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    var out = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+    for (i = 0; i < n - 1; i++) {
+      var h = (pts[i + 1][0] - pts[i][0]) / 3;
+      out += 'C' + (pts[i][0] + h).toFixed(1) + ',' + (pts[i][1] + h * m[i]).toFixed(1) + ' ' + (pts[i + 1][0] - h).toFixed(1) + ',' + (pts[i + 1][1] - h * m[i + 1]).toFixed(1) + ' ' + pts[i + 1][0].toFixed(1) + ',' + pts[i + 1][1].toFixed(1);
+    }
+    return out;
+  }
+  function spark(values, w, h) {
+    w = w || 120; h = h || 34;
+    values = (values || []).map(function (v) { return +v || 0; });
+    if (!values.length) return '';
+    var max = Math.max.apply(null, values), min = Math.min(0, Math.min.apply(null, values)), span = (max - min) || 1, n = values.length;
+    var pts = values.map(function (v, i) { return [n === 1 ? w : i / (n - 1) * w, h - 3 - (v - min) / span * (h - 6)]; });
+    var line = smooth(pts), last = pts[pts.length - 1];
+    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="ar" d="' + line + 'L' + w + ',' + h + 'L0,' + h + 'Z"/><path class="ln" d="' + line + '" vector-effect="non-scaling-stroke"/>' +
+      (max > 0 ? '<circle class="dot" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="2.6" vector-effect="non-scaling-stroke"/>' : '') + '</svg>';
+  }
+  function deltaHtml(v, suffix) {
+    if (v == null) return '<span class="muted">—</span>';
+    var cls = v > 0 ? 'up' : v < 0 ? 'down' : '';
+    return '<span class="delta ' + cls + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + v2.pct(Math.abs(v)) .replace('%', suffix || '%') + '</span>';
+  }
+  function ini(name) { return String(name || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
+  function ago(min) {
+    if (min == null) return '';
+    if (min < 1) return 'agora mesmo';
+    if (min < 60) return 'há ' + min + ' min';
+    var h = Math.floor(min / 60); if (h < 24) return 'há ' + h + ' h';
+    return 'há ' + Math.floor(h / 24) + ' d';
+  }
+
+  /* ── carregando ─────────────────────────────────────────── */
+  function skeleton() {
+    $('vg-kpis').innerHTML = [0, 1, 2, 3].map(function () { return '<div class="kpi"><div class="skel" style="width:45%"></div><div class="skel k"></div><div class="skel s"></div></div>'; }).join('');
+    $('vg-total').innerHTML = '<div class="skel" style="width:160px;height:26px"></div>';
+    $('vg-chart').innerHTML = '<div class="skel c"></div>';
+    $('vg-need').innerHTML = '<div class="card-b">' + [0, 1, 2].map(function () { return '<div class="skel" style="height:40px;margin-bottom:10px"></div>'; }).join('') + '</div>';
+    $('vg-tbl').innerHTML = '<div class="card-b" style="padding-top:16px">' + [0, 1, 2, 3, 4].map(function () { return '<div class="skel" style="height:34px;margin-bottom:12px"></div>'; }).join('') + '</div>';
+  }
+
+  /* ── KPIs ───────────────────────────────────────────────── */
+  function renderKpis(d) {
+    var k = d.kpis, cmp = esc(d.compare_label);
+    var second = d.show_agency && k.agency_revenue
+      ? { lbl: 'Receita da agência', val: v2.brl(k.agency_revenue.value, true), sub: deltaHtml(k.agency_revenue.delta) + ' ' + cmp, sp: k.agency_revenue.spark }
+      : { lbl: 'Vendas da rifa', val: v2.brl(k.raffle_revenue.value), sub: deltaHtml(k.raffle_revenue.delta) + ' ' + cmp, sp: k.raffle_revenue.spark };
+    var cards = [
+      { lbl: 'Faturamento das páginas', val: v2.brl(k.pages_revenue.value), sub: deltaHtml(k.pages_revenue.delta) + ' ' + cmp, sp: k.pages_revenue.spark },
+      second,
+      { lbl: 'Pix pago', val: v2.pct(k.pix.rate), sub: '<span class="num">' + v2.int(k.pix.paid) + '</span> de <span class="num">' + v2.int(k.pix.generated) + '</span> gerados · ' + deltaHtml(k.pix.delta_pp, ' p.p.'), sp: k.pix.spark },
+      { lbl: 'Clientes vendendo', val: v2.int(k.clients.selling) + '<span class="muted" style="font-size:18px"> / ' + v2.int(k.clients.total) + '</span>', sub: esc(k.clients.label), sp: k.clients.spark }
+    ];
+    $('vg-kpis').innerHTML = cards.map(function (c) {
+      return '<div class="kpi"><div class="lbl">' + c.lbl + '</div><div class="val">' + c.val + '</div><div class="sub">' + c.sub + '</div>' + spark(c.sp) + '</div>';
+    }).join('');
+  }
+
+  /* ── gráfico hoje x ontem ───────────────────────────────── */
+  function renderChart(d) {
+    var c = d.chart, box = $('vg-chart');
+    $('vg-chart-t').textContent = d.period === 'today' ? 'Faturamento das páginas ao longo do dia' : 'Faturamento das páginas acumulado no período';
+    $('vg-legend').innerHTML = '<span class="vg-key"><i></i>' + esc(c.current_label) + '</span><span class="vg-key"><i class="dash"></i>' + esc(c.previous_label) + '</span>';
+    var curTotal = c.cumulative ? (c.current[c.current.length - 1] || 0) : c.current.reduce(function (a, b) { return a + b; }, 0);
+    $('vg-total').innerHTML = '<span class="num">' + v2.brl(curTotal) + '</span><span>' + esc(c.previous_label.toLowerCase()) + ': ' + v2.brl(c.previous_total) + (c.mode === 'hour' ? ' no dia inteiro' : '') + '</span>';
+
+    var all = c.current.concat(c.previous);
+    if (!all.some(function (v) { return v > 0; })) {
+      box.innerHTML = '<div class="empty"><b>Nenhuma venda nas páginas ' + PERIOD_TXT[d.period] + '</b>Assim que entrar a primeira venda, a linha aparece aqui.</div>';
+      return;
+    }
+    var W = Math.max(300, box.clientWidth - 16), H = box.clientWidth < 500 ? 220 : 280, L = 64, R = 14, T = 14, B = 28;
+    var n = c.labels.length, max = niceMax(Math.max.apply(null, all));
+    var x = function (i) { return L + (n === 1 ? (W - L - R) / 2 : i / (n - 1) * (W - L - R)); };
+    var y = function (v) { return T + (1 - v / max) * (H - T - B); };
+    var g = '';
+    for (var t = 0; t <= 4; t++) {
+      var v = max * t / 4, yy = y(v).toFixed(1);
+      g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/><text class="axis y" x="' + (L - 10) + '" y="' + yy + '" dy="4" text-anchor="end">' + esc(short(v)) + '</text>';
+    }
+    var step = c.mode === 'hour' ? (W < 520 ? 6 : 3) : Math.max(1, Math.ceil(n / (W < 520 ? 4 : 8)));
+    for (var i = 0; i < n; i += step) g += '<text class="axis" x="' + x(i).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(c.labels[i]) + '</text>';
+    var pc = c.current.map(function (v, i) { return [x(i), y(v)]; }), pp = c.previous.map(function (v, i) { return [x(i), y(v)]; });
+    var lc = smooth(pc), lp = smooth(pp), last = pc[pc.length - 1];
+    var base = y(0).toFixed(1);
+    box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="height:' + H + 'px" role="img" aria-label="' + esc(c.current_label + ' comparado com ' + c.previous_label) + '">' +
+      '<defs><linearGradient id="vg-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--brand);stop-opacity:.22"/><stop offset="1" style="stop-color:var(--brand);stop-opacity:0"/></linearGradient></defs>' +
+      g + '<path class="prev" d="' + lp + '"/>' +
+      (pc.length > 1 ? '<path d="' + lc + 'L' + last[0].toFixed(1) + ',' + base + 'L' + pc[0][0].toFixed(1) + ',' + base + 'Z" fill="url(#vg-grad)"/>' : '') +
+      '<path class="cur" d="' + lc + '"/>' +
+      (last ? '<circle class="last" cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="5"/>' : '') +
+      '<line class="cross" x1="0" x2="0" y1="' + T + '" y2="' + (H - B) + '"/>' +
+      '<circle class="hov" data-s="p" r="4.5" style="stroke:var(--ink-3)"/><circle class="hov" data-s="c" r="5" style="stroke:var(--brand-text)"/>' +
+      '<rect x="' + L + '" y="0" width="' + (W - L - R) + '" height="' + H + '" fill="transparent" style="cursor:crosshair"/></svg><div class="vg-tip" role="status"></div>';
+
+    var svg = box.querySelector('svg'), tip = box.querySelector('.vg-tip'), cross = svg.querySelector('.cross');
+    var hp = svg.querySelector('[data-s="p"]'), hc = svg.querySelector('[data-s="c"]');
+    function show(ev) {
+      var r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+      var i = Math.max(0, Math.min(n - 1, Math.round((px - L) / ((W - L - R) / Math.max(1, n - 1)))));
+      var X = x(i);
+      cross.setAttribute('x1', X); cross.setAttribute('x2', X); cross.style.opacity = .5;
+      var rows = '<b>' + esc(c.mode === 'hour' ? 'Até ' + String(i + 1).padStart(2, '0') + 'h' : (c.cumulative ? 'Até ' : '') + c.labels[i]) + '</b>';
+      if (i < c.current.length) { hc.setAttribute('cx', X); hc.setAttribute('cy', y(c.current[i])); hc.style.opacity = 1; rows += '<div><span class="vg-key"><i></i>' + esc(c.current_label) + '</span><span class="num">' + v2.brl(c.current[i]) + '</span></div>'; }
+      else hc.style.opacity = 0;
+      if (i < c.previous.length) { hp.setAttribute('cx', X); hp.setAttribute('cy', y(c.previous[i])); hp.style.opacity = 1; rows += '<div><span class="vg-key"><i class="dash"></i>' + esc(c.previous_label) + '</span><span class="num">' + v2.brl(c.previous[i]) + '</span></div>'; }
+      tip.innerHTML = rows; tip.style.opacity = 1;
+      var left = X * r.width / W + 16; if (left + 190 > box.clientWidth) left = X * r.width / W - 196;
+      tip.style.left = Math.max(0, left) + 'px';
+    }
+    function hide() { tip.style.opacity = 0; cross.style.opacity = 0; hp.style.opacity = 0; hc.style.opacity = 0; }
+    svg.addEventListener('pointermove', show); svg.addEventListener('pointerleave', hide);
+  }
+
+  /* ── Precisa de você ────────────────────────────────────── */
+  function alertItems(a) {
+    var list = Array.isArray(a) ? a : (a && (a.items || a.alerts || a.data || a.open)) || [];
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 8).map(function (x) {
+      var sev = String(x.severity || x.level || x.nivel || '').toLowerCase();
+      var wid = x.workspace_id || x.ws_id || (x.workspace && x.workspace.id);
+      return {
+        st: /crit|bad|high|alta/.test(sev) ? 'bad' : /att|warn|med|aten/.test(sev) ? 'att' : 'info',
+        t: x.workspace_name || x.client_name || x.cliente || x.title || x.titulo || 'Alerta',
+        d: x.message || x.mensagem || x.description || x.title || '',
+        when: x.created_at ? v2.date(x.created_at, true) : '',
+        href: x.url || (wid ? '/hub/v2/cliente.html?id=' + wid : '/hub/v2/alertas.html')
+      };
+    });
+  }
+  function renderNeed(d) {
+    // Alertas da frente 5 quando houver; sem alertas abertos (ou sem o endpoint), os clientes críticos daqui.
+    var items, fromAlerts = Array.isArray(state.alerts) && state.alerts.length > 0;
+    if (fromAlerts) items = state.alerts;
+    else items = (d.critical || []).map(function (c) {
+      return { st: 'bad', t: c.name, d: (c.reasons || []).join(' · '), when: v2.brl(c.revenue), href: '/hub/v2/cliente.html?id=' + c.id };
+    });
+    $('vg-need-more').hidden = state.alerts === null;
+    if (!items.length) {
+      $('vg-need').innerHTML = '<div class="empty"><b>Tudo em ordem</b>Nenhum cliente com queda forte ou Pix travado ' + PERIOD_TXT[d.period] + '.</div>';
+      return;
+    }
+    $('vg-need').innerHTML = '<div class="list">' + items.map(function (i) {
+      return '<a href="' + esc(i.href) + '"><span class="st ' + i.st + '" aria-label="' + (i.st === 'bad' ? 'Crítico' : i.st === 'att' ? 'Atenção' : 'Aviso') + '"></span><div style="min-width:0"><div class="t">' + esc(i.t) + '</div><div class="d">' + esc(i.d) + '</div></div><span class="when">' + esc(i.when) + '</span></a>';
+    }).join('') + '</div>';
+  }
+  function loadAlerts() {
+    if (state.alerts === null) return Promise.resolve(); // já sabemos que não existe
+    return v2.api('/api/admin/v2/alertas.php?status=open&limit=8').then(function (a) {
+      state.alerts = alertItems(a);
+    }).catch(function () { state.alerts = null; });
+  }
+
+  /* ── tabela de clientes ─────────────────────────────────── */
+  var HEALTH = { bad: ['bad', 'Crítico'], att: ['att', 'Atenção'], ok: ['ok', 'Saudável'], idle: ['', 'Sem vendas'] };
+  function renderTable(d) {
+    $('vg-tbl-t').textContent = 'Clientes ' + PERIOD_TXT[d.period];
+    var rows = (d.clients || []).slice();
+    if (state.tab === 'drop') rows = rows.filter(function (r) { return r.variation != null && r.variation < 0; }).sort(function (a, b) { return a.variation - b.variation; });
+    var total = rows.length; rows = rows.slice(0, 10);
+    if (!total) {
+      $('vg-tbl').innerHTML = state.tab === 'drop'
+        ? '<div class="empty"><b>Nenhum cliente abaixo da média</b>Todos estão vendendo igual ou acima do normal.</div>'
+        : '<div class="empty"><b>Nenhum cliente por aqui ainda</b>Crie o primeiro cliente para ver o faturamento dele.</div>';
+      $('vg-tbl-foot').hidden = true;
+      return;
+    }
+    $('vg-tbl').innerHTML = '<table class="tbl"><thead><tr><th>Cliente</th><th class="r">Faturamento</th><th class="r">vs média</th><th class="hide-sm" title="Faturamento das páginas nos últimos 14 dias, até ontem">14 dias</th><th class="r hide-sm">Pix pago</th><th><span class="hide-sm">Saúde</span></th></tr></thead><tbody>' +
+      rows.map(function (r) {
+        var h = HEALTH[r.health] || HEALTH.ok;
+        return '<tr><td><a class="who" href="/hub/v2/cliente.html?id=' + r.id + '"><i>' + esc(ini(r.name)) + '</i><div><b style="font-weight:600">' + esc(r.name) + '</b><small>' + v2.int(r.raffle_sales) + ' vendas da rifa</small></div></a></td>' +
+          '<td class="r num">' + v2.brl(r.revenue) + '</td>' +
+          '<td class="r num">' + deltaHtml(r.variation) + '</td>' +
+          '<td class="hide-sm">' + spark(r.spark, 96, 26) + '</td>' +
+          '<td class="r num hide-sm">' + (r.pix_generated ? v2.pct(r.pix_rate) + ' <span class="muted">(' + v2.int(r.pix_paid) + '/' + v2.int(r.pix_generated) + ')</span>' : '<span class="muted">—</span>') + '</td>' +
+          '<td><span class="st ' + h[0] + '" title="' + esc((r.reasons || []).join(' · ')) + '"><span class="hide-sm">' + h[1] + '</span></span></td></tr>';
+      }).join('') + '</tbody></table>';
+    var foot = $('vg-tbl-foot');
+    foot.hidden = false;
+    foot.innerHTML = 'Mostrando ' + rows.length + ' de ' + v2.int(total) + (state.tab === 'drop' ? ' clientes abaixo da média' : ' clientes') + '<a href="/hub/v2/clientes.html">Ver todos os clientes</a>';
+  }
+
+  /* ── saúde do sistema ───────────────────────────────────── */
+  function renderSystem(d) {
+    var s = d.system, card = $('vg-sys-card');
+    if (!s) { card.hidden = true; return; }
+    card.hidden = false;
+    var stTxt = { ok: 'Em dia', att: 'Atrasado', bad: 'Parado' };
+    $('vg-sys').innerHTML =
+      '<div><div class="lbl">Cálculo das métricas</div><span class="st ' + s.status + '">' + stTxt[s.status] + '</span> <span class="muted" style="font-size:12.5px">' + esc(ago(s.minutes_ago)) + '</span></div>' +
+      '<div><div class="lbl">Última venda da rifa (webhook)</div><span class="num">' + (s.raffle_minutes_ago == null ? '—' : esc(ago(s.raffle_minutes_ago))) + '</span></div>' +
+      '<div><div class="lbl">Última venda nas páginas</div><span class="num">' + (s.sale_minutes_ago == null ? '—' : esc(ago(s.sale_minutes_ago))) + '</span></div>' +
+      '<div><div class="lbl">Falhas do cálculo (24 h)</div>' + (s.errors_24h ? '<span class="st bad">' + v2.int(s.errors_24h) + ' falha' + (s.errors_24h > 1 ? 's' : '') + '</span>' : '<span class="st ok">Nenhuma</span>') + '</div>';
+  }
+
+  /* ── cabeçalho ──────────────────────────────────────────── */
+  function renderHead(d) {
+    var dt = new Date(String(d.now).replace(' ', 'T'));
+    var txt = isNaN(dt) ? '' : dt.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('vg-date').textContent = txt ? txt.charAt(0).toUpperCase() + txt.slice(1) : '';
+    var up = $('vg-updated'), m = d.updated && d.updated.minutes_ago;
+    up.hidden = m == null;
+    if (m != null) { up.textContent = 'atualizado ' + ago(m); up.className = 'vg-live' + (m > 60 ? ' bad' : m > 15 ? ' att' : ''); }
+    $('vg-banner').innerHTML = d.has_data ? '' :
+      '<div class="banner att"><div><b>As métricas ainda não foram calculadas.</b><div class="muted" style="font-size:12.5px;margin-top:2px">Rode uma vez <span class="num">php scripts/metrics-run.php --backfill=90</span> e agende o cron a cada 5 minutos.</div></div></div>';
+  }
+
+  function render() {
+    var d = state.data; if (!d) return;
+    renderHead(d); renderKpis(d); renderChart(d); renderNeed(d); renderTable(d); renderSystem(d);
+  }
+
+  function load(quiet) {
+    if (state.loading) return;
+    state.loading = true;
+    if (!quiet) skeleton();
+    Promise.all([v2.api('/api/admin/v2/visao.php?period=' + state.period), loadAlerts()]).then(function (r) {
+      state.data = r[0]; render();
+    }).catch(function (e) {
+      if (!quiet) {
+        $('vg-kpis').innerHTML = '<div class="empty" style="grid-column:1/-1"><b>Não foi possível carregar a visão geral</b>' + esc(e.message) + '</div>';
+        $('vg-chart').innerHTML = ''; $('vg-total').innerHTML = ''; $('vg-need').innerHTML = ''; $('vg-tbl').innerHTML = '';
+      }
+    }).then(function () { state.loading = false; });
+  }
+
+  function paintPeriod() {
+    document.querySelectorAll('#vg-period button').forEach(function (b) { var on = b.dataset.p === state.period; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  }
+
+  v2.ready(function (me) {
+    state.me = me;
+    if ((me.role || 'super_admin') === 'super_admin') $('vg-new').hidden = false;
+    paintPeriod();
+    $('vg-period').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.dataset.p === state.period) return;
+      state.period = b.dataset.p; paintPeriod();
+      try { var u = new URL(location.href); u.searchParams.set('period', state.period); history.replaceState(null, '', u); } catch (x) {}
+      load(false);
+    });
+    $('vg-tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      state.tab = b.dataset.t;
+      document.querySelectorAll('#vg-tabs button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+      if (state.data) renderTable(state.data);
+    });
+    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (state.data) renderChart(state.data); }, 150); });
+    load(false);
+    setInterval(function () { if (!document.hidden) load(true); }, 60000);
+  });
+})();
+</script>
+</body>
+</html>

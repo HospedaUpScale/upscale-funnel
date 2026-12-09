@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funil de vendas · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .fn-sub { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .fn-camp { height: 38px; border-radius: 999px; min-width: 200px; max-width: 280px; }
+  .fn-sw { display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surf); font-size: 13px; font-weight: 600; cursor: pointer; }
+  .fn-sw i { width: 34px; height: 20px; border-radius: 999px; background: var(--line); position: relative; transition: background .22s var(--ease); flex: none; }
+  .fn-sw i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surf); box-shadow: 0 1px 2px rgba(5,21,63,.25); transition: transform .22s cubic-bezier(.34,1.56,.64,1); }
+  .fn-sw[aria-checked="true"] i { background: var(--pos-dot); }
+  .fn-sw[aria-checked="true"] i::after { transform: translateX(14px); }
+  .fn-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .fn-bar .grow { flex: 1; }
+  .fn-wrap { position: relative; }
+  .fn-canvas { display: flex; align-items: flex-start; overflow-x: auto; padding: 24px 20px 28px; gap: 0; scroll-snap-type: x proximity; }
+  .fn-col { flex: none; width: 236px; display: flex; flex-direction: column; align-items: stretch; scroll-snap-align: start; }
+  .fn-node { display: block; width: 100%; text-align: left; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surf); color: var(--ink); cursor: pointer; transition: border-color .14s var(--ease), box-shadow .14s var(--ease), transform .14s var(--ease); font: inherit; }
+  .fn-node:hover { border-color: var(--brand); box-shadow: var(--shadow); }
+  .fn-node:active { transform: scale(.985); }
+  .fn-node.sel { border-color: var(--brand); box-shadow: var(--focus); }
+  .fn-node.entry, .fn-node.end { cursor: default; background: var(--surf-2); }
+  .fn-node.entry:hover, .fn-node.end:hover { border-color: var(--line); box-shadow: none; }
+  .fn-node.end.link { cursor: pointer; }
+  .fn-node .top { display: flex; gap: 10px; align-items: flex-start; }
+  .fn-node .role { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+  .fn-node .nm { font-size: 14px; font-weight: 600; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fn-node .pr { font-family: var(--f-num); font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+  .fn-node .pr s { color: var(--ink-3); margin-right: 6px; font-size: 12px; }
+  .fn-node .big { font-family: var(--f-num); font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; }
+  .fn-m { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+  .fn-m span { display: block; font-size: 11px; color: var(--ink-3); }
+  .fn-m b { font-family: var(--f-num); font-size: 14px; font-weight: 600; }
+  .fn-hl { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 10px; }
+  .fn-hl .st { font-size: 11.5px; white-space: normal; align-items: flex-start; }
+  .fn-hl .st::before { margin-top: 5px; flex: none; }
+  .fn-grid2 > * { min-width: 0; }
+  .fn-grid2 input { width: 100%; min-width: 0; }
+  .fn-th { width: 38px; height: 52px; flex: none; border-radius: 8px; background: var(--side); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6px 5px; }
+  .fn-th svg { width: 16px; height: 16px; color: var(--c); margin-top: 4px; }
+  .fn-th .l { width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); }
+  .fn-th .b { width: 100%; height: 7px; border-radius: 3px; background: var(--c); }
+  .fn-th.lg { width: 56px; height: 76px; border-radius: 10px; }
+  .fn-th.lg svg { width: 22px; height: 22px; }
+  .fn-edge { flex: none; width: 128px; align-self: stretch; position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 44px; gap: 6px; }
+  .fn-edge::before { content: ''; position: absolute; top: 62px; left: 0; right: 0; height: 2px; background: var(--line); }
+  .fn-edge::after { content: ''; position: absolute; top: 57px; right: 0; border: 6px solid transparent; border-left-color: var(--line); border-right: 0; }
+  .fn-edge .pill { position: relative; z-index: 1; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--surf); border: 1px solid var(--line); font-family: var(--f-num); font-size: 12.5px; font-weight: 600; }
+  .fn-edge .out { position: relative; z-index: 1; font-size: 11.5px; color: var(--ink-3); text-align: center; line-height: 1.3; padding: 0 6px; }
+  .fn-edge.leak::before { background: var(--warn-dot); }
+  .fn-edge.leak::after { border-left-color: var(--warn-dot); }
+  .fn-edge.leak .pill { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+  .fn-edge.leak .out { color: var(--warn); font-weight: 600; }
+  .fn-plus { position: relative; z-index: 1; width: 26px; height: 26px; border-radius: 50%; border: 1px dashed var(--ink-3); background: var(--surf); color: var(--ink-2); display: grid; place-items: center; cursor: pointer; font-size: 16px; line-height: 1; padding: 0; transition: background .14s var(--ease), color .14s var(--ease); }
+  .fn-plus:hover { background: var(--brand); border-color: var(--brand); color: #fff; border-style: solid; }
+  .fn-down { display: flex; flex-direction: column; align-items: center; padding: 6px 0; }
+  .fn-down .v { width: 2px; height: 16px; border-left: 2px dashed var(--line); }
+  .fn-down .lb { font-size: 11.5px; color: var(--ink-3); padding: 4px 0; text-align: center; }
+  .fn-down .lb b { color: var(--ink-2); font-family: var(--f-num); }
+  .fn-add { width: 100%; height: 44px; border: 1px dashed var(--line); border-radius: 12px; background: transparent; color: var(--ink-3); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .fn-add:hover { border-color: var(--brand); color: var(--brand-text); }
+  .fn-ab { display: flex; flex-direction: column; gap: 8px; }
+  .fn-ab .hd { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-text); }
+  .fn-ab .fn-node { padding: 10px 12px; }
+  .fn-ab .fn-m { margin-top: 8px; padding-top: 8px; }
+  .fn-first { flex: none; width: 236px; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; padding: 24px 16px; border: 1px dashed var(--line); border-radius: 14px; text-align: center; color: var(--ink-3); font-size: 13px; }
+  .fn-legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 0 20px 16px; font-size: 12px; color: var(--ink-3); }
+  .fn-legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; background: var(--line); }
+  .fn-legend i.w { background: var(--warn-dot); }
+  .fn-scrim { position: fixed; inset: 0; z-index: 30; background: rgba(5,21,63,.24); }
+  .fn-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 31; width: min(440px, 100%); background: var(--surf); border-left: 1px solid var(--line); box-shadow: 0 0 48px -16px rgba(5,21,63,.4); display: flex; flex-direction: column; animation: fnin .22s var(--ease); }
+  @keyframes fnin { from { transform: translateX(24px); opacity: 0; } }
+  .fn-drawer .dh { display: flex; gap: 12px; align-items: flex-start; padding: 20px; border-bottom: 1px solid var(--line-2); }
+  .fn-drawer .dh h3 { margin: 2px 0 0; font-size: 17px; }
+  .fn-drawer .db { flex: 1; overflow-y: auto; padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .fn-drawer h4 { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .fn-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fn-dm .fn-m { margin: 0; padding: 0; border: 0; }
+  .fn-sec { padding-top: 18px; border-top: 1px solid var(--line-2); }
+  .fn-abt { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .fn-abt th { text-align: left; font-size: 11.5px; font-weight: 500; color: var(--ink-3); padding: 6px 0; }
+  .fn-abt td { padding: 8px 0; border-top: 1px solid var(--line-2); }
+  .fn-abt td.num, .fn-abt th.r, .fn-abt td.r { text-align: right; }
+  .fn-range { width: 100%; accent-color: var(--brand); }
+  .fn-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .fn-pick button { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surf); color: var(--ink); cursor: pointer; font: inherit; font-size: 12.5px; }
+  .fn-pick button:hover { border-color: var(--brand); }
+  .fn-pick button b { display: block; font-size: 13px; }
+  .fn-pick button small { color: var(--ink-3); }
+  .fn-mh { margin: 14px 0 8px; font-size: 12px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+  .fn-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+  .fn-check input { margin-top: 3px; accent-color: var(--brand); }
+  .fn-check small { display: block; color: var(--ink-3); font-size: 12px; }
+  .fn-ver { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line-2); }
+  .fn-ver .n { font-family: var(--f-num); font-weight: 600; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--chip); flex: none; }
+  .fn-ver .t { font-size: 13.5px; font-weight: 600; }
+  .fn-ver .d { font-size: 12px; color: var(--ink-3); }
+  .fn-ver .btn { margin-left: auto; }
+  .fn-skel-col { width: 236px; flex: none; height: 230px; border-radius: 14px; }
+  .fn-skel-gap { width: 128px; flex: none; }
+  @media (max-width: 760px) {
+    .fn-canvas { flex-direction: column; align-items: stretch; overflow-x: visible; padding: 16px; }
+    .fn-col, .fn-first { width: 100%; }
+    .fn-edge { width: 100%; padding: 10px 0; flex-direction: row; justify-content: center; align-self: auto; min-height: 56px; }
+    .fn-edge::before { top: 0; bottom: 0; left: 50%; right: auto; width: 2px; height: auto; margin-left: -1px; }
+    .fn-edge::after { display: none; }
+    .fn-edge .pill { margin: 0; }
+    .fn-edge .out { text-align: left; max-width: 40%; }
+    .fn-skel-gap { height: 40px; }
+    .fn-skel-col { width: 100%; height: 160px; }
+    .page-head .actions { margin-left: 0; width: 100%; }
+    /* Topo da camada Workspace no celular (seletor de cliente + busca não cabem em 390 px). Pedido para o shell no relatório. */
+    .v2-top { padding: 0 12px; gap: 8px; }
+    .v2-top .v2-crumb, .v2-top .v2-ws .muted, .v2-top .v2-search kbd { display: none; }
+    .v2-top .v2-ws { flex: 1; min-width: 0; }
+    .v2-top .v2-ws select { min-width: 0 !important; width: 100%; }
+    .v2-top .v2-search { flex: none; width: 36px; padding: 0 9px; font-size: 0; margin-left: 0; }
+    .fn-camp { min-width: 0; max-width: none; flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body data-page="funil" data-title="Funil de vendas" data-scope="workspace" data-crumb="Workspace do cliente">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Funil de vendas</h1><p id="fn-sub">Carregando…</p></div>
+    <div class="actions" id="fn-actions">
+      <select class="input fn-camp" id="fn-camp" aria-label="Campanha" disabled><option>Campanha</option></select>
+      <button class="fn-sw" type="button" id="fn-on" role="switch" aria-checked="false" disabled><i></i><span>Funil desligado</span></button>
+      <button class="btn" type="button" id="fn-test" disabled>Testar funil</button>
+      <button class="btn pri" type="button" id="fn-pub" disabled>Publicar</button>
+    </div>
+  </div>
+  <div id="fn-banner"></div>
+  <section class="card kpis" id="fn-kpis">
+    <div class="kpi"><div class="lbl">Compras da rifa</div><div class="skel" style="height:30px;margin-top:10px;width:60%"></div></div>
+    <div class="kpi"><div class="lbl">Viram a 1ª oferta</div><div class="skel" style="height:30px;margin-top:10px;width:60%"></div></div>
+    <div class="kpi"><div class="lbl">Aceites no funil</div><div class="skel" style="height:30px;margin-top:10px;width:60%"></div></div>
+    <div class="kpi"><div class="lbl">Faturamento do funil</div><div class="skel" style="height:30px;margin-top:10px;width:60%"></div></div>
+  </section>
+  <section class="card fn-wrap">
+    <div class="card-h fn-bar">
+      <h2>Caminho do comprador</h2>
+      <span class="grow"></span>
+      <div class="seg" id="fn-period" role="tablist" aria-label="Período">
+        <button type="button" data-p="hoje">Hoje</button><button type="button" data-p="7d" class="on">7 dias</button><button type="button" data-p="30d">30 dias</button>
+      </div>
+      <button class="btn sm" type="button" id="fn-rules" disabled>Regras do funil</button>
+      <button class="btn sm" type="button" id="fn-hist" disabled>Histórico</button>
+    </div>
+    <div class="fn-canvas" id="fn-canvas">
+      <div class="skel fn-skel-col"></div><div class="fn-skel-gap"></div><div class="skel fn-skel-col"></div><div class="fn-skel-gap"></div><div class="skel fn-skel-col"></div>
+    </div>
+    <div class="fn-legend"><span><i></i>% das pessoas que passaram para o próximo passo</span><span><i class="w"></i>onde sai mais gente</span><span>Clique num passo para editar</span></div>
+  </section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var API = '/api/admin/v2/funil.php';
+  var ICON = {
+    vsl: '<path d="M8 5v14l11-7z" fill="currentColor"/>',
+    stories: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
+    roleta: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/>',
+    raspadinha: '<path d="M3 8a2 2 0 0 0 0 4 2 2 0 0 1 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H3z"/>',
+    downsell: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'
+  };
+  var S = { ws: 0, campaign: 0, period: '7d', d: null, def: null, sel: null, saveT: 0, saving: false, dirty: false };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (t) { return v2.esc(t); };
+  var money = function (v) { return v2.brl(v, true); };
+  var q = new URLSearchParams(location.search);
+  S.campaign = +q.get('campaign') || 0;
+  if (['hoje', '7d', '30d'].indexOf(q.get('period')) >= 0) S.period = q.get('period');
+
+  function offer(id) { var l = (S.d && S.d.offers) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function used() { var ids = []; S.def.steps.forEach(function (s) { [s.upsell, s.downsell, s.ab.upsell && s.ab.upsell.offer_id, s.ab.downsell && s.ab.downsell.offer_id].forEach(function (i) { if (i) ids.push(i); }); }); return ids; }
+  function canEdit() { return S.d && S.d.can_edit !== false; }
+  function thumb(o, lg) {
+    var lay = (o && o.layout) || 'vsl', c = (o && /^#[0-9a-f]{6}$/i.test(o.color || '')) ? o.color : 'var(--accent)';
+    return '<span class="fn-th' + (lg ? ' lg' : '') + '" style="--c:' + c + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICON[lay] || ICON.vsl) + '</svg><span class="l"></span><span class="b"></span></span>';
+  }
+  function rate(o) { var s = o && o.stats; return s && s.views ? v2.pct(s.accepts / s.views * 100) : '—'; }
+  function health(o) {
+    var h = (o && o.health) || {}, out = [];
+    if (o && !o.is_published) out.push('<span class="st att">Em rascunho</span>');
+    if (h.devices === 'ok') out.push('<span class="st ok">Aparelhos ok</span>');
+    else if (h.devices === 'att') out.push('<span class="st att">Revisar aparelhos</span>');
+    else if (h.devices === 'bad') out.push('<span class="st bad">Quebra em aparelho</span>');
+    if (h.errors > 0) out.push('<span class="st bad">' + h.errors + (h.errors > 1 ? ' erros abertos' : ' erro aberto') + '</span>');
+    else if (h.errors === 0 && h.devices) out.push('<span class="st ok">Sem erros</span>');
+    return out.length ? '<div class="fn-hl">' + out.join('') + '</div>' : '';
+  }
+  function metrics(o, compact) {
+    var s = (o && o.stats) || { views: 0, accepts: 0, revenue: 0 };
+    return '<div class="fn-m"><div><span>Vistos</span><b>' + v2.int(s.views) + '</b></div><div><span>Aceitos</span><b>' + v2.int(s.accepts) + '</b></div>' +
+      '<div><span>Taxa de aceite</span><b>' + rate(o) + '</b></div><div><span>Faturamento</span><b>' + v2.brl(s.revenue) + '</b></div></div>' + (compact ? '' : health(o));
+  }
+  function nodeHtml(o, slot, label) {
+    var sel = S.sel && S.sel.step === slot.step && S.sel.role === slot.role && S.sel.v === slot.v ? ' sel' : '';
+    return '<button type="button" class="fn-node' + sel + '" data-step="' + slot.step + '" data-role="' + slot.role + '" data-v="' + slot.v + '">' +
+      '<div class="top">' + thumb(o) + '<div style="min-width:0;flex:1"><div class="role">' + esc(label) + '</div><div class="nm">' + esc(o ? o.title : 'Oferta removida') + '</div>' +
+      '<div class="pr">' + (o && o.anchor_price > o.price ? '<s>' + money(o.anchor_price) + '</s>' : '') + money(o ? o.price : 0) + '</div></div></div>' + metrics(o, slot.v === 'b' || (slot.ab)) + '</button>';
+  }
+  function slotHtml(s, i, role) {
+    var a = offer(s[role]), ab = s.ab[role], lbl = (role === 'upsell' ? 'Upsell ' : 'Downsell ') + (i + 1);
+    if (!ab) return nodeHtml(a, { step: i, role: role, v: 'a' }, lbl);
+    var b = offer(ab.offer_id), res = (S.d.ab || []).filter(function (x) { return x.step === i && x.role === role; })[0] || {};
+    var tag = function (id) { return res.winner === id ? ' <span class="tag ' + (res.confident ? 'ok' : 'info') + '">' + (res.confident ? 'Vencedora' : 'Na frente') + '</span>' : ''; };
+    return '<div class="fn-ab"><div class="hd">Teste A/B · ' + esc(lbl) + '</div>' +
+      nodeHtml(a, { step: i, role: role, v: 'a', ab: 1 }, 'A · ' + (100 - ab.share) + '%').replace('</div></div></div>', '</div>' + tag(s[role]) + '</div></div>') +
+      nodeHtml(b, { step: i, role: role, v: 'b', ab: 1 }, 'B · ' + ab.share + '%').replace('</div></div></div>', '</div>' + tag(ab.offer_id) + '</div></div>') + '</div>';
+  }
+  function edgeHtml(e, insertAt, last) {
+    if (!e) e = {};
+    var pill = e.passed == null ? (last ? '' : '<span class="pill">—</span>') : '<span class="pill">' + v2.pct(e.passed) + '</span>';
+    var out = e.leak ? 'aqui sai mais gente<br>' + v2.int(e.left) + ' saíram' : (e.left ? v2.int(e.left) + ' saíram' : (last ? 'fim do funil' : 'passaram'));
+    var plus = canEdit() && insertAt != null && S.def.steps.length < S.d.max_steps ? '<button type="button" class="fn-plus" data-ins="' + insertAt + '" title="Adicionar passo aqui" aria-label="Adicionar passo aqui">+</button>' : '';
+    return '<div class="fn-edge' + (e.leak ? ' leak' : '') + '">' + plus + pill + '<span class="out">' + out + '</span></div>';
+  }
+
+  function render() {
+    var d = S.d, def = S.def, t = d.transitions || { edges: [], down: [] };
+    // Cabeçalho
+    var st = d.status, sub = [esc(d.campaign.title)];
+    sub.push(S.dirty || st.has_draft ? '<span class="st att">Mudanças não publicadas</span>' : (st.version ? '<span class="st ok">Publicado · versão ' + st.version + '</span>' : (st.has_flow ? '<span class="st ok">Publicado</span>' : '<span class="st">Ainda não publicado</span>')));
+    $('fn-sub').innerHTML = '<span class="fn-sub">' + sub.join(' · ') + '</span>';
+    $('fn-camp').innerHTML = d.campaigns.map(function (c) { return '<option value="' + c.id + '"' + (c.id === d.campaign.id ? ' selected' : '') + '>' + esc(c.title) + '</option>'; }).join('');
+    $('fn-camp').disabled = d.campaigns.length < 2;
+    var on = $('fn-on'); on.setAttribute('aria-checked', st.is_active ? 'true' : 'false'); on.querySelector('span').textContent = st.is_active ? 'Funil ligado' : 'Funil desligado';
+    on.disabled = !canEdit();
+    $('fn-pub').disabled = !canEdit() || !(S.dirty || st.has_draft || (!st.has_flow && def.steps.length));
+    $('fn-test').disabled = !st.published_steps;
+    $('fn-rules').disabled = $('fn-hist').disabled = false;
+    $('fn-banner').innerHTML = st.migrated ? '' : '<div class="banner att"><b>Atualização pendente.</b> Este servidor ainda não tem a migração 0053: dá para ver o funil, mas rascunho, versões e teste A/B só depois da implantação.</div>';
+    // Números do topo
+    var k = d.kpis;
+    $('fn-kpis').innerHTML =
+      '<div class="kpi hero"><div class="lbl">Compras da rifa</div><div class="val">' + (k.buyers == null ? '—' : v2.int(k.buyers)) + '</div><div class="sub">' + (k.buyers == null ? 'A rifa não informa a campanha nas vendas' : 'Aprovadas no período') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Viram a 1ª oferta</div><div class="val">' + v2.int(k.reached_first) + '</div><div class="sub">' + (k.reached_first_pct == null ? 'Visitas na página do passo 1' : v2.pct(k.reached_first_pct) + ' das compras') + '</div></div>' +
+      '<div class="kpi"><div class="lbl">Aceites no funil</div><div class="val">' + v2.int(k.accepts) + '</div><div class="sub">Pix pagos nas ofertas do funil</div></div>' +
+      '<div class="kpi"><div class="lbl">Faturamento do funil</div><div class="val">' + v2.brl(k.revenue) + '</div><div class="sub">' + (k.per_buyer == null ? 'Sem Pix de teste' : v2.brl(k.per_buyer, true) + ' por compra da rifa') + '</div></div>';
+    // Canvas
+    var h = '<div class="fn-col"><div class="fn-node entry"><div class="role">Entrada</div><div class="nm">Compra da rifa aprovada</div><div class="big">' + (d.entry.count == null ? '—' : v2.int(d.entry.count)) + '</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:4px">' + (d.entry.count == null ? 'Número indisponível: a rifa não manda a campanha' : 'compras no período') + '</div>' + rulesLine() + '</div></div>';
+    if (!def.steps.length) {
+      h += edgeHtml(null, null) + '<div class="fn-first"><b style="color:var(--ink)">Nenhuma oferta no funil</b>Coloque a primeira oferta para o comprador ver logo depois de pagar a rifa.' +
+        (canEdit() ? '<button class="btn pri sm" type="button" data-ins="0">Adicionar oferta</button>' : '') + '</div>';
+    }
+    def.steps.forEach(function (s, i) {
+      h += edgeHtml(t.edges[i], i);
+      var dn = t.down && t.down[i];
+      h += '<div class="fn-col">' + slotHtml(s, i, 'upsell') + '<div class="fn-down"><span class="v"></span><span class="lb">recusou' + (dn ? ' · <b>' + (dn.passed == null ? '—' : v2.pct(dn.passed)) + '</b> viram' : '') + '</span><span class="v"></span></div>' +
+        (s.downsell ? slotHtml(s, i, 'downsell') : (canEdit() ? '<button type="button" class="fn-add" data-adddown="' + i + '">+ Downsell para quem recusou</button>' : '<div class="muted" style="font-size:12px;text-align:center">Sem downsell: segue para o próximo passo</div>')) + '</div>';
+    });
+    var e = d.end, lastEdge = def.steps.length ? t.edges[def.steps.length] : null;
+    h += edgeHtml(lastEdge, def.steps.length ? def.steps.length : null, true) +
+      '<div class="fn-col"><div class="fn-node end' + (e.url ? ' link' : '') + '"' + (e.url ? ' data-open="' + esc(e.url) + '" role="link" tabindex="0"' : '') + '><div class="role">Fim do funil</div><div class="nm">' + esc(e.title) + '</div>' +
+      '<div class="muted" style="font-size:12px;margin-top:6px">' + esc(e.detail) + '</div>' + (e.type === 'live' ? '<div class="fn-hl"><span class="st ok">Ao vivo agora</span></div>' : '') +
+      (e.url ? '<div style="font-size:12.5px;font-weight:600;margin-top:10px;color:var(--brand-text)">Ver a página</div>' : '') + '</div></div>';
+    $('fn-canvas').innerHTML = h;
+    if (S.sel) drawer();
+  }
+  function rulesLine() {
+    var r = S.def.rules || {}, p = [];
+    if (r.min_ticket) p.push('compra a partir de ' + money(r.min_ticket));
+    if (r.hours) p.push('das ' + r.hours.from + ' às ' + r.hours.to);
+    if (S.def.no_repeat) p.push('sem repetir oferta');
+    return p.length ? '<div class="fn-hl"><span class="st info">' + esc(p.join(' · ')) + '</span></div>' : '';
+  }
+
+  /* ───── Painel lateral do passo ───── */
+  function closeDrawer() { S.sel = null; var x = document.querySelector('.fn-drawer'); if (x) x.remove(); var y = document.querySelector('.fn-scrim'); if (y) y.remove(); document.querySelectorAll('.fn-node.sel').forEach(function (n) { n.classList.remove('sel'); }); }
+  function drawer() {
+    var sel = S.sel, s = S.def.steps[sel.step];
+    if (!s || !s[sel.role]) { closeDrawer(); return; }
+    var ab = s.ab[sel.role], id = sel.v === 'b' && ab ? ab.offer_id : s[sel.role], o = offer(id) || { id: id, title: 'Oferta removida', price: 0, stats: {} };
+    var lbl = (sel.role === 'upsell' ? 'Upsell ' : 'Downsell ') + (sel.step + 1) + (ab ? (sel.v === 'b' ? ' · variante B' : ' · variante A') : '');
+    var ro = canEdit() ? '' : ' disabled';
+    var res = (S.d.ab || []).filter(function (x) { return x.step === sel.step && x.role === sel.role; })[0];
+    var abHtml = '';
+    if (ab && res) {
+      var A = offer(s[sel.role]), B = offer(ab.offer_id);
+      abHtml = '<div class="fn-sec"><h4>Teste A/B</h4><table class="fn-abt"><thead><tr><th>Oferta</th><th class="r">Vistos</th><th class="r">Aceite</th></tr></thead><tbody>' +
+        [[A, 'A', 100 - ab.share], [B, 'B', ab.share]].map(function (r) { return '<tr><td><b>' + r[1] + '</b> · ' + esc(r[0] ? r[0].title : '—') + ' <span class="muted">(' + r[2] + '%)</span>' + (res.winner && r[0] && res.winner === r[0].id ? ' <span class="tag ' + (res.confident ? 'ok' : 'info') + '">' + (res.confident ? 'Vencedora' : 'Na frente') + '</span>' : '') + '</td><td class="r num">' + v2.int(r[0] && r[0].stats.views) + '</td><td class="r num">' + rate(r[0]) + '</td></tr>'; }).join('') +
+        '</tbody></table><p class="muted" style="font-size:12.5px;margin:8px 0 12px">' + esc(res.message) + '</p>' +
+        '<label class="field">Compradores que vão para a B: <span id="fn-share-v">' + ab.share + '%</span><input class="fn-range" type="range" min="5" max="95" step="5" value="' + ab.share + '" id="fn-share"' + ro + '></label>' +
+        (canEdit() ? '<div class="fn-row" style="margin-top:12px"><button class="btn sm accent" type="button" id="fn-win"' + (res.winner ? '' : ' disabled') + '>Usar a vencedora</button><button class="btn sm" type="button" id="fn-abend">Encerrar teste</button></div>' : '') + '</div>';
+    } else if (!ab && canEdit()) {
+      abHtml = '<div class="fn-sec"><h4>Teste A/B</h4><p class="muted" style="font-size:12.5px;margin:0 0 10px">Coloque outra oferta neste passo: os compradores se dividem entre as duas e o painel mostra qual vende mais.</p><button class="btn sm" type="button" id="fn-abadd">Testar outra oferta aqui</button></div>';
+    }
+    var html = '<div class="dh">' + thumb(o, true) + '<div style="flex:1;min-width:0"><div class="muted" style="font-size:12px;font-weight:600">' + esc(lbl) + '</div><h3>' + esc(o.title) + '</h3>' + health(o) + '</div>' +
+      '<button class="icon-btn" type="button" id="fn-x" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+      '<div class="db"><div class="fn-dm">' + metrics(o, true) + '</div>' +
+      '<div><h4>O básico</h4><div style="display:flex;flex-direction:column;gap:12px">' +
+      '<label class="field">Nome<input id="fe-title" value="' + esc(o.title) + '" maxlength="120"' + ro + '></label>' +
+      '<div class="fn-grid2"><label class="field">Preço (R$)<input id="fe-price" inputmode="decimal" value="' + esc(String(o.price || '').replace('.', ',')) + '"' + ro + '></label>' +
+      '<label class="field">Preço "de" (R$)<input id="fe-anchor" inputmode="decimal" placeholder="opcional" value="' + (o.anchor_price ? esc(String(o.anchor_price).replace('.', ',')) : '') + '"' + ro + '></label></div>' +
+      '<label class="field">Texto do botão<input id="fe-cta" maxlength="60" value="' + esc(o.cta_label || '') + '"' + ro + '></label>' +
+      (canEdit() ? '<div class="fn-row"><button class="btn sm" type="button" id="fe-save">Salvar rascunho</button><button class="btn sm pri" type="button" id="fe-pub">Salvar e publicar a oferta</button></div>' : '') +
+      (o.is_published ? '' : '<p class="muted" style="font-size:12px;margin:0">Esta oferta está em rascunho: o comprador só vê depois de publicada.</p>') + '</div></div>' +
+      '<div class="fn-row"><a class="btn sm" href="' + esc(o.studio_url || '#') + '" target="_blank" rel="noopener">Abrir no Estúdio</a>' + (o.public_url && o.is_published ? '<a class="btn sm" href="' + esc(o.public_url) + '" target="_blank" rel="noopener">Ver página</a>' : '') + '</div>' +
+      abHtml +
+      (canEdit() ? '<div class="fn-sec fn-row"><button class="btn sm" type="button" id="fn-swap">Trocar oferta</button><button class="btn sm danger" type="button" id="fn-rm">' + (sel.v === 'b' ? 'Tirar a variante B' : (sel.role === 'upsell' ? 'Remover este passo' : 'Remover o downsell')) + '</button></div>' : '') +
+      '</div>';
+    var dr = document.querySelector('.fn-drawer');
+    if (!dr) {
+      var sc = document.createElement('div'); sc.className = 'fn-scrim'; sc.addEventListener('click', closeDrawer); document.body.appendChild(sc);
+      dr = document.createElement('aside'); dr.className = 'fn-drawer'; dr.setAttribute('role', 'dialog'); dr.setAttribute('aria-label', 'Editar passo'); document.body.appendChild(dr);
+    }
+    dr.innerHTML = html;
+    $('fn-x').onclick = closeDrawer;
+    if (!canEdit()) return;
+    var edit = function (publish) {
+      var body = { ws: S.ws, campaign: S.campaign, action: 'quick_edit', offer_id: o.id, title: $('fe-title').value, price: $('fe-price').value, anchor_price: $('fe-anchor').value || 0, cta_label: $('fe-cta').value, publish: publish };
+      if (!body.cta_label.trim()) delete body.cta_label;
+      return v2.api(API, { method: 'POST', body: body }).then(function (r) { v2.toast(r.message); return load(); }).catch(function (e) { v2.toast(e.message); });
+    };
+    $('fe-save').onclick = function () { edit(false); };
+    $('fe-pub').onclick = function () { edit(true); };
+    $('fn-swap').onclick = function () { picker(sel.role, 'Trocar oferta', function (nid) { if (sel.v === 'b') s.ab[sel.role].offer_id = nid; else s[sel.role] = nid; changed(); }); };
+    $('fn-rm').onclick = function () {
+      if (sel.v === 'b') s.ab[sel.role] = null;
+      else if (sel.role === 'downsell') { s.downsell = null; s.ab.downsell = null; }
+      else S.def.steps.splice(sel.step, 1);
+      closeDrawer(); changed();
+    };
+    if ($('fn-abadd')) $('fn-abadd').onclick = function () { picker(sel.role, 'Oferta B do teste', function (nid) { s.ab[sel.role] = { offer_id: nid, share: 50 }; changed(); }); };
+    if ($('fn-share')) {
+      $('fn-share').oninput = function () { $('fn-share-v').textContent = this.value + '%'; };
+      $('fn-share').onchange = function () { s.ab[sel.role].share = +this.value; changed(); };
+    }
+    if ($('fn-abend')) $('fn-abend').onclick = function () { s.ab[sel.role] = null; S.sel.v = 'a'; changed(); };
+    if ($('fn-win')) $('fn-win').onclick = function () {
+      flush().then(function () { return v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'use_winner', step: sel.step, role: sel.role, period: S.period } }); })
+        .then(function (r) { v2.toast(r.message); S.sel.v = 'a'; return load(); }).catch(function (e) { v2.toast(e.message); });
+    };
+  }
+
+  /* ───── Escolher oferta: as da campanha ou um modelo novo ───── */
+  function picker(role, title, done) {
+    var free = S.d.offers.filter(function (o) { return used().indexOf(o.id) < 0; });
+    free.sort(function (a, b) { return (a.role === role ? 0 : 1) - (b.role === role ? 0 : 1); });
+    var body = '<div class="fn-mh">Ofertas desta campanha</div>' + (free.length ? '<div class="fn-pick">' + free.map(function (o) {
+      return '<button type="button" data-oid="' + o.id + '">' + thumb(o) + '<span style="min-width:0"><b>' + esc(o.title) + '</b><small>' + money(o.price) + ' · ' + (o.role === 'downsell' ? 'downsell' : 'upsell') + (o.is_published ? '' : ' · rascunho') + '</small></span></button>';
+    }).join('') + '</div>' : '<div class="empty" style="padding:16px"><b>Todas as ofertas já estão no funil</b>Crie uma nova a partir de um modelo.</div>') +
+      '<div class="fn-mh">Biblioteca de modelos (cria uma oferta nova)</div><div class="fn-pick">' + Object.keys(S.d.models).map(function (k) {
+        var m = S.d.models[k]; return '<button type="button" data-model="' + k + '">' + thumb({ layout: k }) + '<span><b>' + esc(m.name) + '</b><small>' + esc(m.hint) + '</small></span></button>';
+      }).join('') + '</div>';
+    var m = v2.modal({ title: title, body: body });
+    m.el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-oid]'), md = e.target.closest('[data-model]');
+      if (b) { m.close(); done(+b.dataset.oid); }
+      if (md) {
+        md.disabled = true;
+        v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'create_offer', role: role, layout: md.dataset.model } }).then(function (r) {
+          S.d.offers.push(r.offer); m.close(); v2.toast(r.message); done(r.offer.id);
+        }).catch(function (er) { md.disabled = false; v2.toast(er.message); });
+      }
+    });
+  }
+
+  /* ───── Rascunho ───── */
+  function changed() { S.dirty = true; render(); clearTimeout(S.saveT); S.saveT = setTimeout(saveDraft, 500); }
+  function saveDraft() {
+    if (!S.dirty) return Promise.resolve();
+    S.saving = true;
+    return v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'save_draft', definition: S.def } })
+      .then(function () { S.saving = false; return load(); })
+      .catch(function (e) { S.saving = false; v2.toast(e.message); return load(); });
+  }
+  function flush() { clearTimeout(S.saveT); return saveDraft(); }
+
+  /* ───── Carregar ───── */
+  function load() {
+    var u = API + '?ws=' + S.ws + '&period=' + S.period + (S.campaign ? '&campaign=' + S.campaign : '');
+    return v2.api(u).then(function (d) {
+      if (!d.campaign) {
+        $('fn-sub').textContent = 'Este cliente ainda não tem campanha';
+        $('fn-kpis').style.display = 'none';
+        $('fn-canvas').innerHTML = '<div class="empty" style="width:100%"><b>Nenhuma campanha neste cliente</b>Crie a campanha no painel para montar o funil de vendas.</div>';
+        return;
+      }
+      S.d = d; S.def = JSON.parse(JSON.stringify(d.definition)); S.dirty = false; S.campaign = d.campaign.id;
+      var url = new URL(location.href); url.searchParams.set('ws', S.ws); url.searchParams.set('campaign', S.campaign); url.searchParams.set('period', S.period); history.replaceState(null, '', url);
+      render();
+    }).catch(function (e) {
+      $('fn-canvas').innerHTML = '<div class="empty" style="width:100%"><b>Não foi possível carregar o funil</b>' + esc(e.message) + '</div>';
+      $('fn-sub').textContent = 'Erro ao carregar';
+    });
+  }
+
+  function rulesModal() {
+    var r = S.def.rules || {}, ro = canEdit() ? '' : ' disabled';
+    var m = v2.modal({ title: 'Regras do funil', ok: canEdit() ? 'Aplicar' : null, body:
+      '<p class="muted" style="margin:0 0 16px;font-size:13px">Valem para quem entra no funil depois de publicar.</p><div style="display:flex;flex-direction:column;gap:16px">' +
+      '<label class="fn-check"><input type="checkbox" id="fr-nr"' + (S.def.no_repeat ? ' checked' : '') + ro + '><span>Nunca repetir oferta<small>Quem já viu uma oferta numa compra anterior não vê de novo (reconhece pelo CPF ou telefone).</small></span></label>' +
+      '<label class="fn-check"><input type="checkbox" id="fr-tk"' + (r.min_ticket ? ' checked' : '') + ro + '><span>Mostrar só se a compra da rifa for de pelo menos<small>Compras menores vão direto para os números.</small></span></label>' +
+      '<label class="field" style="margin-left:26px;max-width:180px">Valor mínimo (R$)<input id="fr-min" inputmode="decimal" value="' + (r.min_ticket ? String(r.min_ticket).replace('.', ',') : '') + '"' + ro + '></label>' +
+      '<label class="fn-check"><input type="checkbox" id="fr-hr"' + (r.hours ? ' checked' : '') + ro + '><span>Mostrar só neste horário (Brasília)<small>Fora do horário o comprador vai direto para os números.</small></span></label>' +
+      '<div class="fn-grid2" style="margin-left:26px;max-width:300px"><label class="field">Das<input type="time" id="fr-from" value="' + (r.hours ? r.hours.from : '08:00') + '"' + ro + '></label><label class="field">Até<input type="time" id="fr-to" value="' + (r.hours ? r.hours.to : '23:00') + '"' + ro + '></label></div></div>',
+      onOk: function () {
+        var min = parseFloat(String($('fr-min').value).replace(/\./g, '').replace(',', '.'));
+        if ($('fr-tk').checked && !(min > 0)) { v2.toast('Informe o valor mínimo da compra.'); return false; }
+        if ($('fr-hr').checked && $('fr-from').value === $('fr-to').value) { v2.toast('O horário de início e de fim precisam ser diferentes.'); return false; }
+        S.def.no_repeat = $('fr-nr').checked;
+        S.def.rules = { min_ticket: $('fr-tk').checked ? min : null, hours: $('fr-hr').checked ? { from: $('fr-from').value, to: $('fr-to').value } : null };
+        changed(); return true;
+      } });
+    return m;
+  }
+
+  function historyModal() {
+    var m = v2.modal({ title: 'Histórico de versões', body: '<div id="fh-list"><div class="skel" style="height:44px;margin:8px 0"></div><div class="skel" style="height:44px;margin:8px 0"></div></div>' });
+    v2.api(API + '?action=history&ws=' + S.ws + '&campaign=' + S.campaign).then(function (d) {
+      var l = d.versions || [];
+      $('fh-list').innerHTML = l.length ? l.map(function (v, i) {
+        return '<div class="fn-ver"><span class="n">' + v.version + '</span><div><div class="t">' + esc(v.note || 'Publicado') + (i === 0 ? ' <span class="tag ok">No ar</span>' : '') + '</div><div class="d">' + v2.date(v.at, true) + (v.by ? ' · ' + esc(v.by) : '') + ' · ' + v.steps + (v.steps === 1 ? ' passo' : ' passos') + (v.ab_tests ? ' · ' + v.ab_tests + ' teste A/B' : '') + '</div></div>' +
+          (i > 0 && canEdit() ? '<button class="btn sm" type="button" data-ver="' + v.version + '">Voltar para esta</button>' : '') + '</div>';
+      }).join('') : '<div class="empty"><b>Nenhuma versão ainda</b>Cada vez que você publica, o funil ganha uma versão aqui.</div>';
+    }).catch(function (e) { $('fh-list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
+    m.el.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ver]'); if (!b) return;
+      b.disabled = true;
+      v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'restore', version: +b.dataset.ver } })
+        .then(function (r) { v2.toast(r.message); m.close(); load(); }).catch(function (er) { b.disabled = false; v2.toast(er.message); });
+    });
+  }
+
+  function testModal() {
+    var win = null;
+    v2.modal({ title: 'Testar funil', ok: 'Abrir a jornada', body:
+      '<p class="muted" style="margin:0 0 16px;font-size:13px">Abre numa aba nova a jornada do comprador, do começo ao fim, com um pedido de teste (não conta como venda). Mostra o que está publicado.</p>' +
+      '<label class="fn-check"><input type="checkbox" id="ft-pix" checked><span>Ligar o Pix de teste<small>Na janela do Pix aparece "Simular pagamento aprovado". Desliga sozinho em 24 horas.</small></span></label>' +
+      '<label class="field" style="margin:12px 0 0 26px;max-width:260px">Confirmar o Pix sozinho<select id="ft-auto"><option value="0">Não, eu clico para confirmar</option><option value="5">5 segundos depois</option><option value="15">15 segundos depois</option><option value="30">30 segundos depois</option></select></label>' +
+      (S.d.status.is_active ? '' : '<div class="banner att" style="margin-top:16px">O funil está desligado: a primeira página abre, mas os botões só seguem o caminho com o funil ligado.</div>'),
+      onOk: function () {
+        win = window.open('about:blank', '_blank');
+        return v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'test_link', pix_test: $('ft-pix').checked, auto_seconds: +$('ft-auto').value } }).then(function (r) {
+          if (win) { win.opener = null; win.location = r.url; } else location.href = r.url;
+          v2.toast((r.notes && r.notes[0]) || r.message);
+          return true;
+        }).catch(function (e) { if (win) win.close(); throw e; });
+      } });
+  }
+
+  v2.ready(async function () {
+    S.ws = await v2.ws();
+    document.querySelectorAll('#fn-period button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === S.period); });
+    await load();
+
+    $('fn-camp').onchange = function () { S.campaign = +this.value; closeDrawer(); load(); };
+    $('fn-period').onclick = function (e) {
+      var b = e.target.closest('[data-p]'); if (!b) return;
+      S.period = b.dataset.p; this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      flush().then(load);
+    };
+    $('fn-on').onclick = function () {
+      var on = this.getAttribute('aria-checked') !== 'true', btn = this; btn.disabled = true;
+      v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'toggle', is_active: on } })
+        .then(function (r) { v2.toast(r.message); return load(); }).catch(function (e) { v2.toast(e.message); btn.disabled = false; });
+    };
+    $('fn-pub').onclick = function () {
+      var btn = this; btn.disabled = true;
+      clearTimeout(S.saveT);
+      v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'publish', definition: S.def } })
+        .then(function (r) { v2.toast(r.message); return load(); }).catch(function (e) { v2.toast(e.message); btn.disabled = false; });
+    };
+    $('fn-test').onclick = testModal;
+    $('fn-rules').onclick = rulesModal;
+    $('fn-hist').onclick = historyModal;
+    $('fn-canvas').addEventListener('click', function (e) {
+      var n = e.target.closest('.fn-node[data-step]'), ins = e.target.closest('[data-ins]'), add = e.target.closest('[data-adddown]'), op = e.target.closest('[data-open]');
+      if (ins) {
+        var at = +ins.dataset.ins;
+        picker('upsell', 'Novo passo ' + (at + 1), function (id) { S.def.steps.splice(at, 0, { upsell: id, downsell: null, ab: { upsell: null, downsell: null } }); changed(); });
+      } else if (add) {
+        var i = +add.dataset.adddown;
+        picker('downsell', 'Downsell do passo ' + (i + 1), function (id) { S.def.steps[i].downsell = id; changed(); });
+      } else if (n) {
+        S.sel = { step: +n.dataset.step, role: n.dataset.role, v: n.dataset.v };
+        document.querySelectorAll('.fn-node.sel').forEach(function (x) { x.classList.remove('sel'); }); n.classList.add('sel');
+        drawer();
+      } else if (op) window.open(op.dataset.open, '_blank', 'noopener');
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sel && !document.querySelector('.scrim')) closeDrawer(); });
+  });
+})();
+</script>
+</body>
+</html>

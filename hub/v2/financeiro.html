@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Financeiro · upScale</title>
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .fi-month { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .fi-month button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--surf); color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
+  .fi-month button:hover { background: var(--surf-2); }
+  .fi-month span { font-size: 13px; color: var(--ink-3); min-width: 120px; text-align: center; }
+  .kpi .val.neg { color: var(--neg); }
+  .kpi .val.pos { color: var(--pos); }
+  .fi-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+  .fi-bar .input { height: 34px; border-radius: 999px; min-width: 200px; flex: 1 1 200px; max-width: 320px; }
+  .fi-seg { overflow-x: auto; max-width: 100%; }
+  .fi-seg button { white-space: nowrap; }
+  .fi-act { display: flex; gap: 6px; justify-content: flex-end; }
+  .tbl tbody tr.fi-row { cursor: pointer; }
+  .fi-plan { white-space: normal !important; min-width: 110px; max-width: 130px; font-size: 12.5px; color: var(--ink-2); line-height: 1.35; }
+  .fi-due.bad { color: var(--neg); font-weight: 600; }
+  .fi-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line-2); font-size: 12.5px; color: var(--ink-3); }
+  .fi-chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding: 8px 0 0; }
+  .fi-wk { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .fi-bars { height: 124px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+  .fi-bars i { display: block; width: 40%; max-width: 18px; min-height: 2px; border-radius: 4px 4px 2px 2px; transition: height .36s var(--ease); }
+  .fi-bars i.in { background: var(--brand); }
+  .fi-bars i.out { background: var(--accent); }
+  .fi-wk small { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+  .fi-legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-3); margin-top: 10px; }
+  .fi-legend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .fi-kv { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+  .fi-kv:first-child { border-top: 0; }
+  .fi-kv span { color: var(--ink-3); }
+  .fi-form { display: grid; gap: 12px; margin-top: 14px; }
+  .fi-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .fi-form .field { min-width: 0; }
+  .fi-form .field input:not([type=checkbox]), .fi-form .field select { width: 100%; min-width: 0; }
+  .fi-sum { flex-wrap: wrap; gap: 8px; }
+  .fi-tbl th, .fi-tbl td { padding: 0 10px; }
+  .fi-tbl th:first-child, .fi-tbl td:first-child { padding-left: 16px; }
+  .fi-tbl th:last-child, .fi-tbl td:last-child { padding-right: 16px; }
+  .fi-hint { font-size: 12px; color: var(--ink-3); font-weight: 400; margin: 0; }
+  .fi-sum { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: var(--r-in); background: var(--surf-2); border: 1px solid var(--line); margin-top: 14px; }
+  .fi-sum .num { font-size: 22px; font-weight: 600; }
+  .fi-lines { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  .fi-lines td { padding: 8px 0; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+  .fi-lines td.r { text-align: right; font-family: var(--f-num); white-space: nowrap; padding-left: 12px; }
+  .fi-lines tr.tot td { font-weight: 700; border-bottom: 0; font-size: 14px; }
+  .fi-x { border: 0; background: none; color: var(--ink-3); cursor: pointer; font-size: 12px; padding: 0 0 0 6px; }
+  .fi-x:hover { color: var(--neg); }
+  .fi-prev { max-height: 46vh; overflow: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: var(--r-in); }
+  .fi-prev label { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line-2); font-size: 13px; cursor: pointer; }
+  .fi-prev label:first-child { border-top: 0; }
+  .fi-prev label.off { color: var(--ink-3); cursor: default; }
+  .fi-prev input { accent-color: var(--brand); }
+  .fi-prev .grow { flex: 1; min-width: 0; }
+  .fi-prev small { display: block; font-size: 12px; color: var(--ink-3); }
+  .fi-drop { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 1.5px dashed var(--line); border-radius: var(--r-in); font-size: 13px; color: var(--ink-3); cursor: pointer; font-weight: 400; text-align: center; }
+  .fi-drop.ok { border-color: var(--pos-dot); background: var(--pos-soft); color: var(--pos); }
+  .fi-drop input { display: none; }
+  .fi-hist { margin-top: 14px; font-size: 12.5px; color: var(--ink-3); }
+  .fi-hist div { padding: 6px 0; border-top: 1px solid var(--line-2); }
+  .fi-hl { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-2); }
+  .fi-hl li { margin: 3px 0; }
+  .fi-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  @media (max-width: 640px) {
+    .fi-two { grid-template-columns: 1fr; }
+    .page-head .actions { margin-left: 0; width: 100%; }
+    .page-head .actions .btn { flex: 1; }
+  }
+</style>
+</head>
+<body data-page="financeiro" data-title="Financeiro">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div>
+      <h1>Financeiro</h1>
+      <div class="fi-month"><button type="button" id="m-prev" aria-label="Mês anterior">&#8249;</button><span id="m-label">&nbsp;</span><button type="button" id="m-next" aria-label="Próximo mês">&#8250;</button></div>
+    </div>
+    <div class="actions" id="head-actions" hidden>
+      <button class="btn" type="button" id="btn-cost">Lançar custo</button>
+      <button class="btn pri" type="button" id="btn-cycle">Gerar faturas do ciclo</button>
+    </div>
+  </div>
+
+  <section class="card kpis" id="kpis">
+    <div class="kpi"><div class="lbl">A receber</div><div class="skel" style="height:30px;margin-top:10px;width:70%"></div></div>
+    <div class="kpi"><div class="lbl">Recebido no mês</div><div class="skel" style="height:30px;margin-top:10px;width:70%"></div></div>
+    <div class="kpi"><div class="lbl">Vencido</div><div class="skel" style="height:30px;margin-top:10px;width:70%"></div></div>
+    <div class="kpi"><div class="lbl">Repasses a pagar</div><div class="skel" style="height:30px;margin-top:10px;width:70%"></div></div>
+    <div class="kpi"><div class="lbl">Resultado do mês</div><div class="skel" style="height:30px;margin-top:10px;width:70%"></div></div>
+  </section>
+
+  <div class="row">
+    <section class="card grow">
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="on" data-tab="faturas" role="tab">Faturas</button>
+        <button data-tab="repasses" role="tab">Repasses</button>
+        <button data-tab="lancamentos" role="tab">Lançamentos</button>
+        <button data-tab="planos" role="tab">Planos de cobrança</button>
+      </div>
+      <div id="tab-body"><div class="card-b" style="padding-top:18px"><div class="skel" style="height:18px;margin-bottom:12px"></div><div class="skel" style="height:18px;margin-bottom:12px;width:80%"></div><div class="skel" style="height:18px;width:60%"></div></div></div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <div class="card-h"><h2>Entradas x saídas por semana</h2></div>
+        <div class="card-b" id="chart"><div class="skel" style="height:150px"></div></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Próximos repasses</h2><a class="more" href="/hub/v2/parceiros.html">Parceiros</a></div>
+        <div id="next-payouts"><div class="card-b"><div class="skel" style="height:40px"></div></div></div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Conta Pix da upScale</h2><button class="btn sm" type="button" id="btn-pix" hidden style="margin-left:auto">Configurar</button></div>
+        <div class="card-b" id="pix"><div class="skel" style="height:60px"></div></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(async function () {
+  'use strict';
+  var API = '/api/admin/v2/financeiro.php';
+  var esc = v2.esc, brl = function (v) { return v2.brl(v, true); };
+  var S = { month: new URLSearchParams(location.search).get('month') || '', tab: 'faturas', status: '', q: '', page: 1, base: null };
+  var STATUS_ST = { open: '', sent: 'info', viewed: 'info', paid: 'ok', overdue: 'bad', cancelled: '', refunded: 'att' };
+  var FILTERS = [['', 'Todas'], ['open', 'Rascunho'], ['sent', 'Enviadas'], ['viewed', 'Vistas'], ['overdue', 'Vencidas'], ['paid', 'Pagas'], ['cancelled', 'Canceladas']];
+
+  function q(s, r) { return (r || document).querySelector(s); }
+  function qa(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function period(a, b) { return a === b ? v2.date(a) : v2.date(a) + ' a ' + v2.date(b); }
+  function ini(n) { return String(n || '?').split(/\s+/).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
+  function post(body) { return v2.api(API, { method: 'POST', body: body }); }
+  function fail(e) { v2.toast(e.message || 'Algo deu errado.'); }
+  function shiftMonth(ym, n) { var p = ym.split('-'); var d = new Date(+p[0], +p[1] - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  function emptyBox(t, d, extra) { return '<div class="empty"><b>' + esc(t) + '</b>' + esc(d) + (extra || '') + '</div>'; }
+
+  // ── Topo: KPIs, gráfico, repasses e Pix ──
+  async function loadOverview() {
+    var d;
+    try { d = await v2.api(API + '?view=overview' + (S.month ? '&month=' + S.month : '')); }
+    catch (e) { q('#kpis').innerHTML = '<div class="kpi">' + emptyBox('Não foi possível carregar o financeiro', e.message) + '</div>'; throw e; }
+    S.base = d; var o = d.overview; S.month = o.month;
+    q('#m-label').textContent = o.month_label;
+    q('#head-actions').hidden = !d.can_write;
+    q('#btn-pix').hidden = !d.is_super;
+    var k = o.kpis;
+    var delta = k.received.delta_pct == null ? 'mês anterior: ' + brl(k.received.previous)
+      : '<span class="delta ' + (k.received.delta_pct >= 0 ? 'up' : 'down') + '">' + v2.signed(k.received.delta_pct) + '</span> vs mês anterior';
+    var cells = [
+      ['A receber', brl(k.receivable.amount), '', v2.int(k.receivable.count) + ' fatura' + (k.receivable.count === 1 ? '' : 's') + (k.receivable.drafts ? ' · ' + k.receivable.drafts + ' em rascunho' : '')],
+      ['Recebido no mês', brl(k.received.amount), '', delta],
+      ['Vencido', brl(k.overdue.amount), k.overdue.amount > 0 ? 'neg' : '', k.overdue.count ? v2.int(k.overdue.count) + ' fatura' + (k.overdue.count === 1 ? '' : 's') + ' para cobrar' : 'Nada vencido'],
+      ['Repasses a pagar', k.payouts ? brl(k.payouts.amount) : '—', '', k.payouts ? (k.payouts.available ? 'Disponível para os parceiros' : 'Parceiros ainda não ativados') : 'Visível só para o super admin'],
+      ['Resultado do mês', k.result ? brl(k.result.amount) : '—', k.result ? (k.result.amount < 0 ? 'neg' : 'pos') : '', k.result ? 'Recebido − repasses − custos (' + brl(k.costs.amount) + ')' : 'Visível só para o super admin']
+    ];
+    q('#kpis').innerHTML = cells.map(function (c) { return '<div class="kpi"><div class="lbl">' + c[0] + '</div><div class="val ' + c[2] + '">' + c[1] + '</div><div class="sub">' + c[3] + '</div></div>'; }).join('');
+
+    var wk = o.weekly, max = Math.max.apply(null, wk.map(function (w) { return Math.max(w.in, w.out); }).concat([1]));
+    var any = wk.some(function (w) { return w.in || w.out; });
+    q('#chart').innerHTML = (any ? '<div class="fi-chart" role="img" aria-label="Entradas e saídas por semana">' + wk.map(function (w) {
+      return '<div class="fi-wk" title="' + esc(w.label) + ': entrou ' + brl(w.in) + ', saiu ' + brl(w.out) + '"><div class="fi-bars"><i class="in" style="height:' + (w.in / max * 100) + '%"></i><i class="out" style="height:' + (w.out / max * 100) + '%"></i></div><small>' + esc(w.label.split('–')[0]) + '</small></div>';
+    }).join('') + '</div>' : emptyBox('Sem movimento no mês', 'Pagamentos, custos e repasses aparecem aqui.')) +
+      '<div class="fi-legend"><span><b style="background:var(--brand)"></b>Recebido</span><span><b style="background:var(--accent)"></b>Repasses e custos</span></div>';
+
+    var np = d.next_payouts || [];
+    q('#next-payouts').innerHTML = np.length ? '<div class="list">' + np.map(function (p) {
+      return '<a href="/hub/v2/parceiros.html"><div><div class="t">' + esc(p.partner_name) + '</div><div class="d">' + (p.due_date ? 'Previsto para ' + v2.date(p.due_date) : 'Agendado') + '</div></div><div class="when num">' + brl(p.amount) + '</div></a>';
+    }).join('') + '</div>' : '<div class="card-b"><p class="fi-hint">' + (d.partners_ready ? 'Nenhum repasse agendado.' : 'Os repasses aparecem aqui quando a área de parceiros estiver ativa.') + '</p></div>';
+
+    var px = d.pix;
+    q('#pix').innerHTML = '<div class="fi-kv"><span>Status</span>' + (px.configured ? '<span class="st ok">Ativa</span>' : '<span class="st bad">Sem chave Pix</span>') + '</div>' +
+      '<div class="fi-kv"><span>Chave</span><b class="num">' + (px.key_masked ? esc(px.key_masked) : '—') + '</b></div>' +
+      '<div class="fi-kv"><span>Recebedor</span><b>' + esc(px.merchant_name) + ' · ' + esc(px.merchant_city) + '</b></div>' +
+      '<div class="fi-kv"><span>Vencimento</span><b>' + px.due_days + ' dia' + (px.due_days === 1 ? '' : 's') + ' após gerar</b></div>' +
+      (px.invoices_without_pix ? '<div class="banner att" style="margin-top:10px;font-size:12.5px">' + px.invoices_without_pix + ' fatura(s) em aberto sem Pix. Cadastre a chave para gerar o copia e cola.</div>' : '');
+  }
+
+  // ── Abas ──
+  qa('#tabs button').forEach(function (b) { b.addEventListener('click', function () { qa('#tabs button').forEach(function (x) { x.classList.toggle('on', x === b); }); S.tab = b.dataset.tab; renderTab(); }); });
+  function loading() { q('#tab-body').innerHTML = '<div class="card-b" style="padding-top:18px">' + [100, 85, 70].map(function (w) { return '<div class="skel" style="height:18px;margin-bottom:12px;width:' + w + '%"></div>'; }).join('') + '</div>'; }
+  function renderTab() { loading(); ({ faturas: tabInvoices, repasses: tabPayouts, lancamentos: tabExpenses, planos: tabPlans })[S.tab]().catch(function (e) { q('#tab-body').innerHTML = emptyBox('Não foi possível carregar', e.message); }); }
+
+  // Faturas
+  async function tabInvoices() {
+    var body = q('#tab-body');
+    if (!q('#fi-list', body)) {
+      body.innerHTML = '<div class="fi-bar"><div class="seg fi-seg" id="fi-filter">' + FILTERS.map(function (f) { return '<button type="button" data-st="' + f[0] + '" class="' + (S.status === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+        '<input class="input" type="search" id="fi-q" placeholder="Buscar cliente ou nº da fatura" value="' + esc(S.q) + '"></div><div id="fi-list"></div>';
+      qa('#fi-filter button').forEach(function (b) { b.addEventListener('click', function () { S.status = b.dataset.st; S.page = 1; qa('#fi-filter button').forEach(function (x) { x.classList.toggle('on', x === b); }); listInvoices(); }); });
+      var t; q('#fi-q').addEventListener('input', function (e) { clearTimeout(t); t = setTimeout(function () { S.q = e.target.value.trim(); S.page = 1; listInvoices(); }, 300); });
+    }
+    return listInvoices();
+  }
+  async function listInvoices() {
+    var box = q('#fi-list'); if (!box) return;
+    box.innerHTML = '<div class="card-b" style="padding-top:16px"><div class="skel" style="height:40px;margin-bottom:8px"></div><div class="skel" style="height:40px"></div></div>';
+    var d = await v2.api(API + '?view=invoices&page=' + S.page + '&status=' + encodeURIComponent(S.status) + '&q=' + encodeURIComponent(S.q));
+    if (!d.rows.length) {
+      box.innerHTML = emptyBox(S.q || S.status ? 'Nenhuma fatura com esse filtro' : 'Nenhuma fatura ainda', S.q || S.status ? 'Tente outro filtro ou busca.' : 'Use "Gerar faturas do ciclo" para cobrar os períodos fechados.');
+      return;
+    }
+    var w = S.base && S.base.can_write;
+    box.innerHTML = '<div class="tbl-wrap"><table class="tbl fi-tbl"><thead><tr><th>Cliente</th><th class="r">Vendas</th><th>Cobrança</th><th class="r">Valor</th><th>Status</th><th class="r"></th></tr></thead><tbody>' +
+      d.rows.map(function (i) {
+        var ds = i.display_status, act = '';
+        if (w) {
+          if (ds === 'open') act = '<button class="btn sm pri" data-act="review" data-id="' + i.id + '">Revisar e enviar</button>';
+          else if (ds === 'sent' || ds === 'viewed') act = '<button class="btn sm" data-act="remind" data-id="' + i.id + '">Lembrar</button>';
+          else if (ds === 'overdue') act = '<button class="btn sm danger" data-act="remind" data-id="' + i.id + '">Cobrar</button>';
+        }
+        if (ds === 'paid') act = i.report_url ? '<a class="btn sm" href="' + esc(i.report_url) + '" target="_blank" rel="noopener" data-stop>Recibo</a>' : '<button class="btn sm" data-act="review" data-id="' + i.id + '">Recibo</button>';
+        if (i.report_url && ds !== 'paid') act = '<a class="btn sm" href="' + esc(i.report_url) + '" target="_blank" rel="noopener" data-stop>Abrir</a>' + act;
+        return '<tr class="fi-row" data-id="' + i.id + '"><td><div class="who"><div>' + esc(i.workspace_name) + '<small>#' + i.id + ' · ' + period(i.period_start, i.period_end) + '</small></div></div></td>' +
+          '<td class="r num">' + brl(i.upsell_revenue) + '<div class="muted" style="font-size:11.5px">' + v2.int(i.sales_count) + ' venda' + (i.sales_count === 1 ? '' : 's') + '</div></td>' +
+          '<td class="fi-plan">' + esc(i.plan_label) + '</td>' +
+          '<td class="r num"><b>' + brl(i.amount) + '</b></td>' +
+          '<td><span class="st ' + (STATUS_ST[ds] || '') + '">' + esc(i.status_label) + '</span><div class="fi-due' + (ds === 'overdue' ? ' bad' : ' muted') + '" style="font-size:11.5px;margin-left:14px">' + (ds === 'paid' && i.paid_at ? 'paga em ' + v2.date(i.paid_at) : (i.due_date && ['open', 'sent', 'viewed', 'overdue'].indexOf(ds) >= 0 ? 'vence ' + v2.date(i.due_date) : '')) + '</div></td>' +
+          '<td class="r"><div class="fi-act">' + act + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="fi-pager"><span>' + v2.int(d.total) + ' fatura' + (d.total === 1 ? '' : 's') + ' · página ' + d.page + ' de ' + d.pages + '</span><span style="display:flex;gap:6px"><button class="btn sm" id="pg-prev"' + (d.page <= 1 ? ' disabled' : '') + '>Anterior</button><button class="btn sm" id="pg-next"' + (d.page >= d.pages ? ' disabled' : '') + '>Próxima</button></span></div>';
+    q('#pg-prev').addEventListener('click', function () { S.page--; listInvoices(); });
+    q('#pg-next').addEventListener('click', function () { S.page++; listInvoices(); });
+    qa('tr.fi-row', box).forEach(function (tr) { tr.addEventListener('click', function (e) {
+      if (e.target.closest('[data-stop]')) return;
+      var b = e.target.closest('[data-act]');
+      if (b && b.dataset.act === 'remind') return remind(+b.dataset.id);
+      openInvoice(+tr.dataset.id);
+    }); });
+  }
+
+  async function remind(id) {
+    var w = window.open('', '_blank');
+    try {
+      var d = await v2.api(API + '?view=invoice&id=' + id);
+      if (!d.invoice.reminder_url) { if (w) w.close(); v2.toast('Cadastre o WhatsApp do cliente no plano de cobrança.'); return; }
+      if (w) w.location = d.invoice.reminder_url; else window.open(d.invoice.reminder_url, '_blank');
+      await post({ action: 'remind', invoice_id: id });
+      v2.toast('Lembrete aberto no WhatsApp.'); listInvoices();
+    } catch (e) { if (w) w.close(); fail(e); }
+  }
+
+  // Detalhe da fatura: linhas, ajuste/desconto, enviar, baixa, cancelar, histórico
+  async function openInvoice(id) {
+    var m = v2.modal({ title: 'Fatura #' + id, body: '<div class="skel" style="height:120px;margin-top:12px"></div>' });
+    var d;
+    try { d = await v2.api(API + '?view=invoice&id=' + id); } catch (e) { m.close(); return fail(e); }
+    var i = d.invoice, ds = i.display_status, unpaid = ['open', 'sent', 'viewed', 'overdue'].indexOf(ds) >= 0, w = S.base.can_write;
+    var snap = d.snapshot || {}, sales = snap.sales || {};
+    q('h3', m.el).textContent = i.workspace_name + ' · Fatura #' + i.id;
+    q('.mb', m.el).innerHTML =
+      '<p class="fi-hint" style="margin-top:2px">' + period(i.period_start, i.period_end) + ' · ' + esc(i.plan_label) + ' · <span class="st ' + (STATUS_ST[ds] || '') + '">' + esc(i.status_label) + '</span></p>' +
+      (snap.sales ? '<div class="fi-sum"><div><div class="fi-hint">Vendas no período</div><b class="num" style="font-size:18px">' + brl(sales.total) + '</b><div class="fi-hint">Rifa ' + brl(sales.raffle) + ' · páginas ' + brl(sales.pages) + '</div></div><div style="text-align:right"><div class="fi-hint">Valor da fatura</div><span class="num">' + brl(i.amount) + '</span></div></div>' : '') +
+      (snap.highlights && snap.highlights.length ? '<ul class="fi-hl">' + snap.highlights.slice(0, 4).map(function (h) { return '<li>' + esc(h.text) + '</li>'; }).join('') + '</ul>' : '') +
+      '<table class="fi-lines">' + d.lines.map(function (l) {
+        var rm = w && unpaid && (l.kind === 'adjustment' || l.kind === 'discount') ? '<button class="fi-x" data-rm="' + l.id + '" aria-label="Remover">remover</button>' : '';
+        return '<tr><td>' + esc(l.description) + rm + '</td><td class="r' + (l.amount < 0 ? ' pos' : '') + '">' + (l.amount < 0 ? '− ' + brl(-l.amount) : brl(l.amount)) + '</td></tr>';
+      }).join('') + '<tr class="tot"><td>Total</td><td class="r">' + brl(i.amount) + '</td></tr></table>' +
+      (w && unpaid ? '<details style="margin-top:10px"><summary class="fi-hint" style="cursor:pointer">Lançar ajuste ou desconto</summary><div class="fi-form"><div class="fi-two"><label class="field">Tipo<select id="ln-kind"><option value="discount">Desconto</option><option value="adjustment">Ajuste (cobrar a mais)</option></select></label><label class="field">Valor (R$)<input id="ln-amount" inputmode="decimal" placeholder="0,00"></label></div><label class="field">Motivo<input id="ln-desc" maxlength="255" placeholder="Ex.: cortesia de lançamento"></label><button class="btn sm" id="ln-add" type="button">Aplicar na fatura</button></div></details>' : '') +
+      (i.paid_at ? '<div class="fi-kv" style="margin-top:12px"><span>Paga em</span><b>' + v2.date(i.paid_at, true) + ' · ' + esc(i.paid_source || '') + '</b></div>' : '') +
+      (i.proof_url ? '<div class="fi-kv"><span>Comprovante</span><a href="' + esc(i.proof_url) + '" target="_blank" rel="noopener">Ver arquivo</a></div>' : '') +
+      (i.cancel_reason ? '<div class="fi-kv"><span>Motivo do ' + (ds === 'refunded' ? 'estorno' : 'cancelamento') + '</span><b>' + esc(i.cancel_reason) + '</b></div>' : '') +
+      '<div class="fi-btns">' +
+        (i.report_url ? '<a class="btn sm" href="' + esc(i.report_url) + '" target="_blank" rel="noopener">Abrir relatório do cliente</a>' : '') +
+        (w && unpaid && i.whatsapp_url ? '<button class="btn sm pri" id="iv-send">' + (ds === 'open' ? 'Enviar pelo WhatsApp' : 'Reenviar pelo WhatsApp') + '</button>' : '') +
+        (w && unpaid && !i.whatsapp_url ? '<button class="btn sm" id="iv-copy">Copiar mensagem</button>' + (ds === 'open' ? '<button class="btn sm pri" id="iv-mark-sent">Marcar como enviada</button>' : '') : '') +
+        (w && unpaid ? '<button class="btn sm accent" id="iv-paid">Dar baixa</button>' : '') +
+        (w && ds !== 'cancelled' && ds !== 'refunded' ? '<button class="btn sm" id="iv-cancel">' + (ds === 'paid' ? 'Estornar' : 'Cancelar fatura') + '</button>' : '') +
+      '</div>' +
+      (d.history.length ? '<div class="fi-hist"><b style="color:var(--ink-2)">Histórico</b>' + d.history.slice(0, 8).map(function (h) { return '<div>' + v2.date(h.created_at, true) + ' · ' + esc(h.summary) + '</div>'; }).join('') + '</div>' : '');
+    var reload = function () { m.close(); openInvoice(id); listInvoices(); loadOverview(); };
+    var on = function (sel, fn) { var el = q(sel, m.el); if (el) el.addEventListener('click', fn); };
+    on('#ln-add', function () { post({ action: 'add_line', invoice_id: id, kind: q('#ln-kind', m.el).value, amount: q('#ln-amount', m.el).value, description: q('#ln-desc', m.el).value }).then(function (r) { v2.toast(r.message); reload(); }).catch(fail); });
+    qa('[data-rm]', m.el).forEach(function (b) { b.addEventListener('click', function () { post({ action: 'remove_line', line_id: +b.dataset.rm }).then(reload).catch(fail); }); });
+    on('#iv-send', function () { window.open(i.whatsapp_url, '_blank'); post({ action: 'send', invoice_id: id }).then(function () { v2.toast('Fatura enviada.'); reload(); }).catch(fail); });
+    on('#iv-copy', function () { navigator.clipboard.writeText(i.message).then(function () { v2.toast('Mensagem copiada.'); }); });
+    on('#iv-mark-sent', function () { post({ action: 'send', invoice_id: id }).then(function () { v2.toast('Fatura marcada como enviada.'); reload(); }).catch(fail); });
+    on('#iv-paid', function () { m.close(); payModal(i); });
+    on('#iv-cancel', function () { m.close(); cancelModal(i); });
+  }
+
+  function uploadField(id, label) {
+    return '<label class="fi-drop" id="' + id + '"><input type="file" accept="image/png,image/jpeg,image/webp"><span>' + label + '</span></label>';
+  }
+  function wireUpload(root, id, wsId, done) {
+    var box = q('#' + id, root), inp = q('input', box);
+    inp.addEventListener('change', async function () {
+      if (!inp.files[0]) return;
+      var fd = new FormData(); fd.append('file', inp.files[0]); if (wsId) fd.append('workspace_id', wsId);
+      q('span', box).textContent = 'Enviando…';
+      try { var r = await v2.api('/api/admin/upload.php' + (wsId ? '?workspace_id=' + wsId : ''), { method: 'POST', body: fd }); box.classList.add('ok'); q('span', box).textContent = 'Anexado: ' + inp.files[0].name; done(r.url); }
+      catch (e) { q('span', box).textContent = 'Não foi possível enviar. Tente outra imagem.'; fail(e); }
+    });
+  }
+
+  function payModal(i) {
+    var proof = '';
+    var today = new Date(); var t = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    var m = v2.modal({ title: 'Dar baixa na fatura #' + i.id, ok: 'Confirmar pagamento',
+      body: '<p class="fi-hint" style="margin-top:4px">' + esc(i.workspace_name) + ' · ' + brl(i.amount) + '</p><div class="fi-form"><label class="field">Dia do pagamento<input type="date" id="pd-day" value="' + t + '" max="' + t + '"></label>' +
+        uploadField('pd-proof', 'Anexar comprovante (imagem)') + '<label class="field">Observação<input id="pd-note" maxlength="300" placeholder="Opcional"></label></div>',
+      onOk: function (el) { return post({ action: 'mark_paid', invoice_id: i.id, paid_on: q('#pd-day', el).value, note: q('#pd-note', el).value, proof_url: proof }).then(function (r) { v2.toast(r.message); listInvoices(); loadOverview(); }); } });
+    wireUpload(m.el, 'pd-proof', i.workspace_id, function (u) { proof = u; });
+  }
+
+  function cancelModal(i) {
+    var refund = i.display_status === 'paid';
+    v2.modal({ title: (refund ? 'Estornar' : 'Cancelar') + ' a fatura #' + i.id, ok: refund ? 'Estornar' : 'Cancelar fatura',
+      body: '<p class="fi-hint" style="margin-top:4px">' + esc(i.workspace_name) + ' · ' + brl(i.amount) + (refund ? ' · o valor sai do recebido do mês.' : ' · o período fica livre para gerar outra fatura.') + '</p><div class="fi-form"><label class="field">Motivo<textarea id="cc-reason" maxlength="255" placeholder="Ex.: valor combinado diferente"></textarea></label></div>',
+      onOk: function (el) { var r = q('#cc-reason', el).value.trim(); if (r.length < 3) { v2.toast('Diga o motivo.'); return false; } return post({ action: 'cancel', invoice_id: i.id, reason: r }).then(function (x) { v2.toast(x.message); listInvoices(); loadOverview(); }); } });
+  }
+
+  // Repasses
+  async function tabPayouts() {
+    var d = await v2.api(API + '?view=payouts');
+    var body = q('#tab-body');
+    if (!d.ready) { body.innerHTML = emptyBox('Repasses ainda não ativados', 'Cadastre os parceiros para ver os repasses aqui.', '<div style="margin-top:14px"><a class="btn sm" href="/hub/v2/parceiros.html">Ir para Parceiros</a></div>'); return; }
+    if (!d.payouts.length) { body.innerHTML = emptyBox('Nenhum repasse ainda', 'Disponível para repassar agora: ' + brl(d.payable) + '.', '<div style="margin-top:14px"><a class="btn sm" href="/hub/v2/parceiros.html">Ir para Parceiros</a></div>'); return; }
+    body.innerHTML = '<div class="card-b" style="padding-top:14px"><p class="fi-hint">Disponível para repassar: <b class="num">' + brl(d.payable) + '</b> · <a href="/hub/v2/parceiros.html">gerenciar em Parceiros</a></p></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Parceiro</th><th>Previsto</th><th class="r">Valor</th><th>Status</th><th>Pago em</th></tr></thead><tbody>' +
+      d.payouts.map(function (p) { return '<tr><td><div class="who"><i>' + esc(ini(p.partner_name)) + '</i>' + esc(p.partner_name) + '</div></td><td>' + (p.due_date ? v2.date(p.due_date) : '—') + '</td><td class="r num">' + brl(p.amount) + '</td><td><span class="st ' + (p.paid ? 'ok' : (p.status === 'cancelado' ? '' : 'att')) + '">' + esc(p.paid ? 'Pago' : p.status.charAt(0).toUpperCase() + p.status.slice(1)) + '</span></td><td>' + (p.paid_at ? v2.date(p.paid_at) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+
+  // Lançamentos (custos)
+  async function tabExpenses() {
+    var body = q('#tab-body');
+    if (!S.base.is_super) { body.innerHTML = emptyBox('Custos visíveis só para o super admin', ''); return; }
+    var d = await v2.api(API + '?view=expenses&month=' + S.month);
+    if (!d.expenses.length) { body.innerHTML = emptyBox('Nenhum custo lançado em ' + S.base.overview.month_label.toLowerCase(), 'Lance tráfego, ferramentas e equipe para ver o resultado real do mês.', S.base.can_write ? '<div style="margin-top:14px"><button class="btn sm" id="ex-new">Lançar custo</button></div>' : ''); var b = q('#ex-new'); if (b) b.addEventListener('click', costModal); return; }
+    body.innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Dia</th><th>Motivo</th><th>Categoria</th><th>Cliente</th><th>Lançado por</th><th class="r">Valor</th><th class="r"></th></tr></thead><tbody>' +
+      d.expenses.map(function (e) { return '<tr><td>' + v2.date(e.spent_on) + '</td><td>' + esc(e.description) + (e.receipt_url ? ' · <a href="' + esc(e.receipt_url) + '" target="_blank" rel="noopener">recibo</a>' : '') + '</td><td><span class="tag info">' + esc(e.category_label) + '</span></td><td>' + esc(e.workspace_name || '—') + '</td><td class="muted">' + esc(e.created_by_name || '—') + '</td><td class="r num">' + brl(e.amount) + '</td><td class="r">' + (S.base.can_write ? '<button class="btn sm" data-del="' + e.id + '">Remover</button>' : '') + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="fi-pager"><span>' + d.expenses.length + ' lançamento(s)</span><b class="num" style="color:var(--ink)">Total ' + brl(d.total) + '</b></div>';
+    qa('[data-del]', body).forEach(function (b) { b.addEventListener('click', function () {
+      v2.modal({ title: 'Remover custo', ok: 'Remover', body: '<div class="fi-form"><label class="field">Por que remover?<input id="dx-reason" maxlength="255" placeholder="Ex.: lançado em duplicidade"></label></div>',
+        onOk: function (el) { return post({ action: 'delete_expense', expense_id: +b.dataset.del, reason: q('#dx-reason', el).value }).then(function (r) { v2.toast(r.message); tabExpenses(); loadOverview(); }); } });
+    }); });
+  }
+
+  function costModal() {
+    var receipt = '';
+    var today = new Date(); var t = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    var cats = S.base.expense_categories, cl = S.base.clients;
+    var m = v2.modal({ title: 'Lançar custo', ok: 'Lançar',
+      body: '<div class="fi-form"><div class="fi-two"><label class="field">Valor (R$)<input id="cx-amount" inputmode="decimal" placeholder="0,00"></label><label class="field">Dia<input type="date" id="cx-day" value="' + t + '"></label></div>' +
+        '<div class="fi-two"><label class="field">Categoria<select id="cx-cat">' + Object.keys(cats).map(function (k) { return '<option value="' + k + '">' + esc(cats[k]) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field">Cliente (opcional)<select id="cx-ws"><option value="">Custo geral da agência</option>' + cl.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('') + '</select></label></div>' +
+        '<label class="field">Motivo<input id="cx-desc" maxlength="255" placeholder="Ex.: ferramenta de disparo de dezembro"></label>' + uploadField('cx-receipt', 'Anexar recibo (opcional)') + '</div>',
+      onOk: function (el) { return post({ action: 'add_expense', amount: q('#cx-amount', el).value, spent_on: q('#cx-day', el).value, category: q('#cx-cat', el).value, workspace_id: q('#cx-ws', el).value || null, description: q('#cx-desc', el).value, receipt_url: receipt }).then(function (r) { v2.toast(r.message); loadOverview(); if (S.tab === 'lancamentos') tabExpenses(); }); } });
+    wireUpload(m.el, 'cx-receipt', null, function (u) { receipt = u; });
+  }
+
+  // Planos de cobrança
+  async function tabPlans() {
+    var d = await v2.api(API + '?view=plans');
+    var body = q('#tab-body');
+    if (!d.plans.length) { body.innerHTML = emptyBox('Nenhum cliente ainda', 'Os clientes aparecem aqui para receber um plano de cobrança.'); return; }
+    var w = S.base.can_write;
+    body.innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th>Cobrança</th><th>Ciclo</th><th>Próximo período</th><th>Última fatura</th><th class="r"></th></tr></thead><tbody>' +
+      d.plans.map(function (p) { var a = p.account, li = p.last_invoice;
+        return '<tr><td><div class="who"><i>' + esc(ini(p.workspace_name)) + '</i><div>' + esc(p.workspace_name) + '<small>' + (a.configured ? (a.is_active ? (a.plan_name ? esc(a.plan_name) : 'Cobrança ativa') : 'Cobrança pausada') : 'Sem plano (padrão)') + '</small></div></div></td>' +
+          '<td>' + esc(a.plan_label) + '</td><td>' + esc(p.cycle_label) + '</td><td>' + (p.next_period ? period(p.next_period.from, p.next_period.to) : '<span class="muted">Manual, no fim da ação</span>') + '</td>' +
+          '<td>' + (li ? '<span class="num">' + brl(li.amount) + '</span> <span class="st ' + (STATUS_ST[li.status] || '') + '">' + esc(li.status_label) + '</span>' : '<span class="muted">—</span>') + '</td>' +
+          '<td class="r"><div class="fi-act">' + (w && !p.next_period && a.configured ? '<button class="btn sm" data-manual="' + p.workspace_id + '">Faturar ação</button>' : '') + (w ? '<button class="btn sm" data-plan="' + p.workspace_id + '">' + (a.configured ? 'Editar' : 'Definir plano') + '</button>' : '') + '</div></td></tr>'; }).join('') + '</tbody></table></div>';
+    qa('[data-plan]', body).forEach(function (b) { b.addEventListener('click', function () { planModal(d.plans.filter(function (p) { return p.workspace_id === +b.dataset.plan; })[0], d); }); });
+    qa('[data-manual]', body).forEach(function (b) { b.addEventListener('click', function () { manualModal(d.plans.filter(function (p) { return p.workspace_id === +b.dataset.manual; })[0]); }); });
+  }
+
+  function money(v) { return v ? String(v).replace('.', ',') : ''; }
+  function planModal(p, d) {
+    var a = p.account;
+    var m = v2.modal({ title: 'Plano de cobrança · ' + p.workspace_name, ok: 'Salvar plano',
+      body: '<p class="fi-hint" style="margin-top:4px">Combine como quiser: % das vendas, valor por venda, fixo por ciclo e mínimo do mês.</p><div class="fi-form">' +
+        '<div class="fi-two"><label class="field">% sobre as vendas<input id="pl-pct" inputmode="decimal" value="' + money(a.commission_pct) + '" placeholder="0"></label>' +
+        '<label class="field">Sobre quais vendas<select id="pl-base">' + Object.keys(d.sales_bases).map(function (k) { return '<option value="' + k + '"' + (a.sales_base === k ? ' selected' : '') + '>' + esc(d.sales_bases[k]) + '</option>'; }).join('') + '</select></label></div>' +
+        '<div class="fi-two"><label class="field">Valor por venda (R$)<input id="pl-per" inputmode="decimal" value="' + money(a.per_sale_fee) + '" placeholder="0,00"></label>' +
+        '<label class="field">Valor fixo por ciclo (R$)<input id="pl-fixed" inputmode="decimal" value="' + money(a.fixed_fee) + '" placeholder="0,00"></label></div>' +
+        '<div class="fi-two"><label class="field">Mínimo do mês (R$)<input id="pl-min" inputmode="decimal" value="' + money(a.monthly_minimum) + '" placeholder="0,00"></label>' +
+        '<label class="field">Ciclo<select id="pl-cycle">' + Object.keys(d.cycles).map(function (k) { return '<option value="' + k + '"' + (a.billing_cycle === k ? ' selected' : '') + '>' + esc(d.cycles[k]) + '</option>'; }).join('') + '</select></label></div>' +
+        '<p class="fi-hint">O mínimo é conferido na fatura que fecha o mês: se o mês somar menos, entra o complemento.</p>' +
+        '<div class="fi-two"><label class="field">Nome do contato<input id="pl-contact" maxlength="120" value="' + esc(a.contact_name) + '"></label>' +
+        '<label class="field">WhatsApp<input id="pl-wa" inputmode="tel" value="' + esc(a.whatsapp) + '" placeholder="DDD + número"></label></div>' +
+        '<div class="fi-two"><label class="field">Razão social<input id="pl-legal" maxlength="160" value="' + esc(a.legal_name) + '"></label>' +
+        '<label class="field">CPF/CNPJ<input id="pl-doc" inputmode="numeric" value="' + esc(a.document) + '"></label></div>' +
+        '<label class="field" style="flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="pl-active"' + (a.is_active ? ' checked' : '') + ' style="height:auto;accent-color:var(--brand)"> Cobrança ativa (entra na geração automática)</label>' +
+        '<div class="fi-sum"><div class="fi-hint">Como aparece na fatura</div><b id="pl-label">' + esc(a.plan_label) + '</b></div></div>',
+      onOk: function (el) {
+        return post({ action: 'save_plan', workspace_id: p.workspace_id, commission_pct: q('#pl-pct', el).value || 0, sales_base: q('#pl-base', el).value,
+          per_sale_fee: q('#pl-per', el).value || 0, fixed_fee: q('#pl-fixed', el).value || 0, monthly_minimum: q('#pl-min', el).value || 0, billing_cycle: q('#pl-cycle', el).value,
+          contact_name: q('#pl-contact', el).value, whatsapp: q('#pl-wa', el).value, legal_name: q('#pl-legal', el).value, document: q('#pl-doc', el).value, is_active: q('#pl-active', el).checked
+        }).then(function (r) { v2.toast(r.message); tabPlans(); });
+      } });
+    // Rótulo ao vivo
+    var num = function (id) { return parseFloat(String(q(id, m.el).value || '0').replace(/\./g, '').replace(',', '.')) || 0; };
+    var short = function (v) { return v >= 1000 ? 'R$ ' + String(+(v / 1000).toFixed(1)).replace('.', ',') + ' mil' : v2.brl(v, v % 1 !== 0); };
+    var live = function () {
+      var pct = num('#pl-pct'), per = num('#pl-per'), fx = num('#pl-fixed'), mn = num('#pl-min'), parts = [];
+      if (pct) parts.push(String(pct).replace('.', ',') + '% ' + (q('#pl-base', m.el).value === 'all' ? 'do faturamento' : 'das vendas'));
+      if (per) parts.push(short(per) + ' por venda');
+      if (fx) parts.push(short(fx) + ' fixo');
+      var t = parts.length ? parts.join(' + ') + (mn ? (parts.length > 1 ? ' (mín. ' + short(mn) + ')' : ' + mín. ' + short(mn)) : '') : (mn ? 'Mínimo de ' + short(mn) + ' por mês' : 'Sem cobrança');
+      q('#pl-label', m.el).textContent = t;
+    };
+    qa('input,select', m.el).forEach(function (x) { x.addEventListener('input', live); });
+  }
+
+  function manualModal(p) {
+    v2.modal({ title: 'Faturar fim da ação · ' + p.workspace_name, ok: 'Criar rascunho',
+      body: '<p class="fi-hint" style="margin-top:4px">' + esc(p.account.plan_label) + '. A fatura nasce como rascunho para você revisar.</p><div class="fi-form fi-two"><label class="field">De<input type="date" id="mn-from"></label><label class="field">Até<input type="date" id="mn-to"></label></div>',
+      onOk: function (el) { return post({ action: 'create_invoice', workspace_id: p.workspace_id, from: q('#mn-from', el).value, to: q('#mn-to', el).value }).then(function (r) { v2.toast(r.message); loadOverview(); tabPlans(); }); } });
+  }
+
+  // Gerar faturas do ciclo (prévia + confirmar)
+  async function cycleModal() {
+    var m = v2.modal({ title: 'Gerar faturas do ciclo', ok: 'Gerar faturas', body: '<div class="skel" style="height:140px;margin-top:12px"></div>', onOk: function (el) {
+      var ids = qa('input[data-ws]:checked', el).map(function (x) { return +x.dataset.ws; });
+      if (!ids.length) { v2.toast('Nada selecionado.'); return false; }
+      return post({ action: 'generate_cycle', workspace_ids: ids }).then(function (r) { v2.toast(r.message); S.status = 'open'; S.page = 1; q('#tab-body').innerHTML = ''; qa('#tabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === 'faturas'); }); S.tab = 'faturas'; renderTab(); loadOverview(); });
+    } });
+    var okBtn = q('[data-ok]', m.el);
+    var d;
+    try { d = await v2.api(API + '?view=cycle_preview'); } catch (e) { m.close(); return fail(e); }
+    var rows = d.rows;
+    if (!rows.length) { q('.mb', m.el).innerHTML = emptyBox('Nenhum cliente com ciclo automático', 'Defina o plano e o ciclo dos clientes na aba "Planos de cobrança".'); okBtn.disabled = true; return; }
+    q('.mb', m.el).innerHTML = '<p class="fi-hint" style="margin-top:4px">Último período fechado de cada cliente. As faturas nascem como rascunho, com Pix e relatório prontos.</p><div class="fi-prev">' +
+      rows.map(function (r) { var on = r.action === 'create';
+        return '<label class="' + (on ? '' : 'off') + '"><input type="checkbox" data-ws="' + r.workspace_id + '" data-amount="' + r.amount + '"' + (on ? ' checked' : ' disabled') + '><span class="grow">' + esc(r.workspace_name) + '<small>' + esc(r.cycle_label) + ' · ' + period(r.period_start, r.period_end) + ' · ' + esc(on ? r.plan_label : r.reason) + '</small></span><b class="num">' + (on ? brl(r.amount) : '—') + '</b></label>'; }).join('') +
+      '</div><div class="fi-sum"><span class="fi-hint" id="cy-count"></span><span class="num" id="cy-total"></span></div>';
+    var sum = function () { var c = qa('input[data-ws]:checked', m.el); q('#cy-count', m.el).textContent = c.length + ' fatura(s) a gerar'; q('#cy-total', m.el).textContent = brl(c.reduce(function (s, x) { return s + +x.dataset.amount; }, 0)); okBtn.disabled = !c.length; };
+    qa('input[data-ws]', m.el).forEach(function (x) { x.addEventListener('change', sum); }); sum();
+  }
+
+  function pixModal() {
+    var px = S.base.pix;
+    v2.modal({ title: 'Conta Pix da upScale', ok: 'Salvar',
+      body: '<p class="fi-hint" style="margin-top:4px">Chave usada no Pix copia e cola das faturas. Chave atual: ' + (px.key_masked ? esc(px.key_masked) : 'nenhuma') + '.</p><div class="fi-form">' +
+        '<label class="field">Nova chave Pix<input id="px-key" maxlength="77" placeholder="Deixe em branco para manter a atual" autocomplete="off"></label>' +
+        '<div class="fi-two"><label class="field">Nome do recebedor<input id="px-name" maxlength="25" value="' + esc(px.merchant_name) + '"></label><label class="field">Cidade<input id="px-city" maxlength="15" value="' + esc(px.merchant_city) + '"></label></div>' +
+        '<div class="fi-two"><label class="field">Dias para vencer<input id="px-due" type="number" min="0" max="30" value="' + px.due_days + '"></label><span></span></div>' +
+        '<label class="field">Texto de abertura da mensagem<textarea id="px-intro" maxlength="400">' + esc(px.message_intro) + '</textarea></label></div>',
+      onOk: function (el) { var body = { action: 'save_settings', merchant_name: q('#px-name', el).value, merchant_city: q('#px-city', el).value, due_days: q('#px-due', el).value, message_intro: q('#px-intro', el).value };
+        var k = q('#px-key', el).value.trim(); if (k) body.pix_key = k;
+        return post(body).then(function (r) { v2.toast(r.message); loadOverview(); }); } });
+  }
+
+  q('#btn-cycle').addEventListener('click', cycleModal);
+  q('#btn-cost').addEventListener('click', costModal);
+  q('#btn-pix').addEventListener('click', pixModal);
+  q('#m-prev').addEventListener('click', function () { S.month = shiftMonth(S.month, -1); refreshMonth(); });
+  q('#m-next').addEventListener('click', function () { S.month = shiftMonth(S.month, 1); refreshMonth(); });
+  function refreshMonth() { var u = new URL(location.href); u.searchParams.set('month', S.month); history.replaceState(null, '', u); loadOverview().catch(fail); if (S.tab === 'lancamentos') renderTab(); }
+
+  try { await loadOverview(); } catch (e) { return; }
+  renderTab();
+});
+</script>
+</body>
+</html>

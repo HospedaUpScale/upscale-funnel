@@ -13,6 +13,10 @@ class SvgQrEncoder
      */
     public static function encode(string $text, int $size = 280): string
     {
+        // Gerador completo (Reed-Solomon, alinhamento, máscara): o antigo gerava QR que os bancos não liam.
+        if (class_exists(QrEncoder::class)) {
+            return 'data:image/svg+xml;base64,' . base64_encode(QrEncoder::svg($text, $size));
+        }
         $matrix = self::generateMatrix($text);
         $count = count($matrix);
         $moduleSize = $size / $count;
