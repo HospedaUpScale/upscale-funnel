@@ -18,15 +18,20 @@ final class Community
         return [
             'enabled'      => false,
             'group_url'    => '',
-            'group_name'   => 'Comunidade VIP',
-            'headline'     => '{nome}, você ganhou acesso à Comunidade VIP',
-            'prize_label'  => 'Concorra a um',
+            'group_name'   => 'Grupo VIP',
+            'headline'     => '{nome}, você ganhou acesso ao Grupo VIP!',
+            'intro'        => 'Entre grátis e participe de um sorteio especial.',
+            'prize_label'  => 'Sorteio gratuito',
             'prize'        => 'iPhone 18 Pro Max',
-            'subtitle'     => 'Sorteio exclusivo para quem está no grupo',
+            'badge'        => 'Participação grátis',
+            'subtitle'     => 'Basta entrar no grupo para participar.',
             'button'       => 'Entrar no grupo VIP',
+            'cta_note'     => 'Entrada gratuita. Sem compra adicional.',
+            'footer'       => 'Acompanhe as informações do sorteio no grupo.',
+            'image_note'   => 'Imagem ilustrativa',
             'messages'     => "Seja bem-vindo(a)! 🎉\nAqui saem os sorteios exclusivos dos membros 🎁\nO iPhone 18 Pro Max vai ser sorteado só aqui dentro 📱\nEntra e fica de olho nos avisos 👀",
-            'members'      => 2847,
-            'timer_minutes' => 10,
+            'members'      => 0,
+            'timer_minutes' => 0,
             'image_url'    => '',
             'auto_seconds' => 0,
         ];
@@ -39,7 +44,7 @@ final class Community
         $out['enabled'] = filter_var($in['enabled'] ?? $d['enabled'], FILTER_VALIDATE_BOOLEAN);
         $url = trim((string)($in['group_url'] ?? $d['group_url']));
         $out['group_url'] = preg_match('#^https://[^\s<>"\']{4,500}$#i', $url) ? $url : '';
-        foreach (['group_name' => 80, 'headline' => 160, 'prize_label' => 80, 'prize' => 80, 'subtitle' => 220, 'button' => 60] as $k => $max) {
+        foreach (['group_name' => 80, 'headline' => 160, 'intro' => 160, 'prize_label' => 80, 'prize' => 80, 'badge' => 60, 'subtitle' => 220, 'button' => 60, 'cta_note' => 120, 'footer' => 160, 'image_note' => 60] as $k => $max) {
             $out[$k] = mb_substr(trim(strip_tags((string)($in[$k] ?? $d[$k]))), 0, $max);
         }
         $msgs = array_filter(array_map(fn($l) => mb_substr(trim(strip_tags($l)), 0, 140), preg_split('/\r?\n/', (string)($in['messages'] ?? $d['messages']))));
@@ -47,7 +52,7 @@ final class Community
         $out['members'] = max(0, min(999999, (int)($in['members'] ?? $d['members'])));
         $out['timer_minutes'] = max(0, min(120, (int)($in['timer_minutes'] ?? $d['timer_minutes'])));
         $img = trim((string)($in['image_url'] ?? $d['image_url']));
-        $out['image_url'] = preg_match('#^(https://[^\s<>"\']{4,500}|/uploads/[A-Za-z0-9._-]{1,200})$#', $img) ? $img : '';
+        $out['image_url'] = preg_match('#^(https://[^\s<>"\']{4,500}|/(?:uploads|assets)/[A-Za-z0-9._-]{1,200})$#', $img) ? $img : '';
         $out['auto_seconds'] = max(0, min(60, (int)($in['auto_seconds'] ?? $d['auto_seconds'])));
         return $out;
     }
