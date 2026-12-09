@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=14">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=15">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -1578,6 +1578,8 @@
     CONFIG.timerSom = theme.lx_timer_sound !== false;
     var azul = corRgb(theme.lx_gradient_color) || [23, 100, 255];
     document.documentElement.style.setProperty('--lx-palco', 'rgb(' + azul.join(',') + ')');
+    var vidro = corRgb(theme.lx_card_color) || [11, 59, 44];
+    document.documentElement.style.setProperty('--lx-card', 'rgb(' + vidro.join(',') + ')');
     var segs = Number(theme.lx_unlock_seconds);
     lx.liberarEm = isFinite(segs) && theme.lx_unlock_seconds !== '' && theme.lx_unlock_seconds !== undefined ? Math.max(0, Math.min(180, Math.round(segs))) : 12;
     lx.bolha = theme.lx_bubble_text || (modelo === 'raspadinha' ? 'Raspa aí! O que aparecer vira números na compra que você acabou de fazer.' : 'Gira aí! Todo prêmio vira números na compra que você acabou de fazer.');

@@ -167,6 +167,7 @@ class OfferTheme
             'lx_booster_title'      => '',        // título do cartão ('' = nome da oferta, ex.: Booster 110X)
             'lx_booster_tag'        => 'Liberado pra você',
             'lx_gradient_color'     => '#1764FF', // degradê de baixo pra cima sobre o vídeo
+            'lx_card_color'         => '#0B3B2C', // cor do vidro do cartão do Booster
             'lx_booster_numbers_text' => '',      // '' = "números na sua compra"
             'lx_booster_chance'     => 'Você tem {numeros}x mais chance de ganhar',
             'lx_booster_pix_text'   => 'à vista no Pix',
@@ -291,6 +292,7 @@ class OfferTheme
         $out['lx_cta_at'] = round(max(0, min(600, (float)$out['lx_cta_at'])), 1);
         $out['lx_timer_seconds'] = max(0, min(3600, (int)$out['lx_timer_seconds']));
         $out['lx_timer_sound'] = filter_var($out['lx_timer_sound'], FILTER_VALIDATE_BOOLEAN);
+        $out['lx_card_color'] = self::color((string)($out['lx_card_color'] ?? ''), '#0B3B2C', false);
         $out['lx_gradient_color'] = self::color((string)$out['lx_gradient_color'], '#1764FF', false);
         $out['lx_marquee'] = mb_substr(strip_tags((string)$out['lx_marquee']), 0, 240);
         foreach (self::LAYOUT_TEXT_KEYS as $key) {

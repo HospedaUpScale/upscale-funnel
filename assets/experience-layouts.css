@@ -870,3 +870,14 @@ html.lx.lx-palco #rp .lx-bst-save { background: linear-gradient(170deg, #ffffff,
 html.lx.lx-palco #rp .lx-bst-save span { color: #3b4256; opacity: 1; }
 html.lx.lx-palco #rp .lx-bst-save b { color: #0b1020; }
 html.lx.lx-palco #rp .lx-bst-save i { background: var(--lx-ac); color: var(--lx-on); box-shadow: 0 4px 12px -4px var(--lx-glow); }
+
+/* Vidro do cartão na cor escolhida no painel (lx_card_color; padrão verde-escuro) */
+html.lx { --lx-card: rgb(11, 59, 44); }
+html.lx.lx-palco #rp .lx-booster {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .14), transparent 55%),
+    linear-gradient(165deg, color-mix(in srgb, var(--lx-card) 58%, transparent), color-mix(in srgb, var(--lx-card) 80%, transparent) 55%, color-mix(in srgb, var(--lx-card) 88%, #000));
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
+}
+html.lx.lx-palco #rp .lx-bst-deal { background: color-mix(in srgb, color-mix(in srgb, var(--lx-card) 60%, #000) 75%, transparent); }
+html.lx.lx-palco #rp .lx-bst-chance { background: color-mix(in srgb, color-mix(in srgb, var(--lx-card) 50%, #000) 55%, transparent); }
