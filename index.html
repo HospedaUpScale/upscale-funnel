@@ -2198,7 +2198,9 @@
           if(tocouAntes){video.muted=false;video.volume=1;var t1=video.play();if(t1&&t1.then)t1.then(function(){if(som.parentNode)som.remove();},semSom);else semSom();}
           else semSom();
           // Qualquer toque na tela também dá o play (celular em modo economia bloqueia o automático).
-          document.addEventListener('pointerdown',function(){if(video.paused&&!video.ended){var t3=video.play();if(t3&&t3.catch)t3.catch(function(){});}},{passive:true});
+          // O primeiro toque em qualquer lugar da tela liga o som (os navegadores não deixam começar com som sem um toque).
+          var ligarSom=function(){if(!video.ended){video.muted=false;video.volume=1;var t3=video.play();if(t3&&t3.catch)t3.catch(function(){});if(som.parentNode)som.remove();}};
+          ['pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,ligarSom,{once:true,passive:true,capture:true});});
           // Nos modelos, um toque no vídeo liga o som (sem a barra de controles por cima).
           if(CONFIG.layout)video.addEventListener('click',function(){if(video.muted){video.muted=false;video.volume=1;}if(video.paused)video.play();});
         }
