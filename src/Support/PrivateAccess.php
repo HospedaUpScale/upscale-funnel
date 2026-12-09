@@ -88,7 +88,7 @@ class PrivateAccess
     {
         if ($url === '') return $url;
         $path = (string)(parse_url($url, PHP_URL_PATH) ?: '');
-        if (!preg_match('#^/[ol]/[a-z0-9-]+/?$#i', $path)) return $url;
+        if (!preg_match('#^/[olg]/[a-z0-9-]+/?$#i', $path)) return $url;
         return $url . (str_contains($url, '?') ? '&' : '?') . 'preview=' . self::previewSignature($config, $path);
     }
 

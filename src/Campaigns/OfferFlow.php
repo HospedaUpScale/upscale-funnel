@@ -36,6 +36,8 @@ final class OfferFlow
             'steps' => self::normalizeSteps(is_array($steps) ? $steps : []),
             'no_repeat' => (bool)$row['no_repeat'],
             'is_active' => (bool)$row['is_active'],
+            'community' => Community::decode($row['community'] ?? null),
+            'community_slug' => (string)($row['community_slug'] ?? ''),
         ];
     }
 

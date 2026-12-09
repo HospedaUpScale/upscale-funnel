@@ -112,7 +112,7 @@
     banner('Carregando…');
     window.apiFetch('../api/admin/offer-flow.php?workspace_id=' + ws() + '&campaign_id=' + st.campanha).then(function (d) {
       if (d.status !== 'success') { banner(d.message || 'Não foi possível carregar o fluxo.', 'warn'); return; }
-      st.flow = d.flow; st.offers = d.offers || []; st.max = d.max_steps || 5;
+      st.flow = d.flow; st.offers = d.offers || []; st.max = d.max_steps || 5; st.comUrl = d.community_url || '';
       render(); if (encaixar) encaixarTela();
       carregarStats();
     }).catch(function () { banner('Erro de conexão.', 'warn'); });
@@ -204,8 +204,10 @@
       }
     });
 
-    // Fim
-    h += '<div class="ofb-node cap end" style="left:' + endX + 'px;top:' + (CY - 36) + 'px"><span class="dot">🎟️</span><div><b>Números do comprador</b><span>Confirmação e volta para a rifa</span></div></div>';
+    // Fim: Comunidade VIP (página verde do grupo) ou os números do comprador
+    var com = st.flow.community || {};
+    if (com.enabled) h += '<div class="ofb-node cap end vip" data-com="1" style="left:' + endX + 'px;top:' + (CY - 36) + 'px"><span class="dot">👑</span><div><b>Comunidade VIP</b><span>' + (com.group_url ? 'Grupo do WhatsApp · editar' : 'Falta o link do grupo') + '</span></div></div>';
+    else h += '<div class="ofb-node cap end" data-com="1" style="left:' + endX + 'px;top:' + (CY - 36) + 'px"><span class="dot">🎟️</span><div><b>Números do comprador</b><span>+ Comunidade VIP no final</span></div></div>';
 
     $('ofb-stage').style.width = stageW + 'px';
     $('ofb-stage').style.height = stageH + 'px';
@@ -407,6 +409,45 @@
     }).catch(function () { toast('Erro de conexão.', 'error'); abrirInsp(e.id); });
   }
 
+  /* ═════════════ Comunidade VIP (fim do fluxo) ═════════════ */
+  function abrirComunidade() {
+    selecionar(null); st.sel = null; st.edit = null;
+    var c = Object.assign({ enabled: false, group_url: '', group_name: 'Comunidade VIP', headline: '{nome}, você ganhou acesso à Comunidade VIP',
+      prize_label: 'Concorra a um', prize: 'iPhone 18 Pro Max', subtitle: 'Sorteio exclusivo para quem está no grupo', button: 'Entrar no grupo VIP', messages: '', members: 2847, timer_minutes: 10, image_url: '', auto_seconds: 0 }, st.flow.community || {});
+    var campo = function (id, rot, v, extra) { return '<label>' + rot + '<input type="text" id="ofb-c-' + id + '" value="' + esc(v) + '"' + (extra || '') + '></label>'; };
+    $('ofb-insp').innerHTML =
+      '<div class="ofb-insp-h"><div><small>Depois da última oferta</small><b>Comunidade VIP</b></div><button class="ofb-btn ghost" type="button" data-c-act="fechar">✕</button></div>' +
+      '<div class="ofb-insp-b">' +
+        '<label class="ofb-check"><input type="checkbox" id="ofb-c-enabled"' + (c.enabled ? ' checked' : '') + '> <span><b>Ligar a página da Comunidade VIP</b><br>Pagou ou recusou a última oferta: o comprador cai na página verde e entra no grupo.</span></label>' +
+        campo('group_url', 'Link do grupo (WhatsApp)', c.group_url, ' placeholder="https://chat.whatsapp.com/..."') +
+        campo('group_name', 'Nome do grupo', c.group_name, ' maxlength="80"') +
+        campo('headline', 'Frase acima do título ({nome} = nome do comprador)', c.headline, ' maxlength="160"') +
+        '<div class="ofb-g2">' + campo('prize_label', 'Título (antes do prêmio)', c.prize_label, ' maxlength="80"') + campo('prize', 'Prêmio (em destaque)', c.prize, ' maxlength="80"') + '</div>' +
+        campo('subtitle', 'Frase abaixo do título', c.subtitle, ' maxlength="220"') +
+        campo('button', 'Texto do botão', c.button, ' maxlength="60"') +
+        '<div class="ofb-g2"><label>Membros no grupo<input type="number" id="ofb-c-members" min="0" value="' + Number(c.members || 0) + '"></label>' +
+        '<label>Convite expira em (min)<input type="number" id="ofb-c-timer_minutes" min="0" max="120" value="' + Number(c.timer_minutes || 0) + '"></label></div>' +
+        campo('image_url', 'Foto do prêmio (opcional, link da Mídia)', c.image_url, ' placeholder="/uploads/... ou https://..."') +
+        '<label>Ir para o grupo sozinho depois de (s, 0 = só pelo botão)<input type="number" id="ofb-c-auto_seconds" min="0" max="60" value="' + Number(c.auto_seconds || 0) + '"></label>' +
+      '</div>' +
+      '<div class="ofb-insp-f"><button class="ofb-btn pri" type="button" data-c-act="salvar">Salvar Comunidade VIP</button>' +
+        '<div class="ofb-g2"><a class="ofb-btn" target="_blank" rel="noopener" href="' + esc(st.comUrl || '../community.php?modelo=1') + '">Ver página ↗</a><a class="ofb-btn" target="_blank" rel="noopener" href="../community.php?modelo=1&nome=Maria">Ver modelo ↗</a></div></div>';
+    $('ofb-insp').classList.add('open');
+  }
+  function salvarComunidade() {
+    var v = function (k) { var el = $('ofb-c-' + k); return el ? (el.type === 'checkbox' ? el.checked : el.value) : ''; };
+    var com = {}; ['enabled', 'group_url', 'group_name', 'headline', 'prize_label', 'prize', 'subtitle', 'button', 'members', 'timer_minutes', 'image_url', 'auto_seconds'].forEach(function (k) { com[k] = v(k); });
+    if (com.enabled && !/^https:\/\//i.test(String(com.group_url).trim())) { toast('Coloque o link do grupo (começa com https://).', 'error'); return; }
+    var btn = document.querySelector('#ofb-insp [data-c-act="salvar"]'); if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+    var body = { workspace_id: ws(), campaign_id: st.campanha, steps: st.flow.steps, no_repeat: st.flow.no_repeat !== false, is_active: !!st.flow.is_active, community: com };
+    window.apiFetch('../api/admin/offer-flow.php?action=save', { method: 'POST', body: JSON.stringify(body) }).then(function (d) {
+      if (d.status !== 'success') { toast(d.message || 'Não foi possível salvar.', 'error'); abrirComunidade(); return; }
+      st.flow.community = (d.flow && d.flow.community) || com; st.flow.community_slug = d.flow && d.flow.community_slug; st.comUrl = d.community_url || st.comUrl;
+      toast(com.enabled ? 'Comunidade VIP salva e ligada no fim do fluxo.' : 'Comunidade VIP salva (desligada).');
+      render(); abrirComunidade();
+    }).catch(function () { toast('Erro de conexão.', 'error'); abrirComunidade(); });
+  }
+
   function slotDe(id) {
     var r = null;
     steps().forEach(function (s, i) { if (s.upsell === id) r = 'up:' + i; if (s.downsell === id) r = 'down:' + i; });
@@ -469,6 +510,9 @@
         if (acao === 'tirar') mover(tool.closest('.ofb-node').dataset.slot, 'lib');
         return;
       }
+      if (t.closest('[data-com]')) { abrirComunidade(); return; }
+      var cb = t.closest('#ofb-insp [data-c-act]');
+      if (cb) { if (cb.dataset.cAct === 'salvar') salvarComunidade(); if (cb.dataset.cAct === 'fechar') fecharInsp(); return; }
       var node = t.closest('.ofb-node.offer');
       if (node) { abrirInsp(Number(node.dataset.id)); return; }
       var vaga = t.closest('.ofb-slot[data-drop], .ofb-ins[data-drop]');

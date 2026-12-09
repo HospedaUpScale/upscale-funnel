@@ -1855,7 +1855,7 @@
     }
 
     if (d.legacy_checkout_url) CONFIG.legacyUrl = d.legacy_checkout_url;
-    CONFIG.nextUrl = typeof d.next_url === 'string' && /^\/o\/[a-z0-9-]+(?:\?|$)/i.test(d.next_url) ? d.next_url : '';
+    CONFIG.nextUrl = typeof d.next_url === 'string' && /^\/[og]\/[a-z0-9-]+(?:\?|$)/i.test(d.next_url) ? d.next_url : '';
     CONFIG.liveUrl = typeof d.live_url === 'string' && /^\/l\/[a-z0-9-]+(?:\?|$)/i.test(d.live_url) ? d.live_url : '';
     if (d.checkout_mode) CONFIG.checkoutMode = d.checkout_mode;
     if (d.vturb_player_id !== undefined) CONFIG.vturbPlayer = String(d.vturb_player_id || '').replace(/^vid-/, '');
@@ -1897,7 +1897,7 @@
     var decline=$('decline-offer'),alternative=d.downsell_url||'';
     decline.textContent=theme.decline_label||'Não quero esta oferta. Ver outra opção';
     decline.hidden=!alternative;
-    if(alternative&&/^\/[ol]\/[a-z0-9-]+(?:\?|$)/i.test(alternative)){
+    if(alternative&&/^\/[olg]\/[a-z0-9-]+(?:\?|$)/i.test(alternative)){
       var alternativeUrl=new URL(alternative,location.origin);
       ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','nome','name','first_name','customer_name','telefone','phone','celular','email','cpf','order_id','pedido_id','id','token','workspace','workspace_id'].forEach(function(key){var value=new URLSearchParams(location.search).get(key);if(value)alternativeUrl.searchParams.set(key,value);});
       decline.href=alternativeUrl.pathname+alternativeUrl.search;
@@ -2463,14 +2463,16 @@
     var seguir = $('reserva-seguir');
     if (seguir) {
       seguir.hidden = !destino;
+      var paraComunidade = !CONFIG.liveUrl && /^\/g\//.test(destino);
       if (CONFIG.liveUrl) seguir.firstChild.nodeValue = 'Entrar na live agora ';
+      else if (paraComunidade) seguir.firstChild.nodeValue = 'Entrar na Comunidade VIP ';
       if (destino) {
         var prox = new URL(destino, location.origin), atual = new URLSearchParams(location.search);
         ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','nome','name','token'].forEach(function (k) { var v = atual.get(k); if (v && !prox.searchParams.get(k)) prox.searchParams.set(k, v); });
         seguir.href = prox.pathname + prox.search;
         if ($('reserva-ver')) $('reserva-ver').classList.add('reserva-sec');
         // Na live, entra sozinho em alguns segundos (o comprador vê a confirmação antes).
-        if (CONFIG.liveUrl && !isEditorPreview) {
+        if ((CONFIG.liveUrl || paraComunidade) && !isEditorPreview) {
           clearTimeout(mostrarReserva.irLive);
           mostrarReserva.irLive = setTimeout(function () { try { window.top.location.href = seguir.href; } catch (e) { location.href = seguir.href; } }, 4500);
         }

@@ -51,6 +51,13 @@ if (preg_match('#^/l/([a-z0-9-]+)/?$#i', $uri, $matches)) {
     return;
 }
 
+// 3.45 Comunidade VIP no fim do fluxo (/g/{slug})
+if (preg_match('#^/g/([a-z0-9-]+)/?$#i', $uri, $matches)) {
+    $_GET['community_slug'] = $matches[1];
+    require __DIR__ . '/community.php';
+    return;
+}
+
 // 3.5 Rota pública de Oferta de Raspadinha (/o/{slug})
 if (preg_match('#^/o/([a-z0-9-]+)/?$#i', $uri, $matches)) {
     $_GET['offer_slug'] = $matches[1];

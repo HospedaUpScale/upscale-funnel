@@ -180,3 +180,13 @@
   .ofb-banner { white-space: normal; width: calc(100% - 28px); text-align: center; font-size: 12px; }
   .ofb-bar select { min-width: 0; flex: 1 1 100%; }
 }
+
+/* Comunidade VIP no fim do fluxo */
+.ofb-node.cap[data-com] { cursor: pointer; }
+.ofb-node.cap[data-com]:hover { border-color: #25D366; }
+.ofb-node.end.vip { border-color: color-mix(in srgb, #25D366 55%, var(--border-light)); box-shadow: 0 0 0 3px color-mix(in srgb, #25D366 16%, transparent); }
+.ofb-node.end.vip .dot { background: color-mix(in srgb, #25D366 22%, transparent); }
+.ofb-insp textarea { border-radius: 10px; border: 1px solid var(--border-light); background: var(--bg-subtle); color: var(--text-main); padding: 10px 12px; font: 500 13px/1.45 Inter, sans-serif; width: 100%; resize: vertical; }
+.ofb-check { display: flex !important; flex-direction: row !important; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; background: color-mix(in srgb, #25D366 10%, var(--bg-subtle)); font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.ofb-check b { color: var(--text-main); }
+.ofb-check input { margin-top: 3px; accent-color: #25D366; }
