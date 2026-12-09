@@ -1281,8 +1281,8 @@
                             </div>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                               <div><label class="form-label" for="lx-booster-numbers">Texto dos números</label><input type="text" class="form-input" id="lx-booster-numbers" maxlength="120" placeholder="números na sua compra" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
-                              <div><label class="form-label" for="lx-booster-pix">Texto abaixo do preço</label><input type="text" class="form-input" id="lx-booster-pix" maxlength="120" value="à vista no Pix" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
-                              <div><label class="form-label" for="lx-booster-save">Título da economia</label><input type="text" class="form-input" id="lx-booster-save" maxlength="120" value="Você economiza" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <div><label class="form-label" for="lx-booster-pix">Texto abaixo do preço</label><input type="text" class="form-input" id="lx-booster-pix" maxlength="120" value="Pagamento único via Pix" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
+                              <div><label class="form-label" for="lx-booster-save">Título da economia</label><input type="text" class="form-input" id="lx-booster-save" maxlength="120" value="Economize" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
                               <div><label class="form-label" for="lx-booster-unit">Sem preço "de"</label><input type="text" class="form-input" id="lx-booster-unit" maxlength="120" value="Cada número sai" oninput="marcarEditorAlterado(); sincronizarPreviewEmTempoReal();"></div>
                             </div>
                             <div style="font-size:12px; color:var(--text-muted); margin-top:-4px;">A economia usa o <b>Preço "de" riscado</b> da oferta. Sem ele, o cartão mostra quanto sai cada número.</div>
@@ -5341,8 +5341,8 @@
           document.getElementById('lx-skip').checked = !!t.lx_skip_mechanic;
           document.getElementById('lx-booster-chance').value = t.lx_booster_chance === undefined ? 'Você tem {numeros}x mais chance de ganhar' : t.lx_booster_chance;
           document.getElementById('lx-booster-numbers').value = t.lx_booster_numbers_text || '';
-          document.getElementById('lx-booster-pix').value = t.lx_booster_pix_text || 'à vista no Pix';
-          document.getElementById('lx-booster-save').value = t.lx_booster_save_text || 'Você economiza';
+          document.getElementById('lx-booster-pix').value = t.lx_booster_pix_text || 'Pagamento único via Pix';
+          document.getElementById('lx-booster-save').value = t.lx_booster_save_text || 'Economize';
           document.getElementById('lx-booster-unit').value = t.lx_booster_unit_text || 'Cada número sai';
           document.getElementById('lx-timer-seconds').value = t.lx_timer_seconds === undefined ? 59 : t.lx_timer_seconds;
           document.getElementById('lx-timer-sound').checked = t.lx_timer_sound !== false;

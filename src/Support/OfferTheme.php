@@ -172,8 +172,8 @@ class OfferTheme
             'lx_gradient_height'    => 32,        // tela do vídeo: altura do degradê de baixo pra cima (% da área do vídeo)
             'lx_booster_numbers_text' => '',      // '' = "números na sua compra"
             'lx_booster_chance'     => 'Você tem {numeros}x mais chance de ganhar',
-            'lx_booster_pix_text'   => 'à vista no Pix',
-            'lx_booster_save_text'  => 'Você economiza',
+            'lx_booster_pix_text'   => 'Pagamento único via Pix',
+            'lx_booster_save_text'  => 'Economize',
             'lx_booster_unit_text'  => 'Cada número sai',
             'lx_timer_seconds'      => 59,        // cronômetro do topo em segundos (0 = usa timer_minutes)
             'lx_timer_sound'        => true,      // tique-taque do cronômetro
