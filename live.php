@@ -81,6 +81,9 @@ html,body{margin:0;height:100%;color:var(--ink);font-family:Manrope,system-ui,sa
 @keyframes drift{to{transform:translate(6%,4%) scale(1.15)}}
 #player{position:absolute;inset:0;z-index:1}
 #player iframe,#player vturb-smartplayer,#player>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.live-som{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 22px 14px;border:0;border-radius:20px;background:rgba(6,10,24,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:inherit;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 20px 40px -10px rgba(0,0,0,.7);white-space:nowrap;cursor:pointer}
+.live-som i{width:46px;height:46px;border-radius:50%;background:#FF3B4E url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5 6 9H2v6h4l5 4z'/%3E%3Cpath d='M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'/%3E%3C/svg%3E") center/24px no-repeat}
+.live-som b{margin-top:6px;font-size:15px;font-weight:800}.live-som span{font-size:13px;font-weight:700;opacity:.78}
 .novideo{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--soft);font-weight:700}
 #stage::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),transparent 20%,transparent 70%,rgba(0,0,0,.55))}
 .top{position:absolute;z-index:7;left:14px;right:14px;top:calc(14px + env(safe-area-inset-top));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
@@ -240,6 +243,18 @@ html,body{margin:0;height:100%;color:var(--ink);font-family:Manrope,system-ui,sa
     } else if (v.type === 'vturb') {
       var el = document.createElement(v.smart ? 'vturb-smartplayer' : 'div'); el.id = 'vid-' + v.player; st.appendChild(el);
       var s = document.createElement('script'); s.async = true; s.src = v.script; document.head.appendChild(s);
+    } else if (v.type === 'file') {
+      // Vídeo enviado (mp4): começa sozinho sem som (regra dos navegadores) e o primeiro toque liga o som.
+      var vd = document.createElement('video'); vd.src = v.url; vd.autoplay = true; vd.muted = true; vd.loop = true; vd.playsInline = true;
+      vd.setAttribute('playsinline', ''); vd.setAttribute('webkit-playsinline', ''); vd.preload = 'auto';
+      vd.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000';
+      st.appendChild(vd);
+      var p0 = vd.play(); if (p0 && p0.catch) p0.catch(function () {});
+      var aviso = document.createElement('button'); aviso.type = 'button'; aviso.className = 'live-som';
+      aviso.innerHTML = '<i aria-hidden="true"></i><b>Você está na live</b><span>Toque para ouvir</span>';
+      st.appendChild(aviso);
+      var liga = function () { vd.muted = false; vd.volume = 1; var p1 = vd.play(); if (p1 && p1.catch) p1.catch(function () {}); if (aviso.parentNode) aviso.remove(); };
+      ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, liga, { once: true, passive: true, capture: true }); });
     } else if (v.type === 'iframe') {
       var g = document.createElement('iframe'); g.src = v.url; g.allow = 'autoplay; fullscreen; picture-in-picture'; g.title = 'Live'; st.appendChild(g);
     } else {

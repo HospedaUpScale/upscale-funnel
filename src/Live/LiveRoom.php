@@ -116,7 +116,7 @@ final class LiveRoom
         ];
     }
 
-    /** Fonte do vídeo: YouTube (id), VTurb (embed) ou outro link https (iframe). */
+    /** Fonte do vídeo: YouTube (id), VTurb (embed), arquivo de vídeo (mp4) ou outro link https (iframe). */
     public static function video(?string $raw): array
     {
         $v = trim((string)$raw);
@@ -127,6 +127,8 @@ final class LiveRoom
         if (preg_match('~https://scripts\.converteai\.net/([A-Za-z0-9_-]+)/players/([A-Za-z0-9_-]+)/(?:v[0-9]+/)?player\.js~', $v, $m)) {
             return ['type' => 'vturb', 'script' => $m[0], 'player' => $m[2], 'smart' => (bool)preg_match('~/v[0-9]+/player\.js$~', $m[0])];
         }
+        // Arquivo de vídeo (enviado na Mídia ou link direto .mp4/.webm/.mov): toca como live, sozinho e em loop.
+        if (preg_match('~^(?:https://[^\s"\'<>]+|/uploads/[A-Za-z0-9._-]+)\.(?:mp4|webm|mov)(?:\?[^\s"\'<>]*)?$~i', $v)) return ['type' => 'file', 'url' => $v];
         if (preg_match('~^https://[^\s"\'<>]+$~', $v)) return ['type' => 'iframe', 'url' => $v];
         return ['type' => 'none'];
     }
