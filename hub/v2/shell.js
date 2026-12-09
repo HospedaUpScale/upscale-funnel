@@ -80,7 +80,7 @@
   function brl(v, cents) { return nf({ style: 'currency', currency: 'BRL', minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 }).format(+v || 0); }
   function pct(v, d) { return nf({ maximumFractionDigits: d == null ? 1 : d }).format(+v || 0) + '%'; }
   function int(v) { return nf({ maximumFractionDigits: 0 }).format(+v || 0); }
-  function date(v, withTime) { if (!v) return '—'; var d = new Date(String(v).replace(' ', 'T')); if (isNaN(d)) return esc(v); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + (withTime ? ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''); }
+  function date(v, withTime) { if (!v) return '—'; var sv = String(v); if (/^\d{4}-\d{2}-\d{2}$/.test(sv)) sv += 'T00:00'; var d = new Date(sv.replace(' ', 'T')); if (isNaN(d)) return esc(v); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + (withTime ? ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''); }
   function signed(v, fmt) { v = +v || 0; return (v > 0 ? '+' : v < 0 ? '−' : '') + (fmt || pct)(Math.abs(v)); }
 
   function toast(msg) {
