@@ -163,7 +163,7 @@ class OfferTheme
             'lx_unlock_seconds'     => 12,        // roleta/raspadinha com vídeo: segundos até liberar a mecânica (0 = já liberada)
             'lx_skip_mechanic'      => false,     // roleta/raspadinha: pular a mecânica e abrir direto na tela do vídeo
             'lx_booster_at'         => 4,         // tela do vídeo: segundos até o cartão do Booster aparecer
-            'lx_cta_at'             => 7,         // tela do vídeo: segundos até o botão aparecer
+            'lx_cta_at'             => 4,         // tela do vídeo: segundos até o botão aparecer
             'lx_booster_title'      => '',        // título do cartão ('' = nome da oferta, ex.: Booster 110X)
             'lx_booster_tag'        => 'Liberado pra você',
             'lx_gradient_color'     => '#1764FF', // degradê de baixo pra cima sobre o vídeo

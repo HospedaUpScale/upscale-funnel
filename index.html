@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&family=Unbounded:wght@500..900&family=Manrope:wght@500..800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/experience-layouts.css?v=19">
+<link rel="stylesheet" href="/assets/experience-layouts.css?v=20">
 <style>
   /* ══════════════════════════════════════════════════════════════════
      NOVO VISUAL DA RASPADINHA - DESIGN DE ALTA CONVERSÃO
@@ -1743,7 +1743,9 @@
     }
     function cta() { if (palcoAtivo()) html.classList.add('lx-palco-cta'); }
     if (lx.boosterEm <= 0) booster(); else lx.tBooster = setTimeout(booster, lx.boosterEm * 1000);
-    if (lx.ctaEm <= 0) cta(); else lx.tCta = setTimeout(cta, lx.ctaEm * 1000);
+    // O botão nunca aparece antes do cartão (no cartão v2 ele fica dentro dele)
+    var ctaEm = Math.max(lx.ctaEm, lx.boosterEm);
+    if (ctaEm <= 0) cta(); else lx.tCta = setTimeout(cta, ctaEm * 1000);
   }
   window.upscalePalco = iniciarPalco;
   // O vídeo encolhe para a bolinha (animação FLIP: o player não é recarregado) e a mecânica aparece.

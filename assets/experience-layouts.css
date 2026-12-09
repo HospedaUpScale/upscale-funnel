@@ -979,3 +979,14 @@ html.lx-palco-booster #rp .lx-booster.v2 .lx-bst-save::after { animation: lx-swe
 @keyframes lx-v2-skel { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @keyframes lx-v2-cta { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
 @media (max-height: 700px) { html.lx.lx-palco #rp .lx-booster.v2 { --cta-h: 54px; } html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-price b { font-size: 40px; } }
+
+/* v2: botão entra junto com o cartão; "Economize" maior (é onde está o desconto) */
+html.lx-palco-cta #rp .lx-booster.v2 ~ .offer-card { animation: lx-v2-cta .6s cubic-bezier(.2, .9, .3, 1.25) .5s both; }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-deal { gap: 12px; }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-price b { font-size: 42px; }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-save { flex: 1.15; min-width: 0; padding: 12px 10px 13px; border-radius: 16px; }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-save #lx-bst-save-lbl { font-size: 12.5px; letter-spacing: .1em; }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-save #lx-bst-save-val { margin-top: 2px; font-size: clamp(30px, 9.2vw, 38px); letter-spacing: -.05em; }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-save.por-numero #lx-bst-save-val { font-size: clamp(24px, 7vw, 30px); }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-save.por-numero #lx-bst-save-lbl { font-size: 10.5px; }
+html.lx.lx-palco #rp .lx-booster.v2 .lx-bst-pix { font-size: 11px; white-space: nowrap; }
