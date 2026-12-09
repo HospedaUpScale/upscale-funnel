@@ -58,6 +58,13 @@ if (preg_match('#^/g/([a-z0-9-]+)/?$#i', $uri, $matches)) {
     return;
 }
 
+// 3.46 Relatório do cliente + fatura com Pix (/r/{token})
+if (preg_match('#^/r/([A-Za-z0-9_-]+)/?$#', $uri, $matches)) {
+    $_GET['report_token'] = $matches[1];
+    require __DIR__ . '/report.php';
+    return;
+}
+
 // 3.5 Rota pública de Oferta de Raspadinha (/o/{slug})
 if (preg_match('#^/o/([a-z0-9-]+)/?$#i', $uri, $matches)) {
     $_GET['offer_slug'] = $matches[1];
