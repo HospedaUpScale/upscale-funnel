@@ -71,6 +71,8 @@ if ($campaignId <= 0) {
     JsonResponse::success(['workspace_id' => $targetWsId, 'campaigns' => [], 'campaign_id' => null, 'room' => null, 'server_time' => LiveRoom::now()]);
 }
 $campaign = CampaignPage::campaign($pdo, $targetWsId, $campaignId);
+// Campanha de outro cliente na URL (ex.: trocou de cliente no topo): cai na primeira deste cliente.
+if (!$campaign && $campaigns && $request->method() === 'GET') { $campaignId = (int)$campaigns[0]['id']; $campaign = CampaignPage::campaign($pdo, $targetWsId, $campaignId); }
 if (!$campaign) JsonResponse::error('Campanha não encontrada neste cliente.', 404);
 
 $room = LiveRoom::forCampaign($pdo, $targetWsId, $campaignId, true);

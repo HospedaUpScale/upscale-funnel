@@ -114,9 +114,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .v2-main { width: 100%; max-width: 1280px; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
 @media (max-width: 900px) {
   .v2 { flex-direction: column; }
-  .v2-side { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; gap: 8px; }
-  .v2-sec h6, .v2-user { display: none; }
-  .v2-sec { flex-direction: row; flex-wrap: wrap; }
+  .v2-side { width: 100%; height: auto; position: sticky; top: 0; z-index: 6; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 8px 10px; overflow-x: auto; scrollbar-width: none; }
+  .v2-side::-webkit-scrollbar { display: none; }
+  .v2-sec h6, .v2-user, .v2-side > div:not(.v2-sec):not(.v2-brand) { display: none; }
+  .v2-brand { padding: 0 6px 0 2px; flex: none; }
+  .v2-brand img { height: 18px; }
+  .v2-sec { flex-direction: row; flex-wrap: nowrap; flex: none; }
+  .v2-nav { white-space: nowrap; height: 34px; padding: 0 10px; }
+  .v2-top { top: 50px; }
   .v2-search { width: auto; flex: 1; }
   .v2-crumb { display: none; }
   .v2-main { padding: 16px; }
