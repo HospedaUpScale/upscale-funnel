@@ -59,14 +59,14 @@ $scope = function (array $auth) use ($wsRepo, $pdo, $hasAccess): array {
 
 $clients = $scope($auth);
 
-$period = (string)($request->get('period') ?? '7d');
-if (!isset(Benchmark::PERIODS[$period])) $period = '7d';
+$P = \App\Support\Period::resolve(['period' => $request->get('period'), 'month' => $request->get('month'), 'from' => $request->get('from'), 'to' => $request->get('to')], '7d');
+$period = $P['key'];
 $metric = (string)($request->get('metric') ?? 'faturamento');
 if (!isset(Benchmark::METRICS[$metric])) $metric = 'faturamento';
 $porte = (string)($request->get('porte') ?? '');
 $porte = isset(Benchmark::TIERS[$porte]) ? $porte : null;
 
-$r = Benchmark::ranges($period);
+$r = Benchmark::ranges($period, null, $P['from'], $P['to']);
 $hit = false;
 // Fonte: métricas já somadas da frente 2 (metrics_daily) quando o cron já rodou; senão o livro de vendas com cache de 5 min.
 $data = Benchmark::loadFromMetrics($pdo, array_keys($clients), $r['load_from'], $r['to']);
@@ -79,6 +79,7 @@ $result = Benchmark::build($clients, $data, $r, $metric, $porte);
 
 JsonResponse::success($result + [
     'period'       => $period,
+    'period_label' => $P['label'],
     'periods'      => array_keys(Benchmark::PERIODS),
     'metrics'      => Benchmark::METRICS,
     'tier_labels'  => Benchmark::TIERS,

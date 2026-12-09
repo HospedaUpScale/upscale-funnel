@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>/* Painel antigo descontinuado: tudo vai para o painel novo. Acesso técnico só com ?ui=antigo. */
+(function(){try{if(/[?&]ui=antigo\b/.test(location.search))return;var h=location.hash||'';location.replace(/^#definir-senha=/.test(h)?'/hub/v2/login.html'+h:(localStorage.getItem('upscale_admin_token')?'/hub/v2/':'/hub/v2/login.html'));}catch(e){location.replace('/hub/v2/login.html');}})();</script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>upScale — Painel Administrativo</title>

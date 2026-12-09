@@ -66,6 +66,7 @@ try {
                 'workspace_id' => $wsFilter,
                 'severity' => (string)($request->get('severity') ?? ''),
                 'period' => (string)($request->get('period') ?? ''),
+                'since' => ($eb = (function ($r) { $k = (string)($r->get('period') ?? ''); if (!in_array($k, ['month', 'custom'], true)) return [null, null]; $P = \App\Support\Period::resolve(['period' => $k, 'month' => $r->get('month'), 'from' => $r->get('from'), 'to' => $r->get('to')]); return \App\Billing\SalesLedger::utcBounds($P['from'], $P['to']); })($request))[0], 'until' => $eb[1],
                 'q' => trim((string)($request->get('q') ?? '')),
             ]);
             // Clientes para o filtro.

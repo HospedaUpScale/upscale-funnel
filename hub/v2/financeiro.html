@@ -77,13 +77,14 @@
   <div class="page-head">
     <div>
       <h1>Financeiro</h1>
-      <div class="fi-month"><button type="button" id="m-prev" aria-label="Mês anterior">&#8249;</button><span id="m-label">&nbsp;</span><button type="button" id="m-next" aria-label="Próximo mês">&#8250;</button></div>
+      <p>Faturas, repasses e custos de <span id="m-label">&nbsp;</span></p>
     </div>
     <div class="actions" id="head-actions" hidden>
       <button class="btn" type="button" id="btn-cost">Lançar custo</button>
       <button class="btn pri" type="button" id="btn-cycle">Gerar faturas do ciclo</button>
     </div>
   </div>
+  <div class="pf-bar" id="fi-filter"></div>
 
   <section class="card kpis" id="kpis">
     <div class="kpi"><div class="lbl">A receber</div><div class="skel" style="height:30px;margin-top:10px;width:70%"></div></div>
@@ -126,7 +127,7 @@ v2.ready(async function () {
   'use strict';
   var API = '/api/admin/v2/financeiro.php';
   var esc = v2.esc, brl = function (v) { return v2.brl(v, true); };
-  var S = { month: new URLSearchParams(location.search).get('month') || '', tab: 'faturas', status: '', q: '', page: 1, base: null };
+  var S = { month: new URLSearchParams(location.search).get('month') || '', client: 0, tab: 'faturas', status: '', q: '', page: 1, base: null };
   var STATUS_ST = { open: '', sent: 'info', viewed: 'info', paid: 'ok', overdue: 'bad', cancelled: '', refunded: 'att' };
   var FILTERS = [['', 'Todas'], ['open', 'Rascunho'], ['sent', 'Enviadas'], ['viewed', 'Vistas'], ['overdue', 'Vencidas'], ['paid', 'Pagas'], ['cancelled', 'Canceladas']];
 
@@ -142,7 +143,7 @@ v2.ready(async function () {
   // ── Topo: KPIs, gráfico, repasses e Pix ──
   async function loadOverview() {
     var d;
-    try { d = await v2.api(API + '?view=overview' + (S.month ? '&month=' + S.month : '')); }
+    try { d = await v2.api(API + '?view=overview' + (S.month ? '&month=' + S.month : '') + (S.client ? '&workspace_id=' + S.client : '')); }
     catch (e) { q('#kpis').innerHTML = '<div class="kpi">' + emptyBox('Não foi possível carregar o financeiro', e.message) + '</div>'; throw e; }
     S.base = d; var o = d.overview; S.month = o.month;
     q('#m-label').textContent = o.month_label;
@@ -199,7 +200,7 @@ v2.ready(async function () {
   async function listInvoices() {
     var box = q('#fi-list'); if (!box) return;
     box.innerHTML = '<div class="card-b" style="padding-top:16px"><div class="skel" style="height:40px;margin-bottom:8px"></div><div class="skel" style="height:40px"></div></div>';
-    var d = await v2.api(API + '?view=invoices&page=' + S.page + '&status=' + encodeURIComponent(S.status) + '&q=' + encodeURIComponent(S.q));
+    var d = await v2.api(API + '?view=invoices&page=' + S.page + '&status=' + encodeURIComponent(S.status) + '&q=' + encodeURIComponent(S.q) + (S.client ? '&workspace_id=' + S.client : ''));
     if (!d.rows.length) {
       box.innerHTML = emptyBox(S.q || S.status ? 'Nenhuma fatura com esse filtro' : 'Nenhuma fatura ainda', S.q || S.status ? 'Tente outro filtro ou busca.' : 'Use "Gerar faturas do ciclo" para cobrar os períodos fechados.');
       return;
@@ -448,9 +449,9 @@ v2.ready(async function () {
   q('#btn-cycle').addEventListener('click', cycleModal);
   q('#btn-cost').addEventListener('click', costModal);
   q('#btn-pix').addEventListener('click', pixModal);
-  q('#m-prev').addEventListener('click', function () { S.month = shiftMonth(S.month, -1); refreshMonth(); });
-  q('#m-next').addEventListener('click', function () { S.month = shiftMonth(S.month, 1); refreshMonth(); });
-  function refreshMonth() { var u = new URL(location.href); u.searchParams.set('month', S.month); history.replaceState(null, '', u); loadOverview().catch(fail); if (S.tab === 'lancamentos') renderTab(); }
+  S.f = v2.filter(q('#fi-filter'), { presets: [], def: 'month', custom: false, clients: true, onChange: function (f) { S.month = f.month; S.client = f.client; refreshMonth(); } });
+  S.month = S.f.month; S.client = S.f.client;
+  function refreshMonth() { loadOverview().catch(fail); renderTab(); }
 
   try { await loadOverview(); } catch (e) { return; }
   renderTab();

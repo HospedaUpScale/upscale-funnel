@@ -94,7 +94,10 @@ try {
         $view = (string)($request->get('view') ?? 'overview');
         switch ($view) {
             case 'overview':
-                $o = FinanceOverview::overview($pdo, (string)($request->get('month') ?? ''), null, $scope);
+                $fc = (int)($request->get('workspace_id') ?? 0);
+                $oScope = ($fc && ($scope === null || in_array($fc, $scope, true))) ? [$fc] : $scope;
+                $o = FinanceOverview::overview($pdo, (string)($request->get('month') ?? ''), null, $oScope);
+                if ($fc && $oScope === [$fc]) { $o['client_filter'] = $fc; if (isset($o['kpis'])) { $o['kpis']['costs'] = null; $o['kpis']['result'] = null; } }
                 if (!$isSuper) {
                     // Gestor de contas: só o que é dos clientes dele.
                     $o['kpis']['payouts'] = null; $o['kpis']['costs'] = null; $o['kpis']['result'] = null;

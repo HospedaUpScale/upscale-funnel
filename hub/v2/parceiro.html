@@ -76,7 +76,7 @@
   document.getElementById('pt-out').onclick = function () {
     v2.api('/api/admin/logout.php', { method: 'POST' }).catch(function () {}).then(function () {
       try { localStorage.removeItem('upscale_admin_token'); } catch (e) {}
-      location.href = '/hub/';
+      location.href = '/hub/v2/login.html';
     });
   };
 })();

@@ -35,6 +35,7 @@ class AlertStore
             . ($resolved ? "a.status = 'resolvido'" : "a.status <> 'resolvido'");
         if (!empty($f['severity']) && in_array($f['severity'], Rule::SEVERITIES, true)) { $sql .= ' AND a.severity = ?'; $args[] = $f['severity']; }
         if (!empty($f['workspace_id'])) { $sql .= ' AND a.workspace_id = ?'; $args[] = (int)$f['workspace_id']; }
+        if (!empty($f['since']) && !empty($f['until'])) { $sql .= ' AND a.last_seen_at >= ? AND a.last_seen_at < ?'; $args[] = $f['since']; $args[] = $f['until']; }
         $sql .= self::scopeSql($scope, $args);
         $sql .= $resolved
             ? ' ORDER BY a.resolved_at DESC, a.id DESC'

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · upScale</title>
+<link rel="icon" href="/hub/upscale-blue-192.png">
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  body { min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(420px, 560px); background: var(--surf); }
+  .lg-art { position: relative; overflow: hidden; background: #030B26; color: #fff; padding: 48px 56px; display: flex; flex-direction: column; }
+  .lg-art::before { content: ''; position: absolute; inset: -20% -10% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(2,41,196,.75), rgba(2,41,196,0) 68%); }
+  .lg-art::after { content: ''; position: absolute; left: -15%; bottom: -35%; width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(159,232,112,.16), rgba(159,232,112,0) 65%); }
+  .lg-art > * { position: relative; z-index: 1; }
+  .lg-art img { height: 28px; align-self: flex-start; }
+  .lg-claim { margin-top: auto; max-width: 520px; }
+  .lg-claim h2 { margin: 0; font-family: var(--f-display); font-size: clamp(30px, 3.2vw, 46px); line-height: 1.08; letter-spacing: -0.025em; font-weight: 700; }
+  .lg-claim h2 em { font-style: normal; color: var(--accent); }
+  .lg-claim p { margin: 16px 0 0; color: #B3BFDC; font-size: 15px; line-height: 1.6; max-width: 440px; }
+  .lg-stats { display: flex; gap: 36px; margin-top: 40px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.12); }
+  .lg-stats b { display: block; font-family: var(--f-num); font-size: 22px; font-weight: 600; }
+  .lg-stats span { font-size: 12.5px; color: #8494BD; }
+  .lg-form { display: flex; flex-direction: column; justify-content: center; padding: 48px clamp(28px, 5vw, 72px); }
+  .lg-form h1 { margin: 0; font-family: var(--f-display); font-size: 30px; letter-spacing: -0.02em; }
+  .lg-form > p { margin: 6px 0 28px; color: var(--ink-3); }
+  .lg-form form { display: flex; flex-direction: column; gap: 16px; }
+  .lg-form .seg { align-self: stretch; display: flex; }
+  .lg-form .seg button { flex: 1; height: 36px; }
+  .lg-form .field input { height: 46px; font-size: 14.5px; }
+  .lg-pass { position: relative; }
+  .lg-pass button { position: absolute; right: 6px; bottom: 7px; height: 32px; padding: 0 10px; border: 0; background: none; color: var(--ink-3); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .lg-err { display: none; padding: 10px 12px; border-radius: var(--r-in); background: var(--neg-soft); color: var(--neg); font-size: 13px; font-weight: 500; }
+  .lg-err.on { display: block; }
+  .lg-ok { background: var(--pos-soft); color: var(--pos); }
+  .lg-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .lg-row label { display: flex; gap: 8px; align-items: center; color: var(--ink-2); }
+  .lg-row a, .lg-link { color: var(--brand-text); font-weight: 600; cursor: pointer; background: none; border: 0; padding: 0; font-size: 13px; }
+  .lg-form .btn.pri { height: 48px; font-size: 15px; margin-top: 4px; }
+  .lg-foot { margin-top: 32px; font-size: 12px; color: var(--ink-3); }
+  .lg-theme { position: fixed; top: 18px; right: 18px; }
+  @media (max-width: 900px) { body { grid-template-columns: 1fr; } .lg-art { padding: 28px 24px 32px; min-height: 0; } .lg-claim { margin-top: 32px; } .lg-claim h2 { font-size: 28px; } .lg-stats { display: none; } }
+</style>
+</head>
+<body data-layout="bare">
+<aside class="lg-art">
+  <img src="/hub/v2/img/logo-upscale-white.svg" alt="upScale">
+  <div class="lg-claim">
+    <h2>Cada comprador da rifa,<br><em>uma venda a mais.</em></h2>
+    <p>Funil de vendas, live e páginas de oferta dos seus clientes num só lugar, com o faturamento acompanhado em tempo real.</p>
+    <div class="lg-stats"><div><b>Pix</b><span>confirmado na hora</span></div><div><b>6</b><span>celulares conferidos</span></div><div><b>24h</b><span>de alertas no ar</span></div></div>
+  </div>
+</aside>
+<main class="lg-form">
+  <button class="icon-btn lg-theme" type="button" id="lg-theme" aria-label="Trocar tema"></button>
+  <div id="lg-login">
+    <h1>Entrar</h1>
+    <p id="lg-sub">Acesse o painel da sua operação.</p>
+    <form id="lg-f" novalidate>
+      <div class="seg" role="tablist" aria-label="Tipo de acesso"><button type="button" class="on" data-t="master" aria-selected="true">Agência</button><button type="button" data-t="client" aria-selected="false">Cliente</button></div>
+      <div class="lg-err" id="lg-err" role="alert"></div>
+      <label class="field">E-mail ou usuário<input id="lg-u" type="text" autocomplete="username" placeholder="voce@empresa.com" required></label>
+      <label class="field lg-pass">Senha<input id="lg-p" type="password" autocomplete="current-password" placeholder="Sua senha" required><button type="button" id="lg-eye">Mostrar</button></label>
+      <div class="lg-row"><label><input type="checkbox" checked> Manter conectado</label><button type="button" class="lg-link" id="lg-forgot">Esqueci a senha</button></div>
+      <button class="btn pri" type="submit" id="lg-go">Entrar</button>
+    </form>
+  </div>
+  <div id="lg-pw" hidden>
+    <h1 id="lg-pw-t">Recuperar senha</h1>
+    <p id="lg-pw-s">Mandamos um link para você criar uma senha nova.</p>
+    <form id="lg-pf" novalidate style="display:flex;flex-direction:column;gap:16px">
+      <div class="lg-err" id="lg-pw-msg" role="status"></div>
+      <label class="field" id="lg-pw-email">E-mail da conta<input id="lg-pe" type="email" autocomplete="email" placeholder="voce@empresa.com"></label>
+      <label class="field" id="lg-pw-new" hidden>Nova senha<input id="lg-pn" type="password" autocomplete="new-password" placeholder="Pelo menos 8 caracteres"></label>
+      <button class="btn pri" type="submit" id="lg-pw-go">Enviar link</button>
+      <button class="lg-link" type="button" id="lg-back" style="align-self:center">Voltar para o login</button>
+    </form>
+  </div>
+  <div class="lg-foot">upScale · funil de vendas para rifas</div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'upscale_v2_theme', dark = false;
+  try { var sv = localStorage.getItem(KEY); dark = sv ? sv === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) {}
+  function theme() { document.documentElement.classList.toggle('dark', dark); $('lg-theme').innerHTML = dark ? '☀' : '☾'; }
+  theme(); $('lg-theme').onclick = function () { dark = !dark; try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (e) {} theme(); };
+
+  var q = new URLSearchParams(location.search);
+  var next = q.get('next') || '';
+  if (!/^\/hub\/v2\/[a-z0-9_-]*(\.html)?$/i.test(next)) next = '/hub/v2/';
+
+  function post(url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { status: 'error', message: 'Resposta inválida do servidor (' + r.status + ').' }; }); });
+  }
+  function err(el, msg, ok) { el.textContent = msg || ''; el.classList.toggle('on', !!msg); el.classList.toggle('lg-ok', !!ok); }
+
+  // Já logado? segue direto.
+  try { if (localStorage.getItem('upscale_admin_token') && !location.hash) {
+    fetch('/api/admin/auth-status.php', { headers: { Authorization: 'Bearer ' + localStorage.getItem('upscale_admin_token') } }).then(function (r) { if (r.ok) location.replace(next); });
+  } } catch (e) {}
+
+  var type = 'master';
+  document.querySelector('.seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; type = b.dataset.t;
+    this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+    $('lg-sub').textContent = type === 'client' ? 'Acesso do cliente: use o e-mail e a senha que a agência enviou.' : 'Acesse o painel da sua operação.';
+  });
+  $('lg-eye').onclick = function () { var p = $('lg-p'); p.type = p.type === 'password' ? 'text' : 'password'; this.textContent = p.type === 'password' ? 'Mostrar' : 'Ocultar'; };
+  $('lg-f').addEventListener('submit', function (e) {
+    e.preventDefault(); var u = $('lg-u').value.trim(), p = $('lg-p').value, b = $('lg-go');
+    if (!u || !p) { err($('lg-err'), 'Preencha o e-mail e a senha.'); return; }
+    b.disabled = true; b.textContent = 'Entrando…'; err($('lg-err'), '');
+    post('/api/admin/login.php', { type: type, username: u, password: p }).then(function (d) {
+      if (d.status === 'success' && d.token) {
+        localStorage.setItem('upscale_admin_token', d.token);
+        localStorage.setItem('upscale_login_type', d.login_type || type);
+        if (d.user) localStorage.setItem('upscale_user', JSON.stringify(d.user));
+        var to = d.redirect && /^\/hub\/v2\//.test(d.redirect) ? d.redirect : next;
+        location.replace(to); return;
+      }
+      err($('lg-err'), d.message || 'E-mail ou senha incorretos.'); b.disabled = false; b.textContent = 'Entrar';
+    }).catch(function () { err($('lg-err'), 'Sem conexão com o servidor. Tente de novo.'); b.disabled = false; b.textContent = 'Entrar'; });
+  });
+
+  // Recuperar / definir senha (o link do e-mail chega com #definir-senha=TOKEN).
+  var pwToken = '';
+  function pwView(redeem) {
+    $('lg-login').hidden = true; $('lg-pw').hidden = false; err($('lg-pw-msg'), '');
+    $('lg-pw-t').textContent = redeem ? 'Criar nova senha' : 'Recuperar senha';
+    $('lg-pw-s').textContent = redeem ? 'Escolha a senha que você vai usar para entrar.' : 'Mandamos um link para você criar uma senha nova.';
+    $('lg-pw-email').hidden = redeem; $('lg-pw-new').hidden = !redeem; $('lg-pw-go').textContent = redeem ? 'Salvar senha' : 'Enviar link';
+    $('lg-pe').value = $('lg-u').value; (redeem ? $('lg-pn') : $('lg-pe')).focus();
+  }
+  $('lg-forgot').onclick = function () { pwToken = ''; pwView(false); };
+  $('lg-back').onclick = function () { $('lg-pw').hidden = true; $('lg-login').hidden = false; };
+  $('lg-pf').addEventListener('submit', function (e) {
+    e.preventDefault(); var b = $('lg-pw-go'); b.disabled = true;
+    var body = pwToken ? { action: 'redeem', token: pwToken, password: $('lg-pn').value } : { action: 'request', email: $('lg-pe').value };
+    post('/api/admin/password.php', body).then(function (d) {
+      b.disabled = false; err($('lg-pw-msg'), d.message || 'Pronto.', d.status === 'success');
+      if (pwToken && d.status === 'success') { pwToken = ''; setTimeout(function () { $('lg-back').click(); }, 1400); }
+    }).catch(function () { b.disabled = false; err($('lg-pw-msg'), 'Não foi possível concluir. Tente novamente.'); });
+  });
+  var m = /^#definir-senha=([a-f0-9]{64})$/.exec(location.hash);
+  if (m) { pwToken = m[1]; history.replaceState(null, '', location.pathname + location.search); pwView(true); }
+})();
+</script>
+</body>
+</html>

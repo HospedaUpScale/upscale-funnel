@@ -63,9 +63,7 @@
   </div>
 
   <div class="rk-bar">
-    <div class="seg" id="rk-period" role="group" aria-label="Período">
-      <button type="button" data-v="today">Hoje</button><button type="button" data-v="7d">7 dias</button><button type="button" data-v="30d">30 dias</button>
-    </div>
+    <div id="rk-period"></div>
     <div class="seg" id="rk-metric" role="group" aria-label="Métrica">
       <button type="button" data-v="faturamento">Faturamento</button><button type="button" data-v="aceite">Aceite</button><button type="button" data-v="receita_por_comprador">Receita por comprador</button><button type="button" data-v="crescimento">Crescimento</button>
     </div>
@@ -112,13 +110,14 @@ v2.ready(function () {
   var $ = function (id) { return document.getElementById(id); };
   var q = new URLSearchParams(location.search);
   var st = {
-    period: ['today', '7d', '30d'].indexOf(q.get('period')) >= 0 ? q.get('period') : '7d',
+    period: '7d',
     metric: ['faturamento', 'aceite', 'receita_por_comprador', 'crescimento'].indexOf(q.get('metric')) >= 0 ? q.get('metric') : 'faturamento',
     porte: ['pequeno', 'medio', 'grande'].indexOf(q.get('porte')) >= 0 ? q.get('porte') : '',
     find: ''
   };
   var data = null, reqId = 0;
-  var PERIOD = { today: 'hoje', '7d': 'nos últimos 7 dias', '30d': 'nos últimos 30 dias' };
+  var PT = { today: 'hoje', '7d': 'nos últimos 7 dias', '30d': 'nos últimos 30 dias', '90d': 'nos últimos 90 dias' };
+  var PERIOD = new Proxy(PT, { get: function (t, k) { return t[k] || v2.ptxt(k, (data && data.period_label) || 'período'); } });
   var TIER = { pequeno: 'Pequeno', medio: 'Médio', grande: 'Grande' };
 
   function fmt(v, m) {
@@ -180,12 +179,12 @@ v2.ready(function () {
 
   function load() {
     var u = new URL(location.href);
-    u.searchParams.set('period', st.period); u.searchParams.set('metric', st.metric);
+    u.searchParams.set('metric', st.metric);
     if (st.porte) u.searchParams.set('porte', st.porte); else u.searchParams.delete('porte');
     history.replaceState(null, '', u.toString());
     skeleton();
     var my = ++reqId;
-    v2.api('/api/admin/v2/ranking.php?period=' + st.period + '&metric=' + st.metric + (st.porte ? '&porte=' + st.porte : '')).then(function (d) {
+    v2.api('/api/admin/v2/ranking.php?metric=' + st.metric + st.f.query() + (st.porte ? '&porte=' + st.porte : '')).then(function (d) {
       if (my !== reqId) return;
       data = d; render();
     }).catch(function (e) {
@@ -304,8 +303,10 @@ v2.ready(function () {
   $('rk-find').addEventListener('input', function () { st.find = this.value; renderTable(); });
   $('rk-csv').addEventListener('click', csv);
 
-  bindSeg('rk-period', 'period'); bindSeg('rk-metric', 'metric'); bindSeg('rk-porte', 'porte');
-  paintSeg('rk-period', st.period); paintSeg('rk-metric', st.metric); paintSeg('rk-porte', st.porte);
+  st.f = v2.filter($('rk-period'), { presets: ['today', '7d', '30d', '90d'], def: '7d', onChange: function (f) { st.period = f.period; load(); } });
+  st.period = st.f.period;
+  bindSeg('rk-metric', 'metric'); bindSeg('rk-porte', 'porte');
+  paintSeg('rk-metric', st.metric); paintSeg('rk-porte', st.porte);
   load();
 });
 </script>

@@ -237,3 +237,75 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Telas grandes (monitores 2K/4K): o conteúdo cresce e fica centralizado, sem sobrar faixa vazia à direita */
 @media (min-width: 1920px) { .v2-main { max-width: 1840px; padding: 32px 48px; } }
 @media (min-width: 2400px) { .v2-main { max-width: 2080px; } html { font-size: 17px; } }
+
+/* ── Faixa do cliente (camada Workspace) ───────────────────── */
+.ws-band { border-bottom: 1px solid var(--line); background: var(--surf); }
+.ws-band-in { max-width: 1600px; margin: 0 auto; padding: 16px 32px 0; display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 1920px) { .ws-band-in { max-width: 1840px; padding: 18px 48px 0; } }
+@media (min-width: 2400px) { .ws-band-in { max-width: 2080px; } }
+.ws-id { display: flex; align-items: center; gap: 14px; }
+.ws-av { width: 44px; height: 44px; flex: none; border-radius: 12px; display: grid; place-items: center; font-family: var(--f-display); font-size: 16px; font-weight: 700; letter-spacing: .02em; color: #fff; background: linear-gradient(135deg, #0229C4 0%, #05153F 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+.ws-av.sm { width: 30px; height: 30px; border-radius: 9px; font-size: 11.5px; }
+.ws-meta { position: relative; min-width: 0; }
+.ws-switch { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 6px 2px 0; margin: 0; font-family: var(--f-display); font-size: 20px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); cursor: pointer; border-radius: 8px; }
+.ws-switch svg { width: 18px; height: 18px; color: var(--ink-3); }
+.ws-switch:hover svg { color: var(--ink); }
+.ws-sub { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); margin-top: 1px; }
+.ws-sub i { width: 3px; height: 3px; border-radius: 50%; background: var(--line); }
+.ws-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-bottom: -1px; }
+.ws-tabs a { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; border-bottom: 2px solid transparent; color: var(--ink-3); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.ws-tabs a svg { width: 16px; height: 16px; }
+.ws-tabs a:hover { color: var(--ink); text-decoration: none; }
+.ws-tabs a.on { color: var(--ink); border-bottom-color: var(--brand); }
+.ws-tabs a.on svg { color: var(--brand-text); }
+.ws-tabs .ws-file { margin-left: auto; font-weight: 500; }
+.ws-tabs .ws-file svg { width: 14px; height: 14px; }
+.ws-pop, .pf-pop { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: 320px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surf); box-shadow: 0 18px 48px -12px rgba(5,21,63,.28); }
+html.dark .ws-pop, html.dark .pf-pop { box-shadow: 0 18px 48px -12px rgba(0,0,0,.6); }
+.ws-pop .input, .pf-pop > .input { width: 100%; height: 36px; margin-bottom: 6px; }
+.ws-opts { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.ws-opts button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+.ws-opts button:hover { background: var(--surf-2); }
+.ws-opts button.on { background: var(--brand-soft); }
+.ws-opts b { display: block; font-size: 13.5px; font-weight: 600; }
+.ws-opts small { display: block; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 900px) { .ws-band-in { padding: 12px 16px 0; } .ws-av { width: 38px; height: 38px; } .ws-switch { font-size: 17px; } .ws-tabs .ws-file { display: none; } }
+
+/* ── Filtro padrão de período e cliente ────────────────────── */
+.pf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pf-wrap { position: relative; }
+.pf-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surf); color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.pf-btn:hover { background: var(--surf-2); color: var(--ink); }
+.pf-btn svg { width: 15px; height: 15px; flex: none; }
+.pf-btn .chev { width: 14px; height: 14px; color: var(--ink-3); }
+.pf-btn.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-text); }
+.pf-btn.on .chev { color: currentColor; }
+.pf-seg button { height: 30px; }
+.pf-pop { width: 280px; }
+.pf-wrap:last-child .pf-pop { left: auto; right: 0; }
+.pf-yh { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 8px; }
+.pf-yh b { font-size: 15px; }
+.icon-btn.sm { width: 30px; height: 30px; font-size: 18px; line-height: 1; }
+.icon-btn[disabled] { opacity: .35; pointer-events: none; }
+.pf-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.pf-months button { height: 38px; border: 0; border-radius: 10px; background: none; color: var(--ink); font-size: 13px; font-weight: 600; text-transform: capitalize; cursor: pointer; }
+.pf-months button:hover { background: var(--surf-2); }
+.pf-months button.on { background: var(--brand); color: #fff; }
+.pf-months button[disabled] { color: var(--ink-3); opacity: .45; pointer-events: none; }
+.pf-cust { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pf-cust input { height: 38px; padding: 0 8px; }
+.pf-ft { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@media (max-width: 760px) { .pf-pop, .ws-pop { position: fixed; left: 12px !important; right: 12px !important; top: auto; bottom: 12px; width: auto; } .pf-seg { width: 100%; } .pf-seg button { flex: 1; } }
+.v2-main > div:empty { display: none; }
+@media (max-width: 760px) {
+  .v2-top { padding: 0 12px; gap: 8px; }
+  .v2-search kbd { display: none; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { border-right: 0; border-bottom: 1px solid var(--line-2); padding: 14px 16px; }
+  .kpi:nth-child(odd) { border-right: 1px solid var(--line-2); }
+  .kpi .val { font-size: 22px; }
+  .kpi.hero { border-radius: var(--r-card) 0 0 0; }
+  .page-head h1 { font-size: 24px; }
+  .pf-bar { gap: 8px; }
+}

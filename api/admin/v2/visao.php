@@ -55,21 +55,24 @@ foreach ($wsRepo->all() as $w) {
 $ids = array_keys($clients);
 $showAgency = $hasAccess ? $accessClass::can($auth, 'finance.read') : true;
 
-// Período.
-$period = (string)($request->get('period') ?? 'today');
-if (!in_array($period, ['today', '7d', '30d'], true)) $period = 'today';
+// Período (filtro padrão: hoje, 7d, 30d, 90d, mês ou datas livres) e cliente (?client=).
+$P = \App\Support\Period::resolve(['period' => $request->get('period'), 'month' => $request->get('month'), 'from' => $request->get('from'), 'to' => $request->get('to')], 'today');
+$period = $P['key'];
+$clientFilter = (int)($request->get('client') ?? 0);
+if ($clientFilter && isset($clients[$clientFilter])) { $clients = [$clientFilter => $clients[$clientFilter]]; $ids = [$clientFilter]; }
 $tz = new DateTimeZone(SalesLedger::TZ);
 $now = new DateTimeImmutable('now', $tz);
 $today = $now->format('Y-m-d');
 $hour = (int)$now->format('G');
 $day = fn(int $offset) => (new DateTimeImmutable($today))->modify(($offset >= 0 ? '+' : '') . $offset . ' days')->format('Y-m-d');
-$n = $period === '30d' ? 30 : ($period === '7d' ? 7 : 1);
-$from = $day(-($n - 1));
-$cmpFrom = $day(-(2 * $n - 1));
-$cmpTo = $day(-$n);
-$baseDays = $period === 'today' ? 7 : ($period === '7d' ? 28 : 30);
-$baseFrom = $day(-($n - 1) - $baseDays);
-$baseTo = $day(-$n);
+$n = $P['days'];
+$from = $P['from'];
+$end = $P['to'];                 // último dia do período (hoje nos atalhos)
+$endsToday = $P['ends_today'];
+[$cmpFrom, $cmpTo] = \App\Support\Period::previous($P);
+$baseDays = $period === 'today' ? 7 : max(28, min($n, 90));
+$baseTo = $cmpTo;
+$baseFrom = (new DateTimeImmutable($from))->modify('-' . $baseDays . ' days')->format('Y-m-d');
 $sparkFrom = $day(-14);   // minigráficos: 14 dias completos, até ontem (hoje ainda está pela metade)
 $sparkTo = $day(-1);
 
@@ -96,7 +99,7 @@ $sumRows = function (array $rows): array {
     return Metrics::finish($s);
 };
 
-$curDays = $portfolioDays($from, $today);
+$curDays = $portfolioDays($from, $end);
 $cur = $sumRows($curDays);
 $spark = $portfolioDays($sparkFrom, $sparkTo);
 
@@ -136,8 +139,8 @@ if ($period === 'today') {
 } else {
     $prevDays = $portfolioDays($cmpFrom, $cmpTo);
     // Hoje ainda está pela metade: o último dia do período anterior entra só até esta mesma hora.
-    $prevSameHour = $ids ? Metrics::hoursUntil($pdo, $ids, $cmpTo, $cmpTo, $hour) : [];
-    $prev = $sumRows(array_merge(array_slice($prevDays, 0, -1), array_values($prevSameHour)));
+    $prevSameHour = ($ids && $endsToday) ? Metrics::hoursUntil($pdo, $ids, $cmpTo, $cmpTo, $hour) : [];
+    $prev = $endsToday ? $sumRows(array_merge(array_slice($prevDays, 0, -1), array_values($prevSameHour))) : $sumRows($prevDays);
     $cumulDays = function (array $days): array {
         $acc = 0.0; $out = [];
         foreach ($days as $d) { $acc += $d['pages_revenue']; $out[] = round($acc, 2); }
@@ -149,13 +152,13 @@ if ($period === 'today') {
         'labels'         => array_map(fn($d) => implode('/', array_reverse(explode('-', substr($d['day'], 5)))), $curDays),
         'current'        => $cumulDays($curDays),
         'previous'       => $cumulDays($prevDays),
-        'current_label'  => $n === 7 ? 'Últimos 7 dias' : 'Últimos 30 dias',
-        'previous_label' => $n === 7 ? '7 dias anteriores' : '30 dias anteriores',
+        'current_label'  => $P['label'],
+        'previous_label' => 'Período anterior',
         'previous_total' => $prev['pages_revenue'],
     ];
     $selling = 0;
     foreach ($daily as $ws => $days) {
-        $s = Metrics::sum($days, $from, $today);
+        $s = Metrics::sum($days, $from, $end);
         if (isset($clients[$ws]) && ($s['pix_paid'] > 0 || $s['raffle_sales'] > 0)) $selling++;
     }
     $baseline = [];
@@ -170,12 +173,12 @@ $rows = [];
 $critical = [];
 foreach ($clients as $id => $c) {
     $days = $daily[$id] ?? [];
-    $s = Metrics::sum($days, $from, $today);
+    $s = Metrics::sum($days, $from, $end);
     $baseTotal = (float)($baseline[$id]['pages_revenue'] ?? 0);
     $baseAvg = $baseDays > 0 ? $baseTotal / $baseDays : 0.0;   // média por dia (ou até esta hora, em "hoje")
     // Esperado no período: dias completos pela média diária + hoje só até esta hora.
     $expected = $period === 'today' ? $baseAvg
-        : $baseAvg * ($n - 1) + (float)($todayBase[$id]['pages_revenue'] ?? 0) / 7;
+        : ($endsToday ? $baseAvg * ($n - 1) + (float)($todayBase[$id]['pages_revenue'] ?? 0) / 7 : $baseAvg * $n);
     $variation = $expected > 0 ? round(($s['pages_revenue'] - $expected) / $expected * 100, 1) : null;
     $reasons = [];
     $health = 'ok';
@@ -241,11 +244,13 @@ $kpi = fn(string $f) => [
 
 JsonResponse::success([
     'period'       => $period,
+    'period_label' => $P['label'],
+    'client'       => $clientFilter ?: null,
     'from'         => $from,
-    'to'           => $today,
+    'to'           => $end,
     'now'          => $now->format('Y-m-d H:i'),
     'hour'         => $hour,
-    'compare_label'=> $period === 'today' ? 'vs ontem até esta hora' : ($n === 7 ? 'vs 7 dias anteriores' : 'vs 30 dias anteriores'), // mesmo trecho do dia no último dia
+    'compare_label'=> $period === 'today' ? 'vs ontem até esta hora' : 'vs ' . $n . ' dias anteriores', // mesmo trecho do dia no último dia
     'updated'      => ['at' => $run['ok_at'] ?? null, 'minutes_ago' => $system['minutes_ago'] ?? null],
     'has_data'     => (bool)$run,
     'show_agency'  => $showAgency,

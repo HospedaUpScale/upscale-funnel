@@ -169,12 +169,6 @@
     .fn-skel-gap { height: 40px; }
     .fn-skel-col { width: 100%; height: 160px; }
     .page-head .actions { margin-left: 0; width: 100%; }
-    /* Topo da camada Workspace no celular (seletor de cliente + busca não cabem em 390 px). Pedido para o shell no relatório. */
-    .v2-top { padding: 0 12px; gap: 8px; }
-    .v2-top .v2-crumb, .v2-top .v2-ws .muted, .v2-top .v2-search kbd { display: none; }
-    .v2-top .v2-ws { flex: 1; min-width: 0; }
-    .v2-top .v2-ws select { min-width: 0 !important; width: 100%; }
-    .v2-top .v2-search { flex: none; width: 36px; padding: 0 9px; font-size: 0; margin-left: 0; }
     .fn-camp { min-width: 0; max-width: none; flex: 1 1 100%; }
   }
 </style>
@@ -201,9 +195,7 @@
     <div class="card-h fn-bar">
       <h2>Caminho do comprador</h2>
       <span class="grow"></span>
-      <div class="seg" id="fn-period" role="tablist" aria-label="Período">
-        <button type="button" data-p="hoje">Hoje</button><button type="button" data-p="7d" class="on">7 dias</button><button type="button" data-p="30d">30 dias</button>
-      </div>
+      <div id="fn-period"></div>
       <button class="btn sm" type="button" id="fn-rules" disabled>Regras do funil</button>
       <button class="btn sm" type="button" id="fn-hist" disabled>Histórico</button>
     </div>
@@ -231,7 +223,6 @@
   var money = function (v) { return v2.brl(v, true); };
   var q = new URLSearchParams(location.search);
   S.campaign = +q.get('campaign') || 0;
-  if (['hoje', '7d', '30d'].indexOf(q.get('period')) >= 0) S.period = q.get('period');
 
   function offer(id) { var l = (S.d && S.d.offers) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function used() { var ids = []; S.def.steps.forEach(function (s) { [s.upsell, s.downsell, s.ab.upsell && s.ab.upsell.offer_id, s.ab.downsell && s.ab.downsell.offer_id].forEach(function (i) { if (i) ids.push(i); }); }); return ids; }
@@ -392,7 +383,7 @@
     }
     if ($('fn-abend')) $('fn-abend').onclick = function () { s.ab[sel.role] = null; S.sel.v = 'a'; changed(); };
     if ($('fn-win')) $('fn-win').onclick = function () {
-      flush().then(function () { return v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'use_winner', step: sel.step, role: sel.role, period: S.period } }); })
+      flush().then(function () { return v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'use_winner', step: sel.step, role: sel.role, period: S.period, month: S.f.month, from: S.f.from, to: S.f.to } }); })
         .then(function (r) { v2.toast(r.message); S.sel.v = 'a'; return load(); }).catch(function (e) { v2.toast(e.message); });
     };
   }
@@ -433,7 +424,7 @@
 
   /* ───── Carregar ───── */
   function load() {
-    var u = API + '?ws=' + S.ws + '&period=' + S.period + (S.campaign ? '&campaign=' + S.campaign : '');
+    var u = API + '?ws=' + S.ws + S.f.query() + (S.campaign ? '&campaign=' + S.campaign : '');
     return v2.api(u).then(function (d) {
       if (!d.campaign) {
         $('fn-sub').textContent = 'Este cliente ainda não tem campanha';
@@ -442,7 +433,7 @@
         return;
       }
       S.d = d; S.def = JSON.parse(JSON.stringify(d.definition)); S.dirty = false; S.campaign = d.campaign.id;
-      var url = new URL(location.href); url.searchParams.set('ws', S.ws); url.searchParams.set('campaign', S.campaign); url.searchParams.set('period', S.period); history.replaceState(null, '', url);
+      var url = new URL(location.href); url.searchParams.set('ws', S.ws); url.searchParams.set('campaign', S.campaign); history.replaceState(null, '', url);
       render();
     }).catch(function (e) {
       $('fn-canvas').innerHTML = '<div class="empty" style="width:100%"><b>Não foi possível carregar o funil</b>' + esc(e.message) + '</div>';
@@ -506,15 +497,11 @@
 
   v2.ready(async function () {
     S.ws = await v2.ws();
-    document.querySelectorAll('#fn-period button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === S.period); });
+    S.f = v2.filter($('fn-period'), { presets: ['hoje', '7d', '30d', '90d'], def: '7d', onChange: function (f) { S.period = f.period; flush().then(load); } });
+    S.period = S.f.period;
     await load();
 
     $('fn-camp').onchange = function () { S.campaign = +this.value; closeDrawer(); load(); };
-    $('fn-period').onclick = function (e) {
-      var b = e.target.closest('[data-p]'); if (!b) return;
-      S.period = b.dataset.p; this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      flush().then(load);
-    };
     $('fn-on').onclick = function () {
       var on = this.getAttribute('aria-checked') !== 'true', btn = this; btn.disabled = true;
       v2.api(API, { method: 'POST', body: { ws: S.ws, campaign: S.campaign, action: 'toggle', is_active: on } })

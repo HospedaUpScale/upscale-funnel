@@ -52,6 +52,13 @@
   .tl-i .t { font-size: 13px; font-weight: 600; }
   .tl-i .x { font-size: 13px; color: var(--ink-2); margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
   .tl-i .w { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+  .tl-g { display: block; }
+  .tl-g summary { display: flex; gap: 12px; cursor: pointer; list-style: none; }
+  .tl-g summary::-webkit-details-marker { display: none; }
+  .tl-n { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; margin-left: 4px; border-radius: 999px; background: var(--chip); color: var(--ink-2); font-size: 11px; font-weight: 700; vertical-align: 1px; }
+  .tl-sub { margin: 8px 0 2px 40px; border-left: 2px solid var(--line-2); padding-left: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .tl-sub div { display: flex; gap: 10px; justify-content: space-between; font-size: 12.5px; color: var(--ink-2); }
+  .tl-sub small { color: var(--ink-3); white-space: nowrap; }
   .qn { padding: 0 20px 18px; display: flex; flex-direction: column; gap: 10px; }
   .qn textarea { min-height: 76px; resize: vertical; }
   .qn .row2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -76,6 +83,7 @@
 <main class="v2-main" id="page">
   <div id="cf-top"><div class="cf-head"><div class="cf-av skel"></div><div style="flex:1"><div class="skel" style="width:220px;height:26px"></div><div class="skel" style="width:320px;margin-top:10px"></div></div></div></div>
   <div id="cf-banner"></div>
+  <div class="pf-bar" id="cf-filter"></div>
   <section class="card kpis" id="cf-kpis">
     <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
     <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
@@ -84,10 +92,10 @@
   </section>
   <div class="row">
     <div class="grow" style="display:flex;flex-direction:column;gap:20px">
-      <section class="card"><div class="card-h"><h2>Vendas dos últimos 14 dias</h2><span class="more muted" id="cf-src" style="font-weight:500;font-size:12px"></span></div>
-        <div class="legend"><span><i></i>Vendas das páginas</span><span><i class="a"></i>Média diária das 3 semanas anteriores</span></div>
+      <section class="card"><div class="card-h"><h2 id="cf-chart-t">Vendas por dia</h2><span class="more muted" id="cf-src" style="font-weight:500;font-size:12px"></span></div>
+        <div class="legend"><span><i></i>Vendas das páginas</span><span><i class="a"></i>Média diária do período anterior</span></div>
         <div class="chart" id="cf-chart"><div class="skel" style="height:200px"></div></div></section>
-      <section class="card"><div class="card-h"><h2>Funil de hoje</h2></div><div class="fn" id="cf-funnel"><div class="skel" style="height:120px"></div></div></section>
+      <section class="card"><div class="card-h"><h2 id="cf-fn-t">Funil do período</h2></div><div class="fn" id="cf-funnel"><div class="skel" style="height:120px"></div></div></section>
       <section class="card"><div class="card-h"><h2>Linha do tempo</h2></div>
         <div class="qn"><textarea class="input" id="cf-note" placeholder="Nota rápida: o que aconteceu, o que foi combinado…" aria-label="Nota rápida" style="height:auto;padding:10px 12px"></textarea>
           <div class="row2"><label class="ck"><input type="checkbox" id="cf-contact"> Foi um contato com o cliente</label><button class="btn sm pri" type="button" id="cf-save-note">Salvar nota</button></div></div>
@@ -163,7 +171,7 @@ v2.ready(function (me) {
 
   function chart(c) {
     var el = document.getElementById('cf-chart'), days = c.days;
-    if (!days.some(function (x) { return x.value > 0; }) && !c.average) { el.innerHTML = '<div class="empty"><b>Sem vendas nos últimos 14 dias</b>Quando as páginas venderem, o gráfico aparece aqui.</div>'; return; }
+    if (!days.some(function (x) { return x.value > 0; }) && !c.average) { el.innerHTML = '<div class="empty"><b>Sem vendas ' + esc(c.txt || 'no período') + '</b>Quando as páginas venderem, o gráfico aparece aqui.</div>'; return; }
     var W = 700, H = 200, L = 46, B = 22, T = 8, n = days.length;
     var max = Math.max.apply(null, days.map(function (x) { return x.value; }).concat([c.average * 1.15, 1]));
     var step = (W - L) / n, bw = Math.max(6, step * 0.62), y = function (v) { return T + (H - T - B) * (1 - v / max); };
@@ -171,7 +179,7 @@ v2.ready(function (me) {
     [0, 0.5, 1].forEach(function (f) { var v = max * f; g += '<line class="grid" x1="' + L + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 3) + '" text-anchor="end">' + esc(v2.brl(v)) + '</text>'; });
     var bars = days.map(function (x, i) {
       var h = Math.max(x.value > 0 ? 2 : 0, H - B - y(x.value)), cx = L + step * i + (step - bw) / 2, last = i === n - 1;
-      var lbl = (i % 2 === (n - 1) % 2) ? '<text x="' + (cx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + x.day.slice(8, 10) + '/' + x.day.slice(5, 7) + '</text>' : '';
+      var lbl = (i % Math.max(1, Math.ceil(n / 14)) === (n - 1) % Math.max(1, Math.ceil(n / 14))) ? '<text x="' + (cx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + (x.label || (x.day.slice(8, 10) + '/' + x.day.slice(5, 7))) + '</text>' : '';
       return '<rect class="bar' + (last ? ' today' : '') + '" x="' + cx.toFixed(1) + '" y="' + (H - B - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3"><title>' + x.day.slice(8, 10) + '/' + x.day.slice(5, 7) + ': ' + v2.brl(x.value, true) + '</title></rect>' + lbl;
     }).join('');
     var avg = c.average > 0 ? '<line class="avg" x1="' + L + '" x2="' + W + '" y1="' + y(c.average) + '" y2="' + y(c.average) + '"><title>Média: ' + v2.brl(c.average, true) + ' por dia</title></line>' : '';
@@ -181,10 +189,10 @@ v2.ready(function (me) {
   function funnel(f) {
     var el = document.getElementById('cf-funnel');
     var top = Math.max.apply(null, f.map(function (s) { return s.value || 0; }).concat([1]));
-    if (!f.some(function (s) { return s.value; })) { el.innerHTML = '<div class="empty" style="padding:20px"><b>Ainda sem movimento hoje</b>Visitas, Pix e vendas do dia aparecem aqui.</div>'; return; }
+    if (!f.some(function (s) { return s.value; })) { el.innerHTML = '<div class="empty" style="padding:20px"><b>Sem movimento ' + esc(arguments[1] || 'no período') + '</b>Visitas, Pix e vendas do dia aparecem aqui.</div>'; return; }
     el.innerHTML = f.map(function (s, i) {
       var prev = i ? f[i - 1].value : null;
-      var rate = s.value !== null && prev ? ' <small>' + v2.pct(s.value / prev * 100, 0) + ' da etapa anterior</small>' : (s.value === null ? ' <small>sem medição</small>' : '');
+      var rate = s.value !== null && prev && s.value <= prev ? ' <small>' + v2.pct(s.value / prev * 100, 0) + ' da etapa anterior</small>' : (s.value === null ? ' <small>sem medição</small>' : '');
       return '<div class="fn-row"><div>' + esc(s.label) + rate + '</div><div class="fn-tr"><i style="width:' + (s.value ? Math.max(1, s.value / top * 100) : 0) + '%"></i></div><div class="num">' + (s.value === null ? '—' : v2.int(s.value)) + '</div></div>';
     }).join('');
   }
@@ -202,13 +210,24 @@ v2.ready(function (me) {
   function timeline(items) {
     var el = document.getElementById('cf-tl');
     if (!items.length) { el.innerHTML = '<div class="empty" style="padding:20px"><b>Nada por aqui ainda</b>Notas, tarefas, edições de página e alertas aparecem nesta linha do tempo.</div>'; return; }
-    var all = items; items = TL_ALL ? all : all.slice(0, 10);
-    el.innerHTML = items.map(function (i) {
-      return '<div class="tl-i ' + esc(i.type) + '"><span class="tl-dot">' + ic(i.type) + '</span><div style="min-width:0"><div class="t">' + esc(i.title) + '</div>' + (i.text ? '<div class="x">' + esc(i.text) + '</div>' : '') +
+    // Agrupa eventos seguidos do mesmo tipo e título (ex.: 12 "Página alterada" no mesmo dia) num item só.
+    var grouped = [];
+    items.forEach(function (i) {
+      var g = grouped[grouped.length - 1];
+      if (g && g.type === i.type && g.title === i.title && i.type !== 'note' && String(g.items[0].at).slice(0, 10) === String(i.at).slice(0, 10)) g.items.push(i);
+      else grouped.push({ type: i.type, title: i.title, items: [i] });
+    });
+    var all = grouped; var shown = TL_ALL ? all : all.slice(0, 8);
+    el.innerHTML = shown.map(function (g, gi) {
+      var i = g.items[0], n = g.items.length;
+      if (n === 1) return '<div class="tl-i ' + esc(i.type) + '"><span class="tl-dot">' + ic(i.type) + '</span><div style="min-width:0"><div class="t">' + esc(i.title) + '</div>' + (i.text ? '<div class="x">' + esc(i.text) + '</div>' : '') +
         '<div class="w">' + when(i.at) + (i.who ? ' · ' + esc(i.who) : '') + '</div></div></div>';
-    }).join('') + (all.length > items.length ? '<div style="padding-top:10px"><button class="btn sm" type="button" id="cf-tl-more">Mostrar mais ' + (all.length - items.length) + '</button></div>' : '');
+      return '<details class="tl-i tl-g ' + esc(i.type) + '"><summary><span class="tl-dot">' + ic(i.type) + '</span><div style="min-width:0;flex:1"><div class="t">' + esc(i.title) + ' <span class="tl-n">' + n + '×</span></div>' +
+        '<div class="x">' + esc((i.text || '').split('\n')[0]) + (n > 1 ? ' <span class="muted">e mais ' + (n - 1) + '</span>' : '') + '</div><div class="w">' + when(g.items[n - 1].at) + ' a ' + when(i.at) + (i.who ? ' · ' + esc(i.who) : '') + '</div></div></summary>' +
+        '<div class="tl-sub">' + g.items.map(function (x) { return '<div><span>' + esc(x.text || x.title) + '</span><small>' + when(x.at) + '</small></div>'; }).join('') + '</div></details>';
+    }).join('') + (all.length > shown.length ? '<div style="padding-top:10px"><button class="btn sm" type="button" id="cf-tl-more">Mostrar mais ' + (all.length - shown.length) + '</button></div>' : '');
     var mb = document.getElementById('cf-tl-more');
-    if (mb) mb.onclick = function () { TL_ALL = true; timeline(all); };
+    if (mb) mb.onclick = function () { TL_ALL = true; timeline(items); };
   }
 
   function info(d) {
@@ -274,17 +293,43 @@ v2.ready(function (me) {
     catch (e) { v2.toast(e.message); } finally { btn.disabled = false; }
   };
 
+
+  /* Desempenho no período escolhido (mesma conta da Visão geral, só deste cliente). */
+  var F = null;
+  function perf() {
+    var k = document.getElementById('cf-kpis');
+    k.style.opacity = '.55';
+    return v2.api('/api/admin/v2/visao.php?client=' + ID + F.query()).then(function (d) {
+      k.style.opacity = '';
+      var r = (d.clients || [])[0] || {}, rev = d.kpis && d.kpis.pages_revenue || {}, lbl = d.period_label || '', txt = v2.ptxt(d.period, lbl);
+      var dl = rev.previous || rev.value ? '<span class="delta ' + (rev.delta >= 0 ? 'up' : 'down') + '">' + v2.signed(rev.delta) + '</span> ' + esc(d.compare_label || '') : 'Sem venda no período anterior';
+      k.innerHTML =
+        '<div class="kpi hero"><div class="lbl">Vendas das páginas · ' + esc(lbl) + '</div><div class="val">' + v2.brl(r.revenue || 0) + '</div><div class="sub">' + dl + '</div></div>' +
+        '<div class="kpi"><div class="lbl">Pix pago</div><div class="val">' + v2.int(r.pix_paid || 0) + '</div><div class="sub">' + (r.pix_generated ? v2.pct(r.pix_rate || 0) + ' de ' + v2.int(r.pix_generated) + ' gerados' : 'Nenhum Pix gerado') + '</div></div>' +
+        '<div class="kpi"><div class="lbl">Aceite das ofertas</div><div class="val">' + v2.pct(r.accept_rate || 0) + '</div><div class="sub">' + v2.int(r.offer_views || 0) + ' visitas nas páginas</div></div>' +
+        '<div class="kpi"><div class="lbl">Vendas da rifa</div><div class="val">' + v2.brl(r.raffle_revenue || 0) + '</div><div class="sub">' + v2.int(r.raffle_sales || 0) + ' compras</div></div>' +
+        (d.show_agency && r.agency_revenue != null ? '<div class="kpi"><div class="lbl">Receita da agência</div><div class="val">' + v2.brl(r.agency_revenue) + '</div><div class="sub">comissão no período</div></div>' : '');
+      var c = d.chart || { labels: [], current: [] }, cur = c.current || [], days = [];
+      for (var i = 0; i < cur.length; i++) days.push({ day: '', label: c.labels[i], value: Math.max(0, +(cur[i] - (i ? cur[i - 1] : 0)).toFixed(2)) });
+      var nPrev = (c.previous || []).length || days.length || 1;
+      document.getElementById('cf-chart-t').textContent = d.period === 'today' ? 'Vendas por hora · hoje' : 'Vendas por dia · ' + lbl;
+      chart({ days: days, average: c.previous_total ? c.previous_total / nPrev : 0, txt: txt });
+      document.getElementById('cf-fn-t').textContent = 'Funil · ' + lbl;
+      funnel([{ label: 'Compras da rifa', value: r.raffle_sales || 0 }, { label: 'Visitas nas ofertas', value: r.offer_views || 0 }, { label: 'Pix gerados', value: r.pix_generated || 0 }, { label: 'Pix pagos', value: r.pix_paid || 0 }], txt);
+    }).catch(function (e) { k.style.opacity = ''; v2.toast('Não foi possível carregar o período: ' + e.message); });
+  }
   async function load() {
     try {
       D = await v2.api('/api/admin/v2/clientes.php?action=detail&id=' + ID);
-      top(D); banner(D.banner); kpis(D); chart(D.chart); funnel(D.funnel); tasks(D.tasks); timeline(D.timeline); info(D); healthCard(D.health);
+      top(D); banner(D.banner); tasks(D.tasks); timeline(D.timeline); info(D); healthCard(D.health);
       document.getElementById('cf-src').textContent = D.source === 'metrics' ? 'Números atualizados a cada 5 min' : 'Números ao vivo';
     } catch (e) {
       document.getElementById('page').innerHTML = '<div class="card empty"><b>' + (e.status === 403 ? 'Você não tem acesso a este cliente' : e.status === 404 ? 'Cliente não encontrado' : 'Não foi possível carregar o cliente') + '</b>' + esc(e.message) +
         '<div style="margin-top:12px"><a class="btn sm" href="/hub/v2/clientes.html">Voltar para clientes</a></div></div>';
     }
   }
-  load();
+  F = v2.filter(document.getElementById('cf-filter'), { presets: ['today', '7d', '30d', '90d'], def: '7d', onChange: perf });
+  load(); perf();
 });
 </script>
 </body>

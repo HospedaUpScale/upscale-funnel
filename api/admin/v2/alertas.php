@@ -102,6 +102,7 @@ try {
                 'status'       => (string)($request->get('status') ?? 'abertos'),
                 'severity'     => (string)($request->get('severity') ?? ''),
                 'workspace_id' => $ws,
+                'since' => ($ab = (function ($r) { $k = (string)($r->get('period') ?? ''); if (!in_array($k, ['month', 'custom'], true)) return [null, null]; $P = \App\Support\Period::resolve(['period' => $k, 'month' => $r->get('month'), 'from' => $r->get('from'), 'to' => $r->get('to')]); return \App\Billing\SalesLedger::utcBounds($P['from'], $P['to']); })($request))[0], 'until' => $ab[1],
                 'limit'        => (int)($request->get('limit') ?? 200),
                 'offset'       => (int)($request->get('offset') ?? 0),
             ], $scope),

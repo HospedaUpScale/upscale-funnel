@@ -78,16 +78,13 @@
       <p class="vg-head-meta"><span id="vg-date">&nbsp;</span><span class="vg-live" id="vg-updated" hidden></span></p>
     </div>
     <div class="actions">
-      <div class="seg" role="tablist" aria-label="Período" id="vg-period">
-        <button type="button" data-p="today" role="tab">Hoje</button>
-        <button type="button" data-p="7d" role="tab">7 dias</button>
-        <button type="button" data-p="30d" role="tab">30 dias</button>
-      </div>
-      <a class="btn pri" id="vg-new" href="/hub/?novo=workspace" hidden>
+      <a class="btn pri" id="vg-new" href="#novo-cliente" hidden>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo cliente
       </a>
     </div>
   </div>
+
+  <div class="pf-bar" id="vg-filter"></div>
 
   <div id="vg-banner"></div>
 
@@ -131,10 +128,10 @@
   'use strict';
   var esc = v2.esc;
   var state = { period: 'today', tab: 'top', data: null, me: null, loading: false, alerts: undefined };
-  var PERIOD_TXT = { today: 'hoje', '7d': 'nos últimos 7 dias', '30d': 'nos últimos 30 dias' };
+  var PT = { today: 'hoje', '7d': 'nos últimos 7 dias', '30d': 'nos últimos 30 dias', '90d': 'nos últimos 90 dias' };
+  var PERIOD_TXT = new Proxy(PT, { get: function (t, k) { return t[k] || v2.ptxt(k, (state.data && state.data.period_label) || 'período'); } });
   var $ = function (id) { return document.getElementById(id); };
 
-  try { var qp = new URLSearchParams(location.search).get('period'); if (PERIOD_TXT[qp]) state.period = qp; } catch (e) {}
 
   /* ── utilitários de gráfico ─────────────────────────────── */
   function niceMax(v) {
@@ -377,7 +374,7 @@
     if (state.loading) return;
     state.loading = true;
     if (!quiet) skeleton();
-    Promise.all([v2.api('/api/admin/v2/visao.php?period=' + state.period), loadAlerts()]).then(function (r) {
+    Promise.all([v2.api('/api/admin/v2/visao.php?x=1' + state.f.query()), loadAlerts()]).then(function (r) {
       state.data = r[0]; render();
     }).catch(function (e) {
       if (!quiet) {
@@ -387,20 +384,12 @@
     }).then(function () { state.loading = false; });
   }
 
-  function paintPeriod() {
-    document.querySelectorAll('#vg-period button').forEach(function (b) { var on = b.dataset.p === state.period; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  }
 
   v2.ready(function (me) {
     state.me = me;
-    if ((me.role || 'super_admin') === 'super_admin') $('vg-new').hidden = false;
-    paintPeriod();
-    $('vg-period').addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b || b.dataset.p === state.period) return;
-      state.period = b.dataset.p; paintPeriod();
-      try { var u = new URL(location.href); u.searchParams.set('period', state.period); history.replaceState(null, '', u); } catch (x) {}
-      load(false);
-    });
+    if ((me.role || 'super_admin') === 'super_admin') { $('vg-new').hidden = false; $('vg-new').onclick = function (e) { e.preventDefault(); v2.newClient(); }; }
+    state.f = v2.filter($('vg-filter'), { presets: ['today', '7d', '30d', '90d'], def: 'today', clients: true, onChange: function (f) { state.period = f.period; load(false); } });
+    state.period = state.f.period;
     $('vg-tabs').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       state.tab = b.dataset.t;
