@@ -287,7 +287,7 @@
     max-height: 48px; max-width: 180px; object-fit: contain;
   }
 
-  /* Subtítulo da Campanha (Kit Bobzão Bitruck + Ford F250) */
+  /* Subtítulo da Campanha */
   .campaign-eyebrow {
     font-family: var(--font-body);
     font-size: 11.5px;
@@ -792,8 +792,19 @@
   .decline-offer[hidden] {display:none;}
   .decline-offer:hover,.decline-offer:focus-visible {opacity:1;}
 </style>
+<style>html[data-mecanica] #view-scratch { display: none !important; }</style>
 </head>
 <body>
+<script>
+  // Oferta sem raspadinha (acesso direto ou roleta): esconde a raspadinha antes do primeiro desenho da tela,
+  // para ela não piscar antes do vídeo enquanto o resto da página carrega.
+  (function () {
+    try {
+      var d = window.__INITIAL_OFFER_DATA__, m = d && d.theme && d.theme.mechanic;
+      if (m === 'direct' || m === 'wheel') document.documentElement.setAttribute('data-mecanica', m);
+    } catch (e) {}
+  })();
+</script>
 
 <div class="bg-glows">
   <div class="bg-glow-top"></div>
@@ -821,7 +832,7 @@
   </div>
 
   <!-- Subtítulo da Campanha -->
-  <p class="campaign-eyebrow" id="campaign-eyebrow">KIT BOBZÃO BITRUCK + FORD F250</p>
+  <p class="campaign-eyebrow" id="campaign-eyebrow">&nbsp;</p>
 
   <!-- Stepper 3 Etapas -->
   <div class="stepper" id="stepper">
@@ -975,7 +986,7 @@
     <div class="offer-card">
       <p class="offer-section-label">SUA CONDIÇÃO ESPECIAL</p>
       <h2 class="offer-main-title" id="offer-title">Ative seu Booster</h2>
-      <p class="offer-desc" id="offer-subtitle">Kit Bobzão Bitruck + Ford F250 Azul Metálico</p>
+      <p class="offer-desc" id="offer-subtitle"></p>
       <div class="offer-price-line">
         <span class="offer-anchor" id="offer-anchor"></span>
         <span class="offer-price-prefix">Por apenas</span>
@@ -1117,7 +1128,7 @@
   })();
   var CONFIG = {
     title: 'Booster 200X Ouro',
-    subtitle: 'Kit Bobzão Bitruck + Ford F250',
+    subtitle: '',
     price: 90.00,
     quotaCount: 200,
     ctaLabel: 'ATIVAR MEU BOOSTER 200X',
@@ -2049,6 +2060,10 @@
     if (theme.cta_label) {
       CONFIG.ctaLabel = theme.cta_label;
       $('cta-label').textContent = theme.cta_label.replace(/\{preco\}/gi, moeda(parseFloat(d && d.price !== undefined ? d.price : CONFIG.price) || 0).replace(',00', ''));
+    } else if (d && d.title) {
+      // Sem texto de botão salvo: usa o nome da própria oferta (nunca o "200X" do modelo).
+      CONFIG.ctaLabel = 'ATIVAR MEU ' + String(d.title).toUpperCase();
+      $('cta-label').textContent = CONFIG.ctaLabel;
     }
     if (theme.cta_subtext) $('cta-subtext').textContent = theme.cta_subtext;
     if (theme.scratch_threshold) CONFIG.threshold = (parseFloat(theme.scratch_threshold) || 22) / 100;
