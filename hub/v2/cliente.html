@@ -309,11 +309,12 @@ v2.ready(function (me) {
     v2.modal({ title: 'Conectar FastSoft Brasil', ok: 'Conferir e salvar',
       body: '<p class="muted" style="margin:0 0 12px;font-size:13px">No painel da FastSoft do cliente: Configurações → Chave de API → gerar chave. Copie a chave secreta (ela só aparece uma vez) e cole aqui.</p>' +
         '<label class="field">Chave secreta<input name="sk" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…"></label>' +
+        '<label class="field" style="margin-top:12px">Endereço da API <small class="muted">(opcional — só se o banco usar um próprio)</small><input name="base" inputmode="url" spellcheck="false" placeholder="https://api.fastsoftbrasil.com" value="' + esc(g.base_url && g.base_url !== 'https://api.fastsoftbrasil.com' ? g.base_url : '') + '"></label>' +
         '<p class="muted" style="margin:10px 0 0;font-size:12px">Antes de salvar, o upScale confere a chave na FastSoft (só consulta, não cria cobrança).</p>',
       onOk: async function (m) {
         var sk = m.querySelector('[name=sk]').value.trim();
         if (!sk) { v2.toast('Cole a chave secreta.'); return false; }
-        try { await v2.api('/api/admin/v2/gateway.php', { method: 'POST', body: { workspace_id: ID, action: 'connect', provider: 'fastsoft', secret_key: sk } }); }
+        try { await v2.api('/api/admin/v2/gateway.php', { method: 'POST', body: { workspace_id: ID, action: 'connect', provider: 'fastsoft', secret_key: sk, base_url: m.querySelector('[name=base]').value.trim() } }); }
         catch (e) { v2.toast(e.message); return false; }
         v2.toast('FastSoft conectada.'); gwCard();
       } });
