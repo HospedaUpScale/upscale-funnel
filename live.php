@@ -242,7 +242,7 @@ body.mini .full{visibility:hidden}
   </div>
 
   <div id="ok" role="status"><div class="c"><div class="ck"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><b id="ok-t">Pagamento aprovado!</b><span>Seus números já estão concorrendo.</span></div></div>
-  <div class="end" id="end"><div class="box"><p style="font:800 22px var(--f-disp);margin:0 0 6px">A live terminou</p><p style="color:var(--soft);margin:0;font-weight:600">Obrigado por assistir! Seus números estão na sua conta da rifa.</p><?php if ($backUrl !== ''): ?><a href="<?= $e($backUrl) ?>" target="_top" rel="noopener">Ver meus números</a><?php endif; ?></div></div>
+  <div class="end" id="end"><div class="box"><p style="font:800 22px var(--f-disp);margin:0 0 6px" id="end-t">Tudo certo!</p><p style="color:var(--soft);margin:0;font-weight:600" id="end-x">Seus números estão na sua conta da rifa.</p><?php if ($backUrl !== ''): ?><a href="<?= $e($backUrl) ?>" target="_top" rel="noopener">Ver meus números</a><?php endif; ?></div></div>
 </div>
 <script>window.__LIVE__ = <?= json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script>
@@ -318,10 +318,16 @@ body.mini .full{visibility:hidden}
     st.setProperty('--on', (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#05153F' : '#FFFFFF');
   }
 
+  var viuAoVivo = false, voltando = false;
   function aplicarEstado(s) {
     if (!s) return;
     skew = (s.server_time || Date.now() / 1000) - Date.now() / 1000;
+    // "A live terminou" só para quem assistiu a live no ar; quem chegou com a live fora do ar volta para a rifa.
+    if (s.is_live) viuAoVivo = true;
+    $('end-t').textContent = viuAoVivo ? 'A live terminou' : 'Tudo certo!';
+    $('end-x').textContent = viuAoVivo ? 'Obrigado por assistir! Seus números estão na sua conta da rifa.' : 'Seus números estão na sua conta da rifa.';
     $('end').classList.toggle('on', !s.is_live);
+    if (!s.is_live && !viuAoVivo && !voltando) { var vb = document.querySelector('#end a[href]'); if (vb) { voltando = true; setTimeout(function () { try { window.top.location.href = vb.href; } catch (e) { location.href = vb.href; } }, 2500); } }
     if (typeof s.viewers === 'number') { $('viewers-pill').hidden = s.viewers < 2; $('viewers').textContent = int(s.viewers); }
     mostrarFeed(s.feed || []);
     var o = s.offer;
