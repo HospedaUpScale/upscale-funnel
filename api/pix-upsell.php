@@ -175,15 +175,22 @@ $splitDetails = [
 ];
 
 // 5. Create Pix Charge
-$gateway = new MockPixGateway($config['pix'] ?? []);
-$charge = $gateway->createCharge(
-    workspace: $workspace,
-    orderId: $order['id'],
-    amount: $price,
-    description: $offerTitle,
-    customerCpf: $customer['cpf'] ?? null,
-    customerName: $customer['name'] ?? null
-);
+// Gateway do cliente (FastSoft etc.); Pix simulado quando o Pix de teste está ligado ou não há gateway.
+$gateway = \App\Pix\GatewayFactory::forWorkspace($pdo, $config, $workspace);
+try {
+    $charge = $gateway->createCharge(
+        $workspace,
+        (int)$order['id'],
+        $price,
+        $offerTitle,
+        $customer['cpf'] ?? null,
+        $customer['name'] ?? null,
+        ['phone' => $customer['phone'] ?? null, 'email' => $customer['email'] ?? null, 'cpf' => $customer['cpf'] ?? null, 'name' => $customer['name'] ?? null]
+    );
+} catch (\App\Pix\GatewayException $e) {
+    try { \App\Errors\Recorder::recordError($pdo, $workspace->id, ['kind' => 'pix_error', 'step' => 'pix', 'message' => 'Gateway: ' . $e->getMessage()]); } catch (\Throwable $ignore) {}
+    JsonResponse::error('Não foi possível gerar o Pix agora. Tente de novo em instantes.', 502);
+}
 
 // 6. Record Transaction
 $txRepo = new TransactionRepository($pdo);
@@ -191,8 +198,7 @@ $transaction = $txRepo->create([
     'order_id'            => $order['id'],
     'type'                => 'upsell_order',
     'status'              => 'pending',
-    // Enquanto não houver gateway real integrado, toda cobrança sai do gateway de demonstração.
-    'gateway'             => $gateway instanceof MockPixGateway ? 'mock' : ($workspace->gatewayProvider ?: 'mock'),
+    'gateway'             => \App\Pix\GatewayFactory::name($gateway),
     'gateway_tx_id'       => $charge->gatewayTxId,
     'pix_copy_paste'      => $charge->copyPaste,
     'pix_qr_base64'       => $charge->qrBase64,
