@@ -298,19 +298,29 @@
           modal({ title: 'Cliente criado', body: '<p style="margin:0 0 12px"><b>' + esc(w.name || v('name')) + '</b> já está no painel.</p>' +
             (a && a.password ? '<div class="card" style="padding:14px;display:grid;gap:6px"><span class="muted" style="font-size:12px">Acesso do cliente (guarde agora, a senha não aparece de novo)</span><b class="num">' + esc(a.email) + '</b><code class="num" style="font-size:15px">' + esc(a.password) + '</code></div>' : a ? '<p class="muted" style="margin:0">Convite enviado para ' + esc(a.email) + '.</p>' : '') +
             '<p style="margin:14px 0 0"><a class="btn pri" href="/hub/v2/cliente.html?id=' + (w.id || '') + '">Abrir ficha do cliente</a></p>' });
-          meP = null; return true;
+          meP = null; try { sessionStorage.removeItem(ME_KEY); } catch (e) {} return true;
         });
       } });
     return m;
   }
 
-  var meP = null;
+  var meP = null, ME_KEY = 'upscale_v2_me';
+  function meShape(d) {
+    var ws = d.workspaces || d.accessible_workspaces || [];
+    return Object.assign({}, d, { role: d.role, name: d.user_name || d.name || (d.user && d.user.name) || 'Lucas', client_count: ws.filter ? ws.filter(function (w) { return w.type !== 'super_admin' && w.type !== 'partner_whitelabel'; }).length : 0, badges: d.badges || {} });
+  }
   function me() {
-    if (!meP) meP = api('/api/admin/auth-status.php').then(function (d) {
-      var ws = d.workspaces || d.accessible_workspaces || [];
-      return Object.assign({}, d, { role: d.role, name: d.user_name || d.name || (d.user && d.user.name) || 'Lucas', client_count: ws.filter ? ws.filter(function (w) { return w.type !== 'super_admin' && w.type !== 'partner_whitelabel'; }).length : 0, badges: d.badges || {} });
+    if (meP) return meP;
+    var fresh = api('/api/admin/auth-status.php').then(function (d) {
+      try { sessionStorage.setItem(ME_KEY, JSON.stringify({ t: String(token()).slice(-12), at: Date.now(), d: d })); } catch (e) {}
+      return meShape(d);
     });
-    return meP;
+    // Navegação entre telas: usa a sessão guardada (até 10 min) para montar o menu na hora; a resposta nova chega em segundo plano.
+    try {
+      var c = JSON.parse(sessionStorage.getItem(ME_KEY) || 'null');
+      if (c && c.t === String(token()).slice(-12) && Date.now() - c.at < 600000) { fresh.catch(function () { try { sessionStorage.removeItem(ME_KEY); } catch (e) {} }); meP = Promise.resolve(meShape(c.d)); return meP; }
+    } catch (e) {}
+    meP = fresh; return meP;
   }
   function ready(fn) {
     var go = function () {

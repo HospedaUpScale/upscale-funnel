@@ -6,7 +6,6 @@
    O tema é a classe .dark em <html> (shell.js cuida disso).
    Regra: telas novas usam SÓ as variáveis e classes daqui. Nada de cor solta.
    ════════════════════════════════════════════════════════════════════ */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=Urbanist:wght@600;700&display=swap');
 
 :root {
   --bg: #F4F6FB;          /* fundo da página */
