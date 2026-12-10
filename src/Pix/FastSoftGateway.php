@@ -136,8 +136,30 @@ class FastSoftGateway implements PixGatewayInterface
     /** Confere a chave: lista transações (não cria nada). */
     public function ping(): bool
     {
-        [$code] = $this->request('GET', '/api/user/transactions?limit=1');
-        return $code >= 200 && $code < 300;
+        return $this->probe()['ok'];
+    }
+
+    /**
+     * Teste da chave com o motivo: ok, código HTTP e a mensagem da API (sem dados sensíveis).
+     * @return array{ok:bool, code:int, message:string}
+     */
+    public function probe(): array
+    {
+        [$code, $raw] = $this->request('GET', '/api/user/transactions');
+        $data = json_decode($raw, true);
+        $msg = '';
+        if (is_array($data)) {
+            $m = $data['message'] ?? $data['error'] ?? $data['detail'] ?? '';
+            $msg = is_array($m) ? implode('; ', array_map('strval', $m)) : (string)$m;
+        } elseif (trim($raw) !== '') {
+            $msg = trim(strip_tags($raw));
+        }
+        return ['ok' => $code >= 200 && $code < 300, 'code' => $code, 'message' => mb_substr($msg, 0, 160)];
+    }
+
+    public function baseUrl(): string
+    {
+        return $this->baseUrl;
     }
 
     /** Valor pago, em reais, de uma transação da FastSoft. */

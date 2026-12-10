@@ -55,6 +55,7 @@ $state = function () use (&$ws, &$creds, $config, $pdo): array {
         'connected'    => $connected,
         'key_hint'     => $connected ? '…' . substr($key, -4) : null,
         'amount_unit'  => $creds['amount_unit'] ?? 'cents',
+        'base_url'     => $connected ? ($creds['base_url'] ?? FastSoftGateway::BASE_URL) : null,
         'postback_url' => $connected ? GatewayFactory::postbackUrl($config, $ws->id, $key) : null,
         'pix_test_on'  => \App\Support\PixTestMode::active($pdo, $ws->id),
         'providers'    => GatewayFactory::PROVIDERS,
@@ -90,14 +91,33 @@ if ($secret === '' || strlen($secret) < 10 || preg_match('/\s/', $secret)) {
 }
 $unit = in_array($input['amount_unit'] ?? 'cents', ['cents', 'reais'], true) ? $input['amount_unit'] ?? 'cents' : 'cents';
 
-try {
-    $ok = (new FastSoftGateway(['secret_key' => $secret, 'amount_unit' => $unit]))->ping();
-} catch (GatewayException $e) {
-    JsonResponse::error('A FastSoft não respondeu agora. Tente de novo em instantes.', 502);
+// Endereço da API: padrão da FastSoft; contas de parceiros (ex.: UnuPay) podem usar o próprio.
+$baseUrl = trim((string)($input['base_url'] ?? ''));
+if ($baseUrl !== '') {
+    $baseUrl = rtrim($baseUrl, '/');
+    $host = (string)parse_url($baseUrl, PHP_URL_HOST);
+    if (!preg_match('#^https://[^/\s]+$#', $baseUrl) || $host === '' || filter_var($host, FILTER_VALIDATE_IP)
+        || preg_match('/(^|\.)(localhost|internal|local)$/i', $host)) {
+        JsonResponse::error('Endereço da API inválido. Use só o domínio com https, ex.: https://api.fastsoftbrasil.com', 422);
+    }
 }
-if (!$ok) JsonResponse::error('A FastSoft recusou essa chave. Confira se copiou a chave secreta inteira.', 422);
+
+$probeCreds = ['secret_key' => $secret, 'amount_unit' => $unit] + ($baseUrl !== '' ? ['base_url' => $baseUrl] : []);
+try {
+    $probe = (new FastSoftGateway($probeCreds))->probe();
+} catch (GatewayException $e) {
+    JsonResponse::error('A API não respondeu (' . ($baseUrl ?: FastSoftGateway::BASE_URL) . '). Confira o endereço ou tente de novo.', 502);
+}
+if (!$probe['ok']) {
+    $why = in_array($probe['code'], [401, 403], true)
+        ? 'A API recusou essa chave (HTTP ' . $probe['code'] . '). Confira se é a chave secreta inteira e se ela é desta API.'
+        : 'A API respondeu HTTP ' . $probe['code'] . ' ao testar a chave.';
+    if ($probe['message'] !== '') $why .= ' Resposta: "' . $probe['message'] . '"';
+    JsonResponse::error($why, 422, ['api_status' => $probe['code'], 'api_url' => $baseUrl ?: FastSoftGateway::BASE_URL]);
+}
 
 $creds['secret_key'] = $secret;
 $creds['amount_unit'] = $unit;
+if ($baseUrl !== '') $creds['base_url'] = $baseUrl; else unset($creds['base_url']);
 $save($provider, $creds);
 JsonResponse::send(['status' => 'success', 'gateway' => $state()]);
