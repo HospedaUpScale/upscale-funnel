@@ -1,0 +1,202 @@
+<?php
+
+namespace Tests\Integration;
+
+use App\Pix\FastSoftGateway;
+use App\Pix\FastSoftSync;
+use App\Pix\GatewayException;
+use App\Pix\GatewayFactory;
+use App\Repositories\OrderRepository;
+use App\Repositories\TransactionRepository;
+use App\Tenancy\Workspace;
+use PDO;
+use Tests\TestCase;
+
+/**
+ * Gateway FastSoft Brasil: monta a cobrança no formato da API, lê o Pix da resposta,
+ * e só libera as cotas quando a própria FastSoft confirma o pagamento (uma vez só).
+ * A API é simulada por FastSoftGateway::$transport — nenhum teste fala com a FastSoft real.
+ */
+class FastSoftGatewayTest extends TestCase
+{
+    private static ?PDO $pdo = null;
+    private static int $wsId = 0;
+    /** @var array<string,array> transações "na FastSoft" */
+    private static array $remote = [];
+    private static array $calls = [];
+
+    protected function setUp(): void
+    {
+        self::$calls = [];
+        FastSoftGateway::$transport = function (string $method, string $url, array $headers, ?string $json) {
+            self::$calls[] = compact('method', 'url', 'headers', 'json');
+            $path = parse_url($url, PHP_URL_PATH);
+            if ($method === 'POST' && $path === '/api/user/transactions') {
+                $b = json_decode($json, true);
+                $id = 'fs_' . bin2hex(random_bytes(5));
+                self::$remote[$id] = ['id' => $id, 'status' => 'waiting_payment', 'amount' => $b['amount'],
+                    'pix' => ['qrcode' => '00020126580014br.gov.bcb.pix0136' . $id . '5204000053039865802BR6304ABCD', 'expirationDate' => date('c', time() + 86400)]];
+                return [200, json_encode(self::$remote[$id])];
+            }
+            if ($method === 'GET' && preg_match('#^/api/user/transactions/([\w-]+)$#', $path, $m)) {
+                return isset(self::$remote[$m[1]]) ? [200, json_encode(self::$remote[$m[1]])] : [404, '{"message":"not found"}'];
+            }
+            if ($method === 'GET' && $path === '/api/user/transactions') {
+                return str_contains(implode("\n", $headers), base64_encode('x:sk_live_valida_123')) ? [200, '{"data":[]}'] : [401, '{"message":"unauthorized"}'];
+            }
+            return [500, '{}'];
+        };
+        if (self::$pdo) return;
+
+        $root = realpath(__DIR__ . '/../..');
+        $db = sys_get_temp_dir() . '/upscale_fastsoft_' . getmypid() . '.sqlite';
+        @unlink($db);
+        $env = array_merge(getenv(), ['DB_DRIVER' => 'sqlite', 'DB_SQLITE_PATH' => $db]);
+        $proc = proc_open([PHP_BINARY, $root . '/scripts/migrate.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, $env);
+        stream_get_contents($pipes[1]); stream_get_contents($pipes[2]); proc_close($proc);
+        self::$pdo = new PDO('sqlite:' . $db);
+        self::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        self::$pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        self::$pdo->prepare("INSERT INTO workspaces (type, name, slug, api_token_hash, admin_token_hash, status, gateway_provider, gateway_credentials) VALUES ('merchant', 'FS', 'fs-test', 'a', 'b', 'active', 'fastsoft', ?)")
+            ->execute([json_encode(['secret_key' => 'sk_live_valida_123'])]);
+        self::$wsId = (int)self::$pdo->lastInsertId();
+        register_shutdown_function(fn() => @unlink($db));
+    }
+
+    protected function tearDown(): void
+    {
+        FastSoftGateway::$transport = null;
+    }
+
+    private function ws(): Workspace
+    {
+        $st = self::$pdo->prepare('SELECT * FROM workspaces WHERE id = ?');
+        $st->execute([self::$wsId]);
+        return Workspace::fromRow($st->fetch());
+    }
+
+    private function gateway(): FastSoftGateway
+    {
+        return new FastSoftGateway(['secret_key' => 'sk_live_valida_123'], ['postback_url' => 'https://x/api/webhook/fastsoft.php?ws=1&k=abc']);
+    }
+
+    /** Cria pedido + cobrança FastSoft pendente, como o pix-upsell.php faz. */
+    private function pendingCharge(float $amount = 10.0): array
+    {
+        $order = (new OrderRepository(self::$pdo))->create([
+            'workspace_id' => self::$wsId, 'status' => 'pending', 'external_order_id' => 'ext_' . bin2hex(random_bytes(4)),
+            'total_amount' => $amount, 'upsell_amount' => $amount,
+        ]);
+        $charge = $this->gateway()->createCharge($this->ws(), (int)$order['id'], $amount, 'Booster 110X', '123.456.789-09', 'Maria', ['phone' => '(62) 99999-0000']);
+        $tx = (new TransactionRepository(self::$pdo))->create([
+            'order_id' => $order['id'], 'type' => 'upsell_order', 'status' => 'pending', 'gateway' => 'fastsoft',
+            'gateway_tx_id' => $charge->gatewayTxId, 'pix_copy_paste' => $charge->copyPaste, 'pix_qr_base64' => $charge->qrBase64,
+            'amount' => $amount, 'expires_at' => $charge->expiresAt,
+        ]);
+        return ['order' => $order, 'tx' => (new TransactionRepository(self::$pdo))->find((int)$tx['id']), 'charge' => $charge];
+    }
+
+    public function testCreateChargeSendsCentsBasicAuthAndReturnsPix(): void
+    {
+        $r = $this->pendingCharge(10.0);
+        $call = self::$calls[0];
+        $body = json_decode($call['json'], true);
+        $this->assertEquals('https://api.fastsoftbrasil.com/api/user/transactions', $call['url']);
+        $this->assertTrue(in_array('Authorization: Basic ' . base64_encode('x:sk_live_valida_123'), $call['headers'], true));
+        $this->assertEquals(1000, $body['amount']);
+        $this->assertEquals('PIX', $body['paymentMethod']);
+        $this->assertEquals(['number' => '12345678909', 'type' => 'CPF'], $body['customer']['document']);
+        $this->assertEquals('62999990000', $body['customer']['phone']);
+        $this->assertEquals('https://x/api/webhook/fastsoft.php?ws=1&k=abc', $body['postbackUrl']);
+        $this->assertEquals((string)$r['order']['id'], $body['metadata']['upscale_order_id']);
+        $this->assertTrue(str_starts_with($r['charge']->copyPaste, '000201'));
+        $this->assertTrue(str_contains(base64_decode($r['charge']->qrBase64) ?: $r['charge']->qrBase64, '<svg') || str_contains($r['charge']->qrBase64, 'svg'));
+        $this->assertTrue(strtotime($r['charge']->expiresAt) <= time() + 15 * 60 + 2, 'Validade mostrada é a do upScale (15 min).');
+    }
+
+    public function testGatewayErrorBecomesGatewayException(): void
+    {
+        FastSoftGateway::$transport = fn() => [422, '{"message":"customer.document inválido"}'];
+        $thrown = null;
+        try { $this->gateway()->createCharge($this->ws(), 1, 10, 'X'); } catch (GatewayException $e) { $thrown = $e; }
+        $this->assertTrue($thrown !== null);
+        $this->assertTrue(str_contains($thrown->getMessage(), 'customer.document inválido'));
+    }
+
+    public function testStatusesAreNormalized(): void
+    {
+        foreach (['paid' => 'paid', 'AUTHORIZED' => 'paid', 'waiting_payment' => 'pending', 'processing' => 'pending',
+                  'refunded' => 'refunded', 'chargedback' => 'refunded', 'canceled' => 'expired', 'refused' => 'failed'] as $in => $out) {
+            $this->assertEquals($out, FastSoftGateway::normalize($in), "Status $in");
+        }
+    }
+
+    public function testSyncSettlesOnlyWhenFastSoftSaysPaidAndOnlyOnce(): void
+    {
+        $r = $this->pendingCharge(10.0);
+        $gw = $this->gateway();
+        // Ainda aguardando: nada muda.
+        $s = FastSoftSync::sync(self::$pdo, [], $gw, $r['tx'], 'fastsoft_webhook');
+        $this->assertEquals('pending', $s['status']);
+        $this->assertFalse($s['settled']);
+
+        self::$remote[$r['tx']['gateway_tx_id']]['status'] = 'paid';
+        $s1 = FastSoftSync::sync(self::$pdo, [], $gw, $r['tx'], 'fastsoft_webhook');
+        $s2 = FastSoftSync::sync(self::$pdo, [], $gw, $r['tx'], 'fastsoft_poll'); // mesma cobrança pelo polling, com o registro antigo
+        $this->assertTrue($s1['settled']);
+        $this->assertFalse($s2['settled']);
+        $tx = (new TransactionRepository(self::$pdo))->find((int)$r['tx']['id']);
+        $this->assertEquals('paid', $tx['status']);
+        $ev = self::$pdo->prepare("SELECT COUNT(*) FROM conversion_events WHERE order_id = ? AND event_name = 'pix_paid'");
+        $ev->execute([$r['order']['id']]);
+        $this->assertEquals(1, (int)$ev->fetchColumn(), 'Liquida uma vez só.');
+    }
+
+    public function testSyncRefusesWhenPaidAmountIsLowerThanCharge(): void
+    {
+        $r = $this->pendingCharge(10.0);
+        self::$remote[$r['tx']['gateway_tx_id']]['status'] = 'paid';
+        self::$remote[$r['tx']['gateway_tx_id']]['amount'] = 100; // R$ 1,00
+        $s = FastSoftSync::sync(self::$pdo, [], $this->gateway(), $r['tx'], 'fastsoft_webhook');
+        $this->assertFalse($s['settled']);
+        $this->assertEquals('amount_mismatch', $s['reason']);
+        $this->assertEquals('pending', (new TransactionRepository(self::$pdo))->find((int)$r['tx']['id'])['status']);
+    }
+
+    public function testPaymentAfterLocalExpiryStillSettles(): void
+    {
+        $r = $this->pendingCharge(10.0);
+        self::$pdo->prepare("UPDATE transactions SET status = 'expired' WHERE id = ?")->execute([$r['tx']['id']]);
+        self::$remote[$r['tx']['gateway_tx_id']]['status'] = 'paid';
+        $tx = (new TransactionRepository(self::$pdo))->find((int)$r['tx']['id']);
+        $s = FastSoftSync::sync(self::$pdo, [], $this->gateway(), $tx, 'fastsoft_webhook');
+        $this->assertTrue($s['settled'], 'Pagou de verdade: libera mesmo após o contador local acabar.');
+    }
+
+    public function testPostbackKeyIsPerWorkspaceAndPerSecret(): void
+    {
+        $a = GatewayFactory::postbackKey(1, 'sk_a');
+        $this->assertEquals(32, strlen($a));
+        $this->assertFalse($a === GatewayFactory::postbackKey(2, 'sk_a'));
+        $this->assertFalse($a === GatewayFactory::postbackKey(1, 'sk_b'));
+        $url = GatewayFactory::postbackUrl(['public_url' => 'https://upscalefunnel.site'], 7, 'sk_a');
+        $this->assertEquals('https://upscalefunnel.site/api/webhook/fastsoft.php?ws=7&k=' . GatewayFactory::postbackKey(7, 'sk_a'), $url);
+    }
+
+    public function testFactoryPicksFastSoftOnlyWithKeyAndWithoutPixTest(): void
+    {
+        $this->assertTrue(GatewayFactory::forWorkspace(self::$pdo, [], $this->ws()) instanceof FastSoftGateway);
+        self::$pdo->prepare('UPDATE workspaces SET pix_test_until = ? WHERE id = ?')->execute([date('Y-m-d H:i:s', time() + 3600), self::$wsId]);
+        try {
+            $this->assertTrue(GatewayFactory::forWorkspace(self::$pdo, [], $this->ws()) instanceof \App\Pix\MockPixGateway, 'Pix de teste ligado usa o simulado.');
+        } finally {
+            self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([self::$wsId]);
+        }
+    }
+
+    public function testPingAcceptsOnlyValidKey(): void
+    {
+        $this->assertTrue($this->gateway()->ping());
+        $this->assertFalse((new FastSoftGateway(['secret_key' => 'sk_errada_000']))->ping());
+    }
+}

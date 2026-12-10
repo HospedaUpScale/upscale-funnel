@@ -105,6 +105,7 @@
     <div class="side">
       <section class="card"><div class="card-h"><h2>Tarefas</h2><button class="btn sm more" type="button" id="cf-task-2" style="margin-left:auto">Nova tarefa</button></div><div id="cf-tasks"><div class="card-b"><div class="skel" style="height:60px"></div></div></div></section>
       <section class="card info"><div class="card-h"><h2>Dados do cliente</h2><button class="btn sm" type="button" id="cf-edit" style="margin-left:auto" hidden>Editar</button></div><div id="cf-info"><div class="card-b"><div class="skel" style="height:60px"></div></div></div></section>
+      <section class="card" id="cf-gw-card"><div class="card-h"><h2>Pix das ofertas</h2></div><div class="card-b" id="cf-gw"><div class="skel" style="height:50px"></div></div></section>
       <section class="card"><div class="card-h"><h2>Saúde</h2></div><div class="card-b" id="cf-health"><div class="skel" style="height:80px"></div></div></section>
     </div>
   </div>
@@ -279,6 +280,45 @@ v2.ready(function (me) {
       } });
   }
 
+
+  // Gateway do Pix das ofertas (FastSoft). A chave nunca volta inteira: só os 4 últimos caracteres.
+  function gwCard() {
+    var el = document.getElementById('cf-gw');
+    v2.api('/api/admin/v2/gateway.php?workspace_id=' + ID).then(function (r) {
+      var g = r.gateway;
+      el.innerHTML = (g.connected
+        ? '<div style="display:flex;align-items:center;gap:8px"><span class="tag ok">Conectado</span><b>' + esc(g.provider_name) + '</b><span class="muted" style="font-size:12.5px">chave ' + esc(g.key_hint) + '</span></div>' +
+          '<p class="muted" style="font-size:12.5px;margin:10px 0 0">O Pix das ofertas é cobrado na FastSoft deste cliente. As cotas extras só são liberadas depois que a FastSoft confirma o pagamento.</p>'
+        : '<div><b>Pix simulado</b> <span class="muted" style="font-size:12.5px">— sem cobrança real</span></div>' +
+          '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Conecte o gateway do cliente para o Pix das ofertas cobrar de verdade.</p>') +
+        (g.pix_test_on ? '<p style="font-size:12.5px;margin:10px 0 0;color:var(--warn)">O Pix de teste está ligado: enquanto estiver, as ofertas usam o Pix simulado mesmo com o gateway conectado.</p>' : '') +
+        '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm pri" type="button" id="cf-gw-set">' + (g.connected ? 'Trocar chave' : 'Conectar FastSoft') + '</button>' +
+        (g.connected ? '<button class="btn sm" type="button" id="cf-gw-off">Desconectar</button>' : '') + '</div>';
+      document.getElementById('cf-gw-set').onclick = function () { gwConnect(g); };
+      var off = document.getElementById('cf-gw-off');
+      if (off) off.onclick = function () {
+        v2.modal({ title: 'Desconectar a FastSoft?', ok: 'Desconectar', body: '<p class="muted" style="margin:0">As ofertas deste cliente voltam para o Pix simulado (sem cobrança real) até conectar de novo.</p>',
+          onOk: async function () { await v2.api('/api/admin/v2/gateway.php', { method: 'POST', body: { workspace_id: ID, action: 'disconnect' } }); v2.toast('Gateway desconectado.'); gwCard(); } });
+      };
+    }).catch(function (e) {
+      if (e.status === 403) { document.getElementById('cf-gw-card').hidden = true; return; }
+      el.innerHTML = '<p class="muted" style="margin:0">Não foi possível carregar o gateway: ' + esc(e.message) + '</p>';
+    });
+  }
+  function gwConnect(g) {
+    v2.modal({ title: 'Conectar FastSoft Brasil', ok: 'Conferir e salvar',
+      body: '<p class="muted" style="margin:0 0 12px;font-size:13px">No painel da FastSoft do cliente: Configurações → Chave de API → gerar chave. Copie a chave secreta (ela só aparece uma vez) e cole aqui.</p>' +
+        '<label class="field">Chave secreta<input name="sk" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…"></label>' +
+        '<p class="muted" style="margin:10px 0 0;font-size:12px">Antes de salvar, o upScale confere a chave na FastSoft (só consulta, não cria cobrança).</p>',
+      onOk: async function (m) {
+        var sk = m.querySelector('[name=sk]').value.trim();
+        if (!sk) { v2.toast('Cole a chave secreta.'); return false; }
+        try { await v2.api('/api/admin/v2/gateway.php', { method: 'POST', body: { workspace_id: ID, action: 'connect', provider: 'fastsoft', secret_key: sk } }); }
+        catch (e) { v2.toast(e.message); return false; }
+        v2.toast('FastSoft conectada.'); gwCard();
+      } });
+  }
+
   document.getElementById('cf-task-2').onclick = function () { if (D) newTask(); };
   document.getElementById('cf-tasks').addEventListener('change', async function (e) {
     var id = e.target.dataset.task; if (!id) return;
@@ -330,7 +370,7 @@ v2.ready(function (me) {
     }
   }
   F = v2.filter(document.getElementById('cf-filter'), { presets: ['today', '7d', '30d', '90d'], def: '7d', onChange: perf });
-  load(); perf();
+  load(); perf(); gwCard();
 });
 </script>
 </body>
