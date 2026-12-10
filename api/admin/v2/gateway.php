@@ -7,6 +7,8 @@
  * POST {workspace_id, action:"connect", provider:"fastsoft", secret_key, amount_unit?}
  *        → confere a chave na FastSoft (lista transações, não cria nada) e salva.
  * POST {workspace_id, action:"disconnect"} → volta para o Pix simulado.
+ * POST {workspace_id, action:"test_charge", cpf?} → Pix de teste de R$ 1,00 direto no gateway (sem pedido, não libera cotas)
+ * POST {workspace_id, action:"test_status", gateway_tx_id} → status dessa cobrança no gateway
  *
  * A chave secreta nunca volta inteira para o navegador (só os 4 últimos caracteres).
  * Outras credenciais já guardadas no cliente (ex.: webhook_secret da fatura) são preservadas.
@@ -77,6 +79,32 @@ if ($action === 'disconnect') {
     unset($creds['secret_key'], $creds['amount_unit'], $creds['base_url']);
     $save('mock', $creds);
     JsonResponse::send(['status' => 'success', 'gateway' => $state()]);
+}
+
+// Pix de teste direto no gateway (sem pedido): confere se a cobrança real sai e se o pagamento é visto.
+// Não libera cotas nem passa pela rifa. Valor fixo de R$ 1,00.
+if ($action === 'test_charge' || $action === 'test_status') {
+    $provider = strtolower((string)$ws->gatewayProvider);
+    if ($provider !== FastSoftGateway::PROVIDER || empty($creds['secret_key'])) JsonResponse::error('Conecte o gateway antes de gerar o Pix de teste.', 422);
+    $gw = new FastSoftGateway($creds, [
+        'expiry_minutes' => 30,
+        'postback_url'   => GatewayFactory::postbackUrl($config, $ws->id, (string)$creds['secret_key']),
+    ]);
+    try {
+        if ($action === 'test_status') {
+            $id = (string)($input['gateway_tx_id'] ?? '');
+            $tx = $gw->fetch($id);
+            if (!$tx) JsonResponse::error('Cobrança não encontrada no gateway.', 404);
+            JsonResponse::send(['status' => 'success', 'gateway_tx_id' => $id, 'gateway_status' => (string)($tx['status'] ?? ''),
+                'normalized' => FastSoftGateway::normalize((string)($tx['status'] ?? '')), 'paid_amount' => $gw->paidAmount($tx)]);
+        }
+        $cpf = preg_replace('/\D/', '', (string)($input['cpf'] ?? ''));
+        $charge = $gw->createCharge($ws, 0, 1.00, 'Teste de gateway upScale', $cpf !== '' ? $cpf : null, 'Teste upScale', []);
+    } catch (GatewayException $e) {
+        JsonResponse::error($e->getMessage(), 502);
+    }
+    JsonResponse::send(['status' => 'success', 'gateway_tx_id' => $charge->gatewayTxId, 'amount' => 1.00,
+        'pix_copy_paste' => $charge->copyPaste, 'qr_svg_base64' => $charge->qrBase64, 'expires_at' => $charge->expiresAt]);
 }
 
 if ($action !== 'connect') JsonResponse::error('Ação inválida.', 400);
