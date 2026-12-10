@@ -293,8 +293,10 @@ v2.ready(function (me) {
           '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Conecte o gateway do cliente para o Pix das ofertas cobrar de verdade.</p>') +
         (g.pix_test_on ? '<p style="font-size:12.5px;margin:10px 0 0;color:var(--warn)">O Pix de teste está ligado: enquanto estiver, as ofertas usam o Pix simulado mesmo com o gateway conectado.</p>' : '') +
         '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm pri" type="button" id="cf-gw-set">' + (g.connected ? 'Trocar chave' : 'Conectar FastSoft') + '</button>' +
-        (g.connected ? '<button class="btn sm" type="button" id="cf-gw-off">Desconectar</button>' : '') + '</div>';
+        (g.connected ? '<button class="btn sm" type="button" id="cf-gw-test">Pix de teste (R$ 1)</button><button class="btn sm" type="button" id="cf-gw-off">Desconectar</button>' : '') + '</div>';
       document.getElementById('cf-gw-set').onclick = function () { gwConnect(g); };
+      var tb = document.getElementById('cf-gw-test');
+      if (tb) tb.onclick = gwTest;
       var off = document.getElementById('cf-gw-off');
       if (off) off.onclick = function () {
         v2.modal({ title: 'Desconectar a FastSoft?', ok: 'Desconectar', body: '<p class="muted" style="margin:0">As ofertas deste cliente voltam para o Pix simulado (sem cobrança real) até conectar de novo.</p>',
@@ -304,6 +306,23 @@ v2.ready(function (me) {
       if (e.status === 403) { document.getElementById('cf-gw-card').hidden = true; return; }
       el.innerHTML = '<p class="muted" style="margin:0">Não foi possível carregar o gateway: ' + esc(e.message) + '</p>';
     });
+  }
+  // Pix de R$ 1 direto no gateway: confere se a cobrança real sai e se o pagamento aparece. Não libera cotas.
+  async function gwTest() {
+    var r;
+    try { r = await v2.api('/api/admin/v2/gateway.php', { method: 'POST', body: { workspace_id: ID, action: 'test_charge' } }); }
+    catch (e) { v2.toast('Não gerou: ' + e.message); return; }
+    var src = r.qr_svg_base64.indexOf('<svg') === 0 ? 'data:image/svg+xml;utf8,' + encodeURIComponent(r.qr_svg_base64) : (r.qr_svg_base64.indexOf('data:') === 0 ? r.qr_svg_base64 : 'data:image/svg+xml;base64,' + r.qr_svg_base64);
+    var md = v2.modal({ title: 'Pix de teste · R$ 1,00', ok: 'Ver status',
+      body: '<p class="muted" style="margin:0 0 12px;font-size:13px">Cobrança real no gateway do cliente. Não libera cotas e não passa pela rifa.</p>' +
+        '<div style="text-align:center"><img alt="QR Code do Pix" src="' + src + '" style="width:200px;height:200px;background:#fff;padding:8px;border-radius:8px"></div>' +
+        '<label class="field" style="margin-top:12px">Pix copia e cola<textarea class="input" readonly style="height:84px;font-size:12px">' + esc(r.pix_copy_paste) + '</textarea></label>' +
+        '<p class="muted" style="margin:10px 0 0;font-size:12px" id="cf-gw-st">Status: aguardando pagamento · id ' + esc(r.gateway_tx_id) + '</p>',
+      onOk: async function () {
+        var s = await v2.api('/api/admin/v2/gateway.php', { method: 'POST', body: { workspace_id: ID, action: 'test_status', gateway_tx_id: r.gateway_tx_id } });
+        document.getElementById('cf-gw-st').textContent = 'Status no gateway: ' + s.gateway_status + (s.normalized === 'paid' ? ' — pago R$ ' + s.paid_amount.toFixed(2).replace('.', ',') : '');
+        return false;
+      } });
   }
   function gwConnect(g) {
     v2.modal({ title: 'Conectar FastSoft Brasil', ok: 'Conferir e salvar',
