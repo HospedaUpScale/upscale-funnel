@@ -1,319 +1,255 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Documentação Oficial da API & Webhooks | upScale Media Network</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #070e1e;
-      --surface: #0b172e;
-      --surface-card: #0f1f3d;
-      --border: #1e3256;
-      --border-accent: #2563eb;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --blue-500: #3b82f6;
-      --blue-600: #2563eb;
-      --green-500: #9fe870;
-      --green-700: #15803d;
-      --code-bg: #050a14;
-      --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', sans-serif; line-height: 1.6; }
-    code, pre { font-family: 'JetBrains Mono', monospace; }
-    a { color: var(--blue-500); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-
-    .shell { width: min(1140px, calc(100% - 32px)); margin: 0 auto; padding: 32px 0 64px; }
-    
-    .topbar {
-      display: flex; justify-content: space-between; align-items: center; gap: 16px;
-      padding: 14px 20px; background: rgba(11, 23, 46, 0.85); backdrop-filter: blur(14px);
-      border: 1px solid var(--border); border-radius: 16px; margin-bottom: 32px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; color: #fff; text-decoration: none; }
-    .brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--blue-600); display: grid; place-items: center; font-weight: 900; }
-    .badge-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(159, 232, 112, 0.15); color: var(--green-500); font-size: 11px; font-weight: 800; text-transform: uppercase; }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-500); box-shadow: 0 0 10px var(--green-500); }
-
-    .hero {
-      background: linear-gradient(145deg, #0d1f42 0%, #081329 100%);
-      border: 1px solid var(--border); border-radius: 20px; padding: 36px; margin-bottom: 32px; box-shadow: var(--shadow);
-    }
-    .eyebrow { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--green-500); margin-bottom: 8px; display: block; }
-    h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 12px; }
-    .hero-lead { font-size: 15px; color: var(--muted); max-width: 760px; line-height: 1.6; }
-
-    .section-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-      padding: 28px; margin-bottom: 24px; box-shadow: var(--shadow);
-    }
-    .section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .method-tag {
-      padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 800; font-family: 'JetBrains Mono', monospace;
-    }
-    .method-post { background: #15803d; color: #fff; }
-    .method-get { background: #1d4ed8; color: #fff; }
-    .endpoint-title { font-size: 18px; font-weight: 700; color: #fff; }
-    .endpoint-desc { font-size: 13.5px; color: var(--muted); margin-bottom: 18px; }
-
-    .code-box {
-      background: var(--code-bg); border: 1px solid var(--border); border-radius: 12px;
-      overflow: hidden; margin-bottom: 18px;
-    }
-    .code-head {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 16px; background: rgba(255, 255, 255, 0.03); border-bottom: 1px solid var(--border);
-      font-size: 11px; font-weight: 700; color: var(--muted);
-    }
-    pre { padding: 16px; overflow-x: auto; font-size: 12px; line-height: 1.6; color: #cbd5e1; margin: 0; }
-    
-    .btn-copy {
-      background: var(--blue-600); color: #fff; border: 0; border-radius: 6px;
-      padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.2s;
-    }
-    .btn-copy:hover { background: var(--blue-500); }
-
-    .param-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }
-    .param-table th { text-align: left; padding: 10px; background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border); color: var(--muted); }
-    .param-table td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    .param-table code { background: rgba(59, 130, 246, 0.15); color: #93c5fd; padding: 2px 6px; border-radius: 4px; font-size: 11.5px; }
-
-    .flow-steps {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 18px;
-    }
-    .flow-step-item {
-      background: var(--surface-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
-    }
-    .step-num {
-      width: 24px; height: 24px; border-radius: 50%; background: var(--blue-600); color: #fff;
-      display: grid; place-items: center; font-size: 11px; font-weight: 800; margin-bottom: 10px;
-    }
-    .flow-step-item strong { display: block; font-size: 13.5px; margin-bottom: 4px; color: #fff; }
-    .flow-step-item p { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.4; }
-
-    footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 48px; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>API de integração · upScale</title>
+<style>
+  :root { --azul:#0229C4; --azul-2:#1764FF; --verde:#9FE870; --tinta:#0B1530; --cinza:#5A6683; --linha:#E3E8F2; --fundo:#F6F8FC; --code:#0C1633; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--tinta); background:#fff; }
+  header { background:var(--azul); color:#fff; }
+  header .in { max-width:960px; margin:0 auto; padding:36px 24px 30px; }
+  header .marca { font-weight:800; letter-spacing:-.02em; font-size:20px; }
+  header .marca b { color:var(--verde); }
+  header h1 { margin:14px 0 6px; font-size:32px; line-height:1.2; letter-spacing:-.02em; }
+  header p { margin:0; opacity:.85; max-width:680px; }
+  .versao { display:inline-block; margin-top:14px; font-size:13px; background:rgba(255,255,255,.14); padding:4px 10px; border-radius:999px; }
+  nav { position:sticky; top:0; background:#fff; border-bottom:1px solid var(--linha); z-index:2; }
+  nav .in { max-width:960px; margin:0 auto; padding:10px 24px; display:flex; gap:16px; flex-wrap:wrap; font-size:14px; }
+  nav a { color:var(--cinza); text-decoration:none; }
+  nav a:hover { color:var(--azul); }
+  main { max-width:960px; margin:0 auto; padding:8px 24px 64px; }
+  h2 { margin:48px 0 8px; font-size:24px; letter-spacing:-.01em; scroll-margin-top:60px; }
+  h3 { margin:28px 0 6px; font-size:18px; }
+  p, li { color:#26314F; }
+  code { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background:var(--fundo); border:1px solid var(--linha); border-radius:6px; padding:1px 6px; }
+  pre { background:var(--code); color:#E6ECFF; border-radius:10px; padding:16px 18px; overflow:auto; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre code { background:none; border:0; padding:0; color:inherit; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 4px; font-size:15px; }
+  th, td { text-align:left; vertical-align:top; padding:9px 10px; border-bottom:1px solid var(--linha); }
+  th { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--cinza); font-weight:600; }
+  .ep { display:flex; gap:10px; align-items:center; margin:10px 0; flex-wrap:wrap; }
+  .met { font: 700 12px/1 ui-monospace, Menlo, monospace; padding:6px 8px; border-radius:6px; color:#fff; background:var(--azul-2); }
+  .met.get { background:#1E8E5A; }
+  .nota { background:#F1F6FF; border-left:4px solid var(--azul-2); padding:12px 16px; border-radius:6px; margin:14px 0; }
+  .nota.alerta { background:#FFF6E8; border-left-color:#E08A00; }
+  footer { max-width:960px; margin:0 auto; padding:24px; color:var(--cinza); font-size:14px; border-top:1px solid var(--linha); }
+</style>
 </head>
 <body>
-  <div class="shell">
-    <nav class="topbar">
-      <a class="brand" href="../hub/index.html">
-        <span class="brand-mark">U</span>
-        <span>upScale Media Network</span>
-      </a>
-      <div style="display:flex; align-items:center; gap:12px;">
-        <span class="badge-live"><span class="dot"></span> API v1 Ativa</span>
-        <a href="../hub/index.html" style="font-size:12px; font-weight:700; color:#fff; padding:6px 12px; background:var(--blue-600); border-radius:8px;">Abrir Painel Hub ↗</a>
-      </div>
-    </nav>
+<header><div class="in">
+  <div class="marca">up<b>S</b>cale</div>
+  <h1>API de integração para plataformas de rifa</h1>
+  <p>Como enviar a venda aprovada, levar o comprador à oferta pós-compra, receber o aviso de cotas pagas e, opcionalmente, enviar os eventos de venda da rifa.</p>
+  <span class="versao">Versão de 11/12/2026 · endereço base <code style="background:transparent;border:0;color:#fff">https://upscalefunnel.site</code></span>
+</div></header>
+<nav><div class="in">
+  <a href="#visao">Visão geral</a><a href="#auth">Autenticação</a><a href="#venda">1. Venda</a><a href="#oferta">2. Oferta</a><a href="#aviso">3. Cotas pagas</a><a href="#consultas">Consultas</a><a href="#eventos">Eventos da rifa</a><a href="#erros">Erros</a>
+</div></nav>
+<main>
 
-    <header class="hero">
-      <span class="eyebrow">Manual de Integração Oficial</span>
-      <h1>API & Webhook Oficial da Rede upScale</h1>
-      <p class="hero-lead">
-        Documentação para plataformas de rifas (<strong>Sorteamos</strong>, <strong>Play55</strong>, <strong>SorteiMe</strong> ou checkout próprio) receberem eventos de compras de cotas e renderizarem o <strong>Booster / Raspadinha de Alta Conversão</strong> em tempo real.
-      </p>
+<h2 id="visao">Visão geral</h2>
+<p>Depois de cada compra aprovada na rifa, o upScale mostra ao comprador uma oferta de mais cotas da mesma ação e cobra um Pix na própria página. O Pix é gerado pelo upScale, no gateway configurado para o cliente. A plataforma da rifa participa em três pontos:</p>
+<table>
+  <tr><th>#</th><th>Peça</th><th>Direção</th><th>Quando</th></tr>
+  <tr><td>1</td><td>Enviar a venda aprovada</td><td>Rifa → upScale</td><td>Assim que o pedido de cotas é pago</td></tr>
+  <tr><td>2</td><td>Levar o comprador à oferta (<code>card_url</code>)</td><td>Página de compra aprovada</td><td>Logo depois da resposta da peça 1</td></tr>
+  <tr><td>3</td><td>Receber o aviso de cotas pagas e dar baixa nas cotas da ação</td><td>upScale → Rifa</td><td>A cada Pix de oferta confirmado</td></tr>
+</table>
+<p>As cotas vendidas pela oferta são cotas normais da ação: a rifa dá baixa nelas no estoque, como numa venda feita no site. Convenções: HTTPS e JSON em UTF-8; valores em reais com ponto decimal (<code>49.90</code>); datas em ISO 8601 (UTC).</p>
 
-      <div class="flow-steps">
-        <div class="flow-step-item">
-          <div class="step-num">1</div>
-          <strong>Venda de Bilhetes na Rifa</strong>
-          <p>O comprador paga o Pix na plataforma de rifa.</p>
-        </div>
-        <div class="flow-step-item">
-          <div class="step-num">2</div>
-          <strong>Disparo do Webhook</strong>
-          <p>A rifa chama o webhook oficial da upScale com os dados da venda.</p>
-        </div>
-        <div class="flow-step-item">
-          <div class="step-num">3</div>
-          <strong>Card Personalizado</strong>
-          <p>A upScale valida a compra mínima, ativa o bônus e devolve o Iframe pronto.</p>
-        </div>
-        <div class="flow-step-item">
-          <div class="step-num">4</div>
-          <strong>Pix de Upsell 1-Clique</strong>
-          <p>O comprador raspa na tela e converte cotas extras com split liquidado.</p>
-        </div>
-      </div>
-    </header>
+<h2 id="auth">Autenticação</h2>
+<p>Cada cliente (dono da rifa) tem um token de API próprio, entregue pela equipe upScale por canal seguro. O token define de quem é a venda. Envie em:</p>
+<table>
+  <tr><th>Forma</th><th>Exemplo</th></tr>
+  <tr><td>Recomendada</td><td><code>Authorization: Bearer SEU_TOKEN_DE_API</code></td></tr>
+  <tr><td>Alternativas</td><td><code>X-Webhook-Token</code>, <code>X-Upscale-Token</code>, <code>X-Api-Token</code> ou <code>?token=</code> na URL</td></tr>
+</table>
+<p>Token ausente, errado ou de cliente inativo responde <code>401</code>. Use o token só no servidor, nunca no navegador. Os endereços também funcionam sem <code>.php</code> (ex.: <code>/api/v1/webhook</code>).</p>
 
-    <!-- ENDPOINT 1: WEBHOOK DE VENDAS -->
-    <section class="section-card">
-      <div class="section-head">
-        <span class="method-tag method-post">POST</span>
-        <h2 class="endpoint-title">/api/v1/webhook</h2>
-      </div>
-      <p class="endpoint-desc">
-        A plataforma de rifas dispara este webhook assim que a compra de cotas for aprovada. A upScale registra o comprador, avalia o bônus de R$ 50.000 e gera o token de acesso exclusivo para a tela de obrigado.
-      </p>
-
-      <div class="code-box">
-        <div class="code-head"><span>Exemplo de Chamada (cURL / HTTP POST)</span><button class="btn-copy" onclick="copiarTexto('curl-webhook')">Copiar cURL</button></div>
-        <pre id="curl-webhook">curl -X POST https://seudominio.com/api/v1/webhook \
+<h2 id="venda">1. Enviar a venda aprovada</h2>
+<div class="ep"><span class="met">POST</span><code>/api/v1/webhook.php</code></div>
+<table>
+  <tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Descrição</th></tr>
+  <tr><td><code>order_id</code></td><td>texto</td><td>sim</td><td>ID do pedido na rifa. Evita venda duplicada e volta no aviso de cotas pagas como <code>raffle_order_id</code>.</td></tr>
+  <tr><td><code>campaign_id</code></td><td>texto</td><td>recomendado</td><td>ID da campanha no upScale (configurado na rifa) ou ID da ação na rifa. Escolhe a oferta da campanha e volta no aviso.</td></tr>
+  <tr><td><code>raffle_campaign_id</code></td><td>texto</td><td>recomendado</td><td>ID da ação na rifa, quando <code>campaign_id</code> é o ID do upScale. Liga a campanha à ação (usado pelos eventos da rifa).</td></tr>
+  <tr><td><code>campaign_title</code></td><td>texto</td><td>recomendado</td><td>Nome da ação. Ação ainda não cadastrada + <code>campaign_title</code> cria a campanha no upScale; campanha sem nome recebe este nome. Nunca troca um nome já definido pela equipe.</td></tr>
+  <tr><td><code>status</code></td><td>texto</td><td>não</td><td><code>paid</code> (padrão). Também aceita <code>pago</code>, <code>aprovado</code>, <code>confirmed</code>, <code>completed</code>, <code>liquidado</code>. Outro valor marca a venda como não paga.</td></tr>
+  <tr><td><code>amount</code></td><td>número</td><td>sim</td><td>Valor pago no pedido, em reais.</td></tr>
+  <tr><td><code>quotas</code></td><td>inteiro</td><td>recomendado</td><td>Quantos números o comprador comprou (a página mostra o ganho de chances).</td></tr>
+  <tr><td><code>customer.name</code></td><td>texto</td><td>sim</td><td>Nome completo.</td></tr>
+  <tr><td><code>customer.phone</code></td><td>texto</td><td>sim</td><td>Celular com DDD, só dígitos.</td></tr>
+  <tr><td><code>customer.cpf</code></td><td>texto</td><td>recomendado</td><td>Só dígitos. Reconhece o comprador em compras futuras (não repetir oferta).</td></tr>
+  <tr><td><code>customer.email</code></td><td>texto</td><td>não</td><td>E-mail.</td></tr>
+  <tr><td><code>callback_url</code></td><td>URL</td><td>recomendado</td><td>Endereço <code>https</code> público que recebe o aviso de cotas pagas (até 500 caracteres).</td></tr>
+  <tr><td><code>callback_key</code></td><td>texto</td><td>com <code>callback_url</code></td><td>Chave que o upScale devolve no aviso: 16 a 200 caracteres, sem espaços.</td></tr>
+  <tr><td><code>back_url</code></td><td>URL</td><td>não</td><td>Página do pedido na rifa (<code>https</code>). A oferta mostra o caminho de volta com ela.</td></tr>
+</table>
+<p>Também são aceitos os campos do comprador no primeiro nível (<code>customer_name</code>, <code>customer_phone</code>, <code>customer_cpf</code>, <code>customer_email</code>) e nomes em português (<code>pedido_id</code>, <code>rifa_id</code>, <code>valor</code>, <code>cotas</code>, <code>cliente</code>, <code>url_retorno</code>, <code>chave_retorno</code>, <code>pedido_url</code>).</p>
+<pre><code>curl -X POST "https://upscalefunnel.site/api/v1/webhook.php" \
+  -H "Authorization: Bearer SEU_TOKEN_DE_API" \
   -H "Content-Type: application/json" \
-  -H "Authorization: Bearer SEU_TOKEN_DO_WORKSPACE" \
   -d '{
-    "order_id": "PED-98432",
-    "customer": {
-      "name": "Carlos Alberto Silva",
-      "phone": "11987654321",
-      "cpf": "12345678900"
-    },
-    "amount": 60.00,
+    "order_id": "PED-102938",
+    "campaign_id": "6",
+    "raffle_campaign_id": "6b07c20fad97facce9c4ddc0",
+    "campaign_title": "AÇÃO Nº 216",
+    "status": "paid",
+    "amount": 49.90,
     "quotas": 100,
-    "status": "paid"
-  }'</pre>
-      </div>
-
-      <h3 style="font-size:13.5px; font-weight:700; color:#fff; margin-top:20px;">Parâmetros aceitos no JSON:</h3>
-      <table class="param-table">
-        <thead>
-          <tr>
-            <th>Campo</th>
-            <th>Tipo</th>
-            <th>Obrigatório</th>
-            <th>Descrição</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>order_id</code></td>
-            <td>String</td>
-            <td>Sim</td>
-            <td>Identificador único do pedido na plataforma de rifa (ex: <code>PED-98432</code>).</td>
-          </tr>
-          <tr>
-            <td><code>customer.name</code></td>
-            <td>String</td>
-            <td>Sim</td>
-            <td>Nome completo do comprador. A API extrai o primeiro nome para a raspadinha.</td>
-          </tr>
-          <tr>
-            <td><code>customer.phone</code></td>
-            <td>String</td>
-            <td>Opcional</td>
-            <td>Telefone/WhatsApp com DDD (ex: <code>11999999999</code>) para recuperação e Pix.</td>
-          </tr>
-          <tr>
-            <td><code>amount</code></td>
-            <td>Number</td>
-            <td>Sim</td>
-            <td>Valor total pago na rifa (ex: <code>60.00</code>). Usado para validar a compra mínima do bônus.</td>
-          </tr>
-          <tr>
-            <td><code>status</code></td>
-            <td>String</td>
-            <td>Sim</td>
-            <td>Status do pagamento: <code>paid</code>, <code>pago</code> ou <code>confirmed</code>.</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h3 style="font-size:13.5px; font-weight:700; color:#fff; margin-top:24px;">Resposta Retornada (200 OK):</h3>
-      <div class="code-box">
-        <div class="code-head"><span>JSON de Sucesso</span><button class="btn-copy" onclick="copiarTexto('res-webhook')">Copiar</button></div>
-        <pre id="res-webhook">{
+    "customer": { "name": "Maria da Silva", "phone": "11987654321", "cpf": "12345678909", "email": "maria@email.com" },
+    "callback_url": "https://api.suarifa.com.br/upscale/cotas-pagas",
+    "callback_key": "SUA_CHAVE_DE_RETORNO",
+    "back_url": "https://suarifa.com.br/pedido/PED-102938"
+  }'</code></pre>
+<h3>Resposta (200)</h3>
+<pre><code>{
   "status": "success",
   "message": "Venda registrada com sucesso na upScale Media Network.",
-  "token": "tk_fadcf7d458d3da7900b352afba329241",
-  "order_id": "PED-98432",
-  "card_url": "https://seudominio.com/?token=tk_fadcf7d458d3da7900b352afba329241",
-  "iframe_snippet": "&lt;iframe id=\"upscale-frame\" src=\"https://seudominio.com/?token=tk_fadcf...\" style=\"width:100%;border:0;height:820px;\" scrolling=\"no\"&gt;&lt;/iframe&gt;...",
-  "buyer": {
-    "name": "Carlos Alberto Silva",
-    "first_name": "Carlos",
-    "phone": "11987654321"
-  },
-  "bonus": {
-    "carro_a": "RANGER",
-    "carro_b": "BMW",
-    "extra_amount": 50000.00,
-    "min_order": 30.00,
-    "eligible": true,
-    "badge": "COMPRA CONFIRMADA"
-  }
-}</pre>
-      </div>
-    </section>
+  "duplicate": false,
+  "warning": null,
+  "campaign_id": 6,
+  "offer_available": true,
+  "callback": "automatic",
+  "token": "tk_8f2c4a1e9b7d3f6a0c5e2b8d4f1a7c3e",
+  "order_id": "PED-102938",
+  "card_url": "https://oferta.suarifa.com.br/o/booster?token=tk_8f2c...",
+  "button_url": "https://oferta.suarifa.com.br/o/booster?token=tk_8f2c...",
+  "button_html": "&lt;a href=\"...\"&gt;Maria, você ganhou uma oferta especial →&lt;/a&gt;",
+  "back_url": "https://suarifa.com.br/pedido/PED-102938",
+  "iframe_url": "https://oferta.suarifa.com.br/o/booster?token=tk_8f2c...",
+  "iframe_snippet": "&lt;iframe id=\"upscale-frame\" ...&gt;&lt;/iframe&gt;&lt;script&gt;...&lt;/script&gt;",
+  "buyer": { "name": "Maria da Silva", "first_name": "Maria", "phone": "11987654321", "cpf": "12345678909" },
+  "offer": { "id": 9, "title": "Booster 300X", "price": 65.0, "quota_count": 300 }
+}</code></pre>
+<table>
+  <tr><th>Campo</th><th>Uso</th></tr>
+  <tr><td><code>card_url</code></td><td>Link privado da oferta deste comprador, válido por 24 horas. <code>button_url</code> e <code>iframe_url</code> têm o mesmo valor.</td></tr>
+  <tr><td><code>offer_available</code></td><td><code>false</code> quando o comprador já viu todas as ofertas da campanha: o link leva à confirmação (ou à live, se estiver no ar).</td></tr>
+  <tr><td><code>callback</code></td><td><code>automatic</code> quando a venda trouxe <code>callback_url</code>; <code>workspace</code> quando o aviso vai para o endereço cadastrado pela equipe upScale.</td></tr>
+  <tr><td><code>duplicate</code></td><td><code>true</code> quando o mesmo <code>order_id</code> já tinha sido enviado: volta o mesmo <code>card_url</code>.</td></tr>
+  <tr><td><code>warning</code></td><td>Aviso para a equipe (nunca para o comprador), ex.: cliente sem domínio próprio ativo.</td></tr>
+</table>
+<p>A resposta pode trazer outros campos, inclusive antigos; ignore os que não usar. Reenviar o mesmo <code>order_id</code> é seguro (use timeout de 10 s e até 3 tentativas). <strong>A venda principal nunca depende do upScale:</strong> se a chamada falhar, a página de compra aprovada segue normal, sem a oferta.</p>
 
-    <!-- ENDPOINT 2: CONSULTA DE OFERTA -->
-    <section class="section-card">
-      <div class="section-head">
-        <span class="method-tag method-get">GET</span>
-        <h2 class="endpoint-title">/api/v1/offer</h2>
-      </div>
-      <p class="endpoint-desc">
-        Consulta pública dos dados da campanha e oferta ativa (título, preço, cotas do booster, timer de urgência e valores de bônus).
-      </p>
-      <div class="code-box">
-        <div class="code-head"><span>Exemplo de Requisição</span><button class="btn-copy" onclick="copiarTexto('curl-offer')">Copiar</button></div>
-        <pre id="curl-offer">curl -X GET https://seudominio.com/api/v1/offer?workspace_id=2</pre>
-      </div>
-    </section>
+<h2 id="oferta">2. Levar o comprador à oferta</h2>
+<table>
+  <tr><th>Forma</th><th>Como</th></tr>
+  <tr><td>Redirecionamento (recomendado)</td><td>Ao aprovar o pagamento, mande o navegador para o <code>card_url</code> (HTTP 302 ou <code>window.location.href</code>).</td></tr>
+  <tr><td>Botão</td><td>Use o <code>button_html</code> ou monte o seu botão com o <code>button_url</code>.</td></tr>
+  <tr><td>Iframe</td><td>Use o <code>iframe_snippet</code>: ele ajusta a altura ouvindo a mensagem <code>{ tipo: "dx:altura", altura }</code> da página da oferta.</td></tr>
+</table>
+<p>No iframe, a oferta também avisa a página da rifa com <code>window.postMessage({ tipo: "upscale:evento", evento, pedido, oferta, valor })</code>, sem dados pessoais. Eventos: <code>oferta_exibida</code>, <code>oferta_revelada</code>, <code>pix_gerado</code>, <code>pago</code>, <code>recusada</code>, <code>ver_numeros</code>. A baixa das cotas usa sempre o aviso do servidor (seção 3).</p>
+<h3>Domínio do cliente</h3>
+<p>As páginas saem num subdomínio do site da rifa do cliente (ex.: <code>oferta.suarifa.com.br</code>). Quem administra o DNS cria um registro <code>CNAME</code> (ou <code>A</code>, quando o provedor não aceita CNAME) com o valor informado pela equipe upScale. Na Cloudflare, o proxy precisa ficar <strong>desligado</strong> (somente DNS) para o certificado HTTPS ser emitido. Enquanto o subdomínio não está ativo, o link sai no endereço do upScale e a resposta da venda traz <code>warning</code>.</p>
+<p>As páginas são privadas: só abrem com o link da venda. Sem o link, com link vencido (mais de 24 horas) ou de outro cliente, o visitante vai para o site da rifa. As páginas não são indexadas (<code>X-Robots-Tag: noindex</code>).</p>
 
-    <!-- ENDPOINT 3: AUDITORIA DE GANHADOR -->
-    <section class="section-card">
-      <div class="section-head">
-        <span class="method-tag method-get">GET</span>
-        <h2 class="endpoint-title">/api/v1/winner</h2>
-      </div>
-      <p class="endpoint-desc">
-        Permite ao organizador da rifa auditar e validar se o ganhador de uma cota premiada comprou pelo card da raspadinha e tem direito aos <strong>R$ 50.000 extras</strong>.
-      </p>
-      <div class="code-box">
-        <div class="code-head"><span>Exemplo de Consulta de Ganhador</span><button class="btn-copy" onclick="copiarTexto('curl-winner')">Copiar</button></div>
-        <pre id="curl-winner">curl -X GET "https://seudominio.com/api/v1/winner?order_id=PED-98432" \
-  -H "Authorization: Bearer SEU_TOKEN_DO_WORKSPACE"</pre>
-      </div>
-    </section>
+<h2 id="aviso">3. Aviso de cotas pagas (<code>upsell.quotas_paid</code>)</h2>
+<p>A cada Pix de oferta confirmado, o upScale faz um <code>POST</code> no <code>callback_url</code> da venda (ou no endereço cadastrado pela equipe para o cliente). A rifa confere a chave, dá baixa nas cotas da ação no pedido do comprador e responde com os números.</p>
+<pre><code>POST /upscale/cotas-pagas HTTP/1.1
+Content-Type: application/json
+User-Agent: upScale-Postback/1.0
+X-Upscale-Event: upsell.quotas_paid
+Authorization: Bearer SUA_CHAVE_DE_RETORNO
+X-Upscale-Signature: sha256=&lt;HMAC-SHA256 do corpo, em hexadecimal&gt;
 
-    <!-- INCORPORAÇÃO POR IFRAME & AUTO-ALTURA -->
-    <section class="section-card">
-      <h2 style="font-size:18px; color:#fff; margin-bottom:10px;">Como incorporar o Iframe na Página de Obrigado da Rifa</h2>
-      <p style="font-size:13.5px; color:var(--muted); margin-bottom:14px;">
-        A plataforma de rifa pode simplesmente embutir este Iframe na tela de conclusão de pagamento. O script ajusta a altura automaticamente eliminando qualquer barra de rolagem.
-      </p>
-      <div class="code-box">
-        <div class="code-head"><span>HTML para a tela pós-compra da rifa</span><button class="btn-copy" onclick="copiarTexto('embed-snippet')">Copiar Código</button></div>
-        <pre id="embed-snippet">&lt;div style="width:100%;max-width:680px;margin:0 auto;"&gt;
-  &lt;iframe 
-    id="upscale-frame" 
-    src="https://seudominio.com/?workspace_id=2&amp;nome={{nome}}&amp;valor={{valor}}" 
-    style="width:100%;border:0;min-height:520px;" 
-    scrolling="no"&gt;
-  &lt;/iframe&gt;
-&lt;/div&gt;
+{
+  "event": "upsell.quotas_paid",
+  "order_id": 5531,
+  "raffle_order_id": "PED-102938",
+  "external_order_id": "PED-102938",
+  "campaign": { "id": 6, "title": "AÇÃO Nº 216", "platform": "rifa", "external_campaign_id": "6" },
+  "offer": { "id": 9, "title": "Booster 300X", "role": "upsell" },
+  "customer": { "name": "Maria da Silva", "phone": "11987654321", "cpf": "12345678909", "email": "maria@email.com" },
+  "quotas_awarded": 300,
+  "amount_paid": 65.0,
+  "paid_at": "2026-12-11T17:02:11+00:00"
+}</code></pre>
+<table>
+  <tr><th>Campo</th><th>Descrição</th></tr>
+  <tr><td><code>order_id</code></td><td>ID do pagamento no upScale. Único por Pix: use como chave de idempotência.</td></tr>
+  <tr><td><code>raffle_order_id</code></td><td>O <code>order_id</code> que a rifa mandou na venda (pedido original).</td></tr>
+  <tr><td><code>campaign.external_campaign_id</code></td><td>O <code>campaign_id</code> que a rifa mandou na venda.</td></tr>
+  <tr><td><code>offer.role</code></td><td><code>upsell</code>, <code>downsell</code> ou <code>live</code>.</td></tr>
+  <tr><td><code>quotas_awarded</code></td><td>Quantas cotas da ação dar baixa.</td></tr>
+  <tr><td><code>amount_paid</code></td><td>Valor pago no Pix, em reais.</td></tr>
+</table>
+<h3>Conferir a chave e a assinatura</h3>
+<p>Com <code>callback_key</code> na venda: <code>Authorization</code> é <code>Bearer</code> + a chave, e <code>X-Upscale-Signature</code> é <code>sha256=</code> + HMAC-SHA256 do corpo cru com a mesma chave. Para o endereço cadastrado pela equipe, a assinatura usa o segredo combinado com o upScale (sem <code>Authorization</code>). Calcule o HMAC sobre os bytes recebidos e compare em tempo constante.</p>
+<pre><code>&lt;?php
+$corpo = file_get_contents('php://input');
+$chave = CHAVE_DE_RETORNO; // a callback_key enviada na venda
+$esperado = 'sha256=' . hash_hmac('sha256', $corpo, $chave);
+if (!hash_equals('Bearer ' . $chave, $_SERVER['HTTP_AUTHORIZATION'] ?? '')
+    || !hash_equals($esperado, $_SERVER['HTTP_X_UPSCALE_SIGNATURE'] ?? '')) {
+    http_response_code(401); exit;
+}
+$aviso = json_decode($corpo, true);
+$numeros = darBaixa($aviso); // reserva quotas_awarded números da ação, numa transação
+header('Content-Type: application/json');
+echo json_encode(['status' => 'ok', 'tickets' => $numeros]);</code></pre>
+<h3>Resposta e novas tentativas</h3>
+<p>Responda <code>2xx</code> em até 5 segundos, de preferência com <code>{"status":"ok","tickets":["004812","004813"]}</code> (letras, dígitos e hífen, até 20 caracteres cada, até 5.000 números). Os números aparecem na consulta de pedido.</p>
+<table>
+  <tr><th>Resposta da rifa</th><th>O que o upScale faz</th></tr>
+  <tr><td><code>2xx</code></td><td>Aviso entregue.</td></tr>
+  <tr><td>Sem resposta, timeout (5 s), <code>5xx</code>, <code>408</code> ou <code>429</code></td><td>Tenta de novo: até 3 tentativas, com 1 s e 2 s de intervalo.</td></tr>
+  <tr><td>Outro <code>4xx</code></td><td>Para de tentar e registra a falha no pedido.</td></tr>
+</table>
+<div class="nota">O mesmo aviso pode chegar mais de uma vez. Se o <code>order_id</code> já foi processado, responda <code>200</code> com os mesmos <code>tickets</code> sem dar baixa de novo. Um pedido da rifa pode receber vários avisos (upsell, downsell, live), cada um com <code>order_id</code> próprio.</div>
 
-&lt;script&gt;
-window.addEventListener('message', function(e) {
-  if (e.data &amp;&amp; e.data.tipo === 'dx:altura') {
-    document.getElementById('upscale-frame').style.height = e.data.altura + 'px';
-  }
-});
-&lt;/script&gt;</pre>
-      </div>
-    </section>
+<h2 id="consultas">Consultas</h2>
+<h3>Testar o token</h3>
+<div class="ep"><span class="met get">GET</span><code>/api/v1/webhook.php?campaign_id=6</code></div>
+<pre><code>{ "status": "success", "message": "Token válido.", "workspace": "Nome do cliente", "card_domain": "oferta.suarifa.com.br",
+  "campaign": { "id": 6, "title": "AÇÃO Nº 216", "published_offer": true }, "automatic_callback": true }</code></pre>
+<p><code>campaign: false</code>: o <code>campaign_id</code> ainda não está ligado a uma campanha. <code>published_offer: false</code>: a campanha existe, mas a oferta não foi publicada. Não cria venda.</p>
+<h3>Consultar um pedido</h3>
+<div class="ep"><span class="met get">GET</span><code>/api/v1/winner.php?order_id=PED-102938</code></div>
+<pre><code>{ "status": "success", "order_id": "PED-102938", "customer_name": "Maria da Silva", "base_amount_paid": 49.9, "base_quotas": 100,
+  "upsell_converted": true, "upsell_order_id": 5531,
+  "reserva": { "pago": true, "quotas": 300, "valor": 65.0, "oferta_id": 9, "tickets": ["004812", "004813"] },
+  "back_url": "https://suarifa.com.br/pedido/PED-102938", "timestamp": "2026-12-11T17:05:40+00:00" }</code></pre>
+<p>Também aceita <code>?phone=</code> (celular com DDD). Use para conciliar avisos que não chegaram.</p>
 
-    <footer>
-      upScale Media Network · Tecnologia de Monetização & Upsell SaaS de Alta Conversão
-    </footer>
-  </div>
+<h2 id="eventos">Eventos de venda da rifa (opcional)</h2>
+<p>Para o painel do upScale mostrar o faturamento da ação ao lado do que as ofertas venderam, a rifa pode enviar os eventos de venda dela.</p>
+<div class="ep"><span class="met">POST</span><code>/api/v1/raffle-events.php</code></div>
+<table>
+  <tr><th>Item</th><th>Valor</th></tr>
+  <tr><td>Autenticação</td><td>Token de API do cliente: cabeçalho <code>X-AUTH-WEBHOOK</code> (campo Authorization do webhook da rifa), <code>Authorization: Bearer</code> ou <code>?token=</code></td></tr>
+  <tr><td>Eventos</td><td><code>order.paid</code> (faturamento), <code>order.expired</code>, <code>order.create</code>. <code>user.create</code> é aceito e ignorado.</td></tr>
+  <tr><td>Formato</td><td><code>{ "event": "order.paid", "data": { ... } }</code>. O nome do evento também pode vir em <code>type</code>.</td></tr>
+  <tr><td>Resposta</td><td><code>200</code> com <code>{"status":"success", ...}</code>; evento não usado volta <code>{"status":"ignored"}</code>. Token inválido: <code>401</code>.</td></tr>
+  <tr><td>Teste</td><td><code>GET</code> sem token responde <code>{"status":"ok"}</code></td></tr>
+</table>
+<table>
+  <tr><th>Campo de <code>data</code></th><th>Uso</th></tr>
+  <tr><td><code>id</code></td><td>Identifica a venda; a mesma venda enviada de novo não é contada duas vezes.</td></tr>
+  <tr><td><code>product.id</code>, <code>product.title</code></td><td>Liga a venda à campanha (pelo ID da ação, informado em <code>raffle_campaign_id</code> nas vendas, ou pelo nome).</td></tr>
+  <tr><td><code>total</code>, <code>subtotal</code>, <code>discount</code>, <code>quantity</code>, <code>price</code></td><td>Faturamento, cotas vendidas e preço da cota.</td></tr>
+  <tr><td><code>discountCode</code>, <code>affiliate</code>, <code>params</code></td><td>Link de desconto, afiliado e UTMs da venda.</td></tr>
+  <tr><td><code>createdAt</code> (ou <code>timestamp</code>)</td><td>Data da venda.</td></tr>
+  <tr><td><code>user.cpf</code>, <code>user.phone</code></td><td>Só para reconhecer o comprador: o upScale guarda um hash, nunca o dado em claro.</td></tr>
+</table>
+<p>Um <code>order.expired</code> que chegue depois de um <code>order.paid</code> não desfaz o pagamento. Endereço antigo equivalente: <code>/api/v1/sorteamos-events.php</code>.</p>
 
-  <script>
-    function copiarTexto(id) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      navigator.clipboard.writeText(el.innerText).then(function() {
-        alert('Código copiado para a área de transferência!');
-      });
-    }
-  </script>
+<h2 id="erros">Erros</h2>
+<pre><code>{ "status": "error", "message": "Token de API ausente ou inválido. Envie o token do workspace em Authorization: Bearer &lt;token&gt;." }</code></pre>
+<table>
+  <tr><th>Código</th><th>Quando</th><th>O que fazer</th></tr>
+  <tr><td><code>200</code></td><td>Sucesso (ou reenvio, com <code>duplicate: true</code>)</td><td>Usar a resposta</td></tr>
+  <tr><td><code>400</code></td><td>Corpo que não é JSON (eventos da rifa)</td><td>Corrigir o corpo</td></tr>
+  <tr><td><code>401</code></td><td>Token ausente, errado ou de cliente inativo</td><td>Conferir o token; não repetir</td></tr>
+  <tr><td><code>405</code></td><td>Método diferente do esperado</td><td>Corrigir a chamada</td></tr>
+  <tr><td><code>422</code></td><td><code>callback_url</code> ou <code>back_url</code> sem <code>https</code> público, ou <code>callback_key</code> fora de 16 a 200 caracteres</td><td>Corrigir os campos; não repetir</td></tr>
+  <tr><td><code>5xx</code> ou sem resposta</td><td>Falha temporária</td><td>Repetir (até 3 vezes, intervalo crescente)</td></tr>
+</table>
+
+</main>
+<footer>upScale · Documentação da API de integração · atualizada em 11/12/2026. Campos novos podem aparecer nas respostas e no aviso; ignore os que não usar.</footer>
 </body>
 </html>
