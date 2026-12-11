@@ -12,13 +12,13 @@ use PDO;
  *
  * Tolerante ao formato: o nome do evento pode vir em event/type/name e os dados em data ou na raiz.
  * Mesma venda pode chegar várias vezes (a rifa reenvia): grava por (cliente, plataforma, pedido).
- * Não guarda CPF nem e-mail.
+ * Comprador só por hash (CPF, ou celular sem CPF): nunca nome, CPF, celular ou e-mail em claro.
  */
 final class RaffleEvents
 {
     public const EVENTS = ['order.create', 'order.paid', 'order.expired', 'user.create'];
 
-    public function __construct(private PDO $pdo, private string $provider = 'sorteamos') {}
+    public function __construct(private PDO $pdo, private string $provider = 'sorteamos', private string $secret = '') {}
 
     /** @return array{status:string, event:string, order_id?:string, sale_status?:string, campaign_id?:int|null, reason?:string} */
     public function handle(int $wsId, array $payload, string $headerEvent = ''): array
@@ -53,8 +53,9 @@ final class RaffleEvents
             'total'         => self::money($data['total'] ?? $data['amount'] ?? 0),
             'discount_code' => self::str($data['discountCode'] ?? $data['discount_code'] ?? null, 80),
             'affiliate'     => self::str(is_array($data['affiliate'] ?? null) ? ($data['affiliate']['code'] ?? $data['affiliate']['name'] ?? null) : ($data['affiliate'] ?? null), 120),
-            'buyer_name'    => self::str($user['name'] ?? null, 190),
-            'buyer_phone'   => self::str(preg_replace('/\D/', '', (string)($user['phone'] ?? '')) ?: null, 32),
+            'buyer_hash'    => $this->buyerHash($wsId, $user),
+            'unit_price'    => isset($data['price']) && is_numeric(str_replace(',', '.', (string)$data['price'])) ? round((float)str_replace(',', '.', (string)$data['price']), 4) : null,
+            'sold_at'       => self::when($data['createdAt'] ?? $data['created_at'] ?? $payload['timestamp'] ?? null),
             'utm_source'    => self::str($params['utm_source'] ?? null, 120),
             'utm_campaign'  => self::str($params['utm_campaign'] ?? null, 190),
         ];
@@ -97,6 +98,25 @@ final class RaffleEvents
         }
 
         return ['status' => 'success', 'event' => $event, 'order_id' => $orderId, 'sale_status' => $status, 'campaign_id' => $row['campaign_id']];
+    }
+
+    /** Hash do comprador (CPF, ou celular sem CPF), para reconhecer a mesma pessoa sem guardar o dado. */
+    private function buyerHash(int $wsId, array $user): ?string
+    {
+        $cpf = preg_replace('/\D/', '', (string)($user['cpf'] ?? $user['document'] ?? ''));
+        $phone = preg_replace('/\D/', '', (string)($user['phone'] ?? ''));
+        if (strlen($phone) > 11 && str_starts_with($phone, '55')) $phone = substr($phone, 2);
+        $id = strlen($cpf) === 11 ? 'cpf:' . $cpf : ($phone !== '' ? 'tel:' . $phone : '');
+        if ($id === '') return null;
+        return hash_hmac('sha256', $id, $this->secret !== '' ? $this->secret : 'upscale-buyer-v1|' . $wsId);
+    }
+
+    /** Data da venda na rifa (ISO 8601 ou Unix) → 'Y-m-d H:i:s' em UTC. */
+    private static function when(mixed $v): ?string
+    {
+        if ($v === null || $v === '' || is_array($v)) return null;
+        $ts = is_numeric($v) ? (int)((float)$v > 1e12 ? (float)$v / 1000 : $v) : strtotime((string)$v);
+        return $ts ? gmdate('Y-m-d H:i:s', $ts) : null;
     }
 
     /** Liga a venda à campanha do cliente: primeiro pelo id da ação na rifa, depois pelo título. */

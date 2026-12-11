@@ -191,10 +191,23 @@ $customer = $customerRepo->upsert(
 $offerRepo = new OfferRepository($pdo);
 $campaignId = null;
 $offer = null;
-if ($campaignRef !== '') {
-    $stc = $pdo->prepare("SELECT id FROM campaigns WHERE workspace_id = ? AND (external_campaign_id = ? OR id = ?) ORDER BY (external_campaign_id = ?) DESC, id DESC LIMIT 1");
-    $stc->execute([$targetWsId, $campaignRef, ctype_digit($campaignRef) ? (int)$campaignRef : 0, $campaignRef]);
-    $campaignId = (int)($stc->fetchColumn() ?: 0) ?: null;
+// ID da ação na rifa e nome dela (opcionais): ligam a campanha à ação e dão nome a ela.
+$raffleCampaignId = trim((string)(
+    $input['raffle_campaign_id'] ?? $input['product_id'] ?? $input['product']['id'] ?? $input['acao_id'] ?? ''
+));
+$campaignTitle = trim((string)(
+    $input['campaign_title'] ?? $input['campaign']['title'] ?? $input['raffle']['title'] ?? $input['product']['title'] ?? $input['rifa_titulo'] ?? ''
+));
+if ($campaignRef !== '' || $raffleCampaignId !== '') {
+    try {
+        $campaignId = \App\Campaigns\CampaignLink::resolve($pdo, $targetWsId, $campaignRef, is_scalar($raffleCampaignId) ? (string)$raffleCampaignId : '',
+            is_scalar($campaignTitle) ? (string)$campaignTitle : '', (string)($input['platform'] ?? $input['source'] ?? 'rifa'));
+    } catch (\Throwable $e) {
+        // A ligação da campanha nunca derruba a venda: segue com a busca simples.
+        $stc = $pdo->prepare("SELECT id FROM campaigns WHERE workspace_id = ? AND (external_campaign_id = ? OR id = ?) ORDER BY (external_campaign_id = ?) DESC, id DESC LIMIT 1");
+        $stc->execute([$targetWsId, $campaignRef, ctype_digit($campaignRef) ? (int)$campaignRef : 0, $campaignRef]);
+        $campaignId = (int)($stc->fetchColumn() ?: 0) ?: null;
+    }
     if ($campaignId) {
         $sto = $pdo->prepare("SELECT * FROM upsell_offers WHERE workspace_id = ? AND campaign_id = ? AND offer_role = 'upsell' AND is_active = 1 ORDER BY is_published DESC, id ASC LIMIT 1");
         $sto->execute([$targetWsId, $campaignId]);

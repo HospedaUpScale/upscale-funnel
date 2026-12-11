@@ -37,7 +37,8 @@ if (!is_array($payload)) JsonResponse::error('Corpo inválido: envie JSON.', 400
 
 $provider = strtolower(preg_replace('/[^a-z0-9_-]/i', '', (string)($_GET['provider'] ?? 'sorteamos'))) ?: 'sorteamos';
 try {
-    $r = (new RaffleEvents($pdo, $provider))->handle($ws->id, $payload, (string)($_SERVER['HTTP_X_WEBHOOK_EVENT'] ?? $_SERVER['HTTP_X_EVENT'] ?? ''));
+    $secret = (string)($config['webhook_secret'] ?? '') !== '' ? (string)$config['webhook_secret'] : (string)($config['postback_secret'] ?? '');
+    $r = (new RaffleEvents($pdo, $provider, $secret))->handle($ws->id, $payload, (string)($_SERVER['HTTP_X_WEBHOOK_EVENT'] ?? $_SERVER['HTTP_X_EVENT'] ?? ''));
 } catch (\Throwable $e) {
     try {
         \App\Errors\Recorder::server($pdo, $ws->id, 'raffle_event', 'Falha ao gravar evento da rifa: ' . $e->getMessage(), [], 'raffle-events');

@@ -39,7 +39,7 @@ class RaffleEventsTest extends TestCase
             'id' => $id, 'product' => ['id' => 'prod_216', 'title' => 'AÇÃO Nº 216'],
             'user' => ['name' => 'Maria', 'phone' => '(62) 99999-0000', 'email' => 'm@x.com', 'cpf' => '123.456.789-09'],
             'quantity' => 150, 'price' => 0.49, 'subtotal' => 73.5, 'discount' => 21, 'total' => $total,
-            'discountCode' => 'DOBRO', 'params' => ['utm_source' => 'fb', 'utm_campaign' => 'kit7'], 'numbers' => [1, 2, 3],
+            'discountCode' => 'DOBRO', 'createdAt' => '2026-12-11T15:30:00-03:00', 'params' => ['utm_source' => 'fb', 'utm_campaign' => 'kit7'], 'numbers' => [1, 2, 3],
         ]];
     }
 
@@ -62,8 +62,11 @@ class RaffleEventsTest extends TestCase
         $this->assertEquals(52.5, (float)$rows[0]['total']);
         $this->assertEquals(150, (int)$rows[0]['quantity']);
         $this->assertTrue($rows[0]['campaign_id'] !== null, 'Ligada à campanha pelo id da ação.');
-        $this->assertEquals('62999990000', $rows[0]['buyer_phone']);
+        $this->assertTrue($rows[0]['buyer_phone'] === null && $rows[0]['buyer_name'] === null, 'Nada do comprador em claro.');
+        $this->assertEquals(64, strlen((string)$rows[0]['buyer_hash']));
+        $this->assertEquals(0.49, (float)$rows[0]['unit_price']);
         $this->assertTrue($rows[0]['paid_at'] !== null);
+        $this->assertEquals('2026-12-11 18:30:00', $rows[0]['sold_at'], 'Data da venda na rifa, em UTC.');
     }
 
     public function testLateExpiredDoesNotUndoPayment(): void
@@ -90,6 +93,39 @@ class RaffleEventsTest extends TestCase
         $ev = new RaffleEvents(self::$pdo);
         $this->assertEquals('ignored', $ev->handle(self::$ws, ['event' => 'user.create', 'data' => ['id' => 'u1']])['status']);
         $this->assertEquals('ignored', $ev->handle(self::$ws, ['event' => 'coisa.nova', 'data' => ['id' => 'x']])['status']);
+    }
+
+    public function testSaleLinksRaffleActionAndBackfillsNativeSales(): void
+    {
+        // Evento nativo chega antes de a campanha saber o ID da ação na rifa.
+        $p = $this->paid('ord_link');
+        $p['data']['product'] = ['id' => 'acao_999', 'title' => 'AÇÃO Nº 999'];
+        (new RaffleEvents(self::$pdo))->handle(self::$ws, $p);
+        $this->assertTrue($this->sale('ord_link')[0]['campaign_id'] === null);
+
+        // Campanha da equipe com ID provisório; a venda manda o ID do upScale + o ID da ação.
+        self::$pdo->prepare("INSERT INTO campaigns (workspace_id, external_campaign_id, title) VALUES (?, 'camp_default', 'Garagem')")->execute([self::$ws]);
+        $cid = (int)self::$pdo->lastInsertId();
+        $got = \App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, (string)$cid, 'acao_999', 'AÇÃO Nº 999', 'sorteamos');
+        $this->assertEquals($cid, $got);
+        $st = self::$pdo->prepare('SELECT external_campaign_id, title FROM campaigns WHERE id = ?'); $st->execute([$cid]); $c = $st->fetch();
+        $this->assertEquals('acao_999', $c['external_campaign_id']);
+        $this->assertEquals('Garagem', $c['title'], 'Não troca o nome que a equipe deu.');
+        $this->assertEquals($cid, (int)$this->sale('ord_link')[0]['campaign_id'], 'Venda nativa anterior ligada à campanha.');
+    }
+
+    public function testSaleOfNewActionCreatesCampaignOnlyWithIdAndTitle(): void
+    {
+        $this->assertTrue(\App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_sem_nome') === null, 'Sem título não cria.');
+        $id = \App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_nova', '', 'AÇÃO Nº 300', 'sorteamos');
+        $again = \App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_nova', '', 'AÇÃO Nº 300', 'sorteamos');
+        $this->assertTrue($id > 0);
+        $this->assertEquals($id, $again, 'Segunda venda da mesma ação usa a mesma campanha.');
+    }
+
+    public function testOldEventsAddressStillWorks(): void
+    {
+        $this->assertTrue(is_file(realpath(__DIR__ . '/../..') . '/api/v1/sorteamos-events.php'));
     }
 
     public function testHttpAcceptsSorteamosAuthHeaderAndRejectsWrongToken(): void
