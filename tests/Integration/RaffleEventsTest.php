@@ -1,0 +1,123 @@
+<?php
+
+namespace Tests\Integration;
+
+use App\Raffle\RaffleEvents;
+use PDO;
+use Tests\TestCase;
+
+/** Eventos nativos da rifa (order.paid / order.expired): guarda a venda da ação uma vez só e liga à campanha. */
+class RaffleEventsTest extends TestCase
+{
+    private static ?PDO $pdo = null;
+    private static int $ws = 0;
+    private static string $db = '';
+    private static string $token = 'tok_garagem_123456';
+
+    protected function setUp(): void
+    {
+        if (self::$pdo) return;
+        $root = realpath(__DIR__ . '/../..');
+        self::$db = sys_get_temp_dir() . '/upscale_raffle_' . getmypid() . '.sqlite';
+        @unlink(self::$db);
+        $env = array_merge(getenv(), ['DB_DRIVER' => 'sqlite', 'DB_SQLITE_PATH' => self::$db]);
+        $proc = proc_open([PHP_BINARY, $root . '/scripts/migrate.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, $env);
+        stream_get_contents($pipes[1]); stream_get_contents($pipes[2]); proc_close($proc);
+        self::$pdo = new PDO('sqlite:' . self::$db);
+        self::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        self::$pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        self::$pdo->prepare("INSERT INTO workspaces (type, name, slug, api_token_hash, admin_token_hash, status) VALUES ('merchant', 'Garagem', 'garagem-t', ?, 'x', 'active')")
+            ->execute([hash('sha256', self::$token)]);
+        self::$ws = (int)self::$pdo->lastInsertId();
+        self::$pdo->prepare("INSERT INTO campaigns (workspace_id, external_campaign_id, title) VALUES (?, 'prod_216', 'AÇÃO Nº 216')")->execute([self::$ws]);
+        register_shutdown_function(fn() => @unlink(self::$db));
+    }
+
+    private function paid(string $id, float $total = 52.5): array
+    {
+        return ['event' => 'order.paid', 'data' => [
+            'id' => $id, 'product' => ['id' => 'prod_216', 'title' => 'AÇÃO Nº 216'],
+            'user' => ['name' => 'Maria', 'phone' => '(62) 99999-0000', 'email' => 'm@x.com', 'cpf' => '123.456.789-09'],
+            'quantity' => 150, 'price' => 0.49, 'subtotal' => 73.5, 'discount' => 21, 'total' => $total,
+            'discountCode' => 'DOBRO', 'params' => ['utm_source' => 'fb', 'utm_campaign' => 'kit7'], 'numbers' => [1, 2, 3],
+        ]];
+    }
+
+    private function sale(string $id): array
+    {
+        $st = self::$pdo->prepare('SELECT * FROM raffle_sales WHERE external_order_id = ?');
+        $st->execute([$id]);
+        return $st->fetchAll();
+    }
+
+    public function testPaidIsStoredOnceAndLinkedToCampaign(): void
+    {
+        $ev = new RaffleEvents(self::$pdo);
+        $r1 = $ev->handle(self::$ws, $this->paid('ord_1'));
+        $r2 = $ev->handle(self::$ws, $this->paid('ord_1')); // reenvio da rifa
+        $this->assertEquals('success', $r1['status']);
+        $this->assertEquals('paid', $r2['sale_status']);
+        $rows = $this->sale('ord_1');
+        $this->assertEquals(1, count($rows));
+        $this->assertEquals(52.5, (float)$rows[0]['total']);
+        $this->assertEquals(150, (int)$rows[0]['quantity']);
+        $this->assertTrue($rows[0]['campaign_id'] !== null, 'Ligada à campanha pelo id da ação.');
+        $this->assertEquals('62999990000', $rows[0]['buyer_phone']);
+        $this->assertTrue($rows[0]['paid_at'] !== null);
+    }
+
+    public function testLateExpiredDoesNotUndoPayment(): void
+    {
+        $ev = new RaffleEvents(self::$pdo);
+        $ev->handle(self::$ws, $this->paid('ord_2'));
+        $r = $ev->handle(self::$ws, ['event' => 'order.expired', 'data' => ['id' => 'ord_2']]);
+        $this->assertEquals('paid', $r['sale_status']);
+        $this->assertEquals('paid', $this->sale('ord_2')[0]['status']);
+    }
+
+    public function testCreateThenExpired(): void
+    {
+        $ev = new RaffleEvents(self::$pdo);
+        $ev->handle(self::$ws, ['type' => 'order.create', 'data' => ['id' => 'ord_3', 'total' => '14,70', 'quantity' => 30]]);
+        $ev->handle(self::$ws, ['event' => 'order.expired', 'data' => ['id' => 'ord_3']]);
+        $row = $this->sale('ord_3')[0];
+        $this->assertEquals('expired', $row['status']);
+        $this->assertEquals(14.7, (float)$row['total'], 'Mantém o valor do order.create.');
+    }
+
+    public function testUnknownAndUserEventsAreIgnored(): void
+    {
+        $ev = new RaffleEvents(self::$pdo);
+        $this->assertEquals('ignored', $ev->handle(self::$ws, ['event' => 'user.create', 'data' => ['id' => 'u1']])['status']);
+        $this->assertEquals('ignored', $ev->handle(self::$ws, ['event' => 'coisa.nova', 'data' => ['id' => 'x']])['status']);
+    }
+
+    public function testHttpAcceptsSorteamosAuthHeaderAndRejectsWrongToken(): void
+    {
+        $root = realpath(__DIR__ . '/../..');
+        $port = 38400 + random_int(0, 500);
+        $env = array_merge(getenv(), ['DB_DRIVER' => 'sqlite', 'DB_SQLITE_PATH' => self::$db]);
+        $srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", 'router.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $p, $root, $env);
+        usleep(400000);
+        try {
+            $call = function (string $method, array $headers, ?array $body) use ($port) {
+                $ch = curl_init("http://127.0.0.1:$port/api/v1/raffle-events.php");
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $headers)]);
+                if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+                $out = curl_exec($ch);
+                $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_close($ch);
+                return [$code, json_decode((string)$out, true)];
+            };
+            [$c0, $b0] = $call('GET', [], null);
+            $this->assertEquals(200, $c0, 'Endereço no ar.');
+            [$c1] = $call('POST', ['X-AUTH-WEBHOOK: errado'], $this->paid('ord_http'));
+            $this->assertEquals(401, $c1);
+            [$c2, $b2] = $call('POST', ['X-AUTH-WEBHOOK: ' . self::$token], $this->paid('ord_http'));
+            $this->assertEquals(200, $c2);
+            $this->assertEquals('paid', $b2['sale_status'] ?? ($b2['data']['sale_status'] ?? null));
+        } finally {
+            proc_terminate($srv);
+        }
+    }
+}
