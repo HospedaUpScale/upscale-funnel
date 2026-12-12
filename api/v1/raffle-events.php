@@ -37,7 +37,19 @@ if (!is_array($payload)) JsonResponse::error('Corpo inválido: envie JSON.', 400
 
 $provider = strtolower(preg_replace('/[^a-z0-9_-]/i', '', (string)($_GET['provider'] ?? 'sorteamos'))) ?: 'sorteamos';
 try {
-    $r = (new RaffleEvents($pdo, $provider))->handle($ws->id, $payload, (string)($_SERVER['HTTP_X_WEBHOOK_EVENT'] ?? $_SERVER['HTTP_X_EVENT'] ?? ''));
+    $headerEvent = '';
+    foreach (['HTTP_X_WEBHOOK_EVENT', 'HTTP_X_EVENT', 'HTTP_X_EVENT_NAME', 'HTTP_X_EVENT_TYPE', 'HTTP_X_SORTEAMOS_EVENT', 'HTTP_X_HOOK_EVENT', 'HTTP_X_AUTH_WEBHOOK_EVENT'] as $h) {
+        if (!empty($_SERVER[$h])) { $headerEvent = (string)$_SERVER[$h]; break; }
+    }
+    $r = (new RaffleEvents($pdo, $provider))->handle($ws->id, $payload, $headerEvent);
+    if (($r['status'] ?? '') === 'ignored' && ($r['reason'] ?? '') === 'evento não usado pelo upScale') {
+        // Guarda o formato recebido (só nomes de campos e do evento, sem dados do comprador) para ajustar a integração.
+        try {
+            \App\Errors\Recorder::server($pdo, $ws->id, 'raffle_event_ignored', 'Evento da rifa não reconhecido: "' . mb_substr((string)($r['received_event'] ?? ''), 0, 80) . '"',
+                ['received_event' => $r['received_event'] ?? '', 'received_keys' => $r['received_keys'] ?? [], 'header_event' => $headerEvent,
+                 'data_keys' => array_slice(array_map('strval', array_keys(RaffleEvents::dataOf($payload))), 0, 40)], 'raffle-events');
+        } catch (\Throwable $ignore) {}
+    }
 } catch (\Throwable $e) {
     try {
         \App\Errors\Recorder::server($pdo, $ws->id, 'raffle_event', 'Falha ao gravar evento da rifa: ' . $e->getMessage(), [], 'raffle-events');
