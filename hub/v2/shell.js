@@ -21,6 +21,8 @@
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20h7"/>',
     wallet: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M15.5 14.5h2.5"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
     pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
     bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
@@ -122,9 +124,38 @@
       '<aside class="v2-side"><div class="v2-brand"><img src="/hub/v2/img/logo-upscale-white.svg" alt="upScale"></div>' +
       '<div style="font-size:11.5px;color:var(--side-muted);padding:0 8px;margin-top:-14px">Agência' + (me.client_count ? ' · ' + me.client_count + ' clientes' : '') + '</div>' + nav +
       '<div class="v2-user"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span></div></div></aside>' +
-      '<div class="v2-body"><header class="v2-top"><div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
+      '<div class="v2-body"><header class="v2-top"><img class="m-logo" src="/hub/v2/img/logo-upscale.svg" alt="upScale"><b class="m-title">' + esc(body.dataset.title || document.title) + '</b><div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
       '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
       '<button class="icon-btn" type="button" id="v2-theme"></button></header></div>';
+    // Celular: barra de abas embaixo (4 telas principais + Mais) e folha com o menu completo.
+    var flat = []; NAV.forEach(function (s) { s.items.forEach(function (i) { if (!i.roles || i.roles.indexOf(role) >= 0) flat.push(i); }); });
+    var TAB_IDS = ['visao', 'clientes', 'funil', 'saude'];
+    var tabs = TAB_IDS.map(function (id) { return flat.filter(function (i) { return i.id === id; })[0]; }).filter(Boolean);
+    var shortLabel = { visao: 'Início', clientes: 'Clientes', funil: 'Funil', saude: 'Saúde' };
+    var badgeOf = function (i) { return i.badge && me.badges ? (me.badges[i.badge] || 0) : 0; };
+    var moreBadge = flat.filter(function (i) { return TAB_IDS.indexOf(i.id) < 0; }).reduce(function (a, i) { return a + badgeOf(i); }, 0);
+    var inTabs = TAB_IDS.indexOf(page) >= 0;
+    var tabbar = document.createElement('nav'); tabbar.className = 'm-tabs'; tabbar.setAttribute('aria-label', 'Menu principal');
+    tabbar.innerHTML = tabs.map(function (i) {
+      var n = badgeOf(i);
+      return '<a href="' + i.href + '"' + (i.id === page ? ' class="on" aria-current="page"' : '') + '>' + svg(i.icon) + '<span>' + esc(shortLabel[i.id] || i.label) + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>';
+    }).join('') + '<button type="button" id="m-more"' + (!inTabs ? ' class="on"' : '') + '>' + svg('menu') + '<span>Mais</span>' + (moreBadge ? '<i>' + moreBadge + '</i>' : '') + '</button>';
+    var sheet = document.createElement('div'); sheet.className = 'm-sheet'; sheet.hidden = true;
+    sheet.innerHTML = '<div class="m-sheet-in" role="dialog" aria-modal="true" aria-label="Menu"><div class="m-sheet-h"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span></div><button type="button" class="icon-btn" data-close aria-label="Fechar">' + svg('close') + '</button></div>' +
+      NAV.map(function (s) {
+        var items = s.items.filter(function (i) { return !i.roles || i.roles.indexOf(role) >= 0; });
+        if (!items.length) return '';
+        return '<h6>' + s.sec + '</h6><div class="m-grid">' + items.map(function (i) {
+          var n = badgeOf(i);
+          return '<a href="' + i.href + '"' + (i.id === page ? ' class="on"' : '') + '>' + svg(i.icon) + '<span>' + esc(i.label) + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>';
+        }).join('') + '</div>';
+      }).join('') + '</div>';
+    var openSheet = function () { sheet.hidden = false; requestAnimationFrame(function () { sheet.classList.add('open'); }); document.documentElement.classList.add('m-lock'); };
+    var closeSheet = function () { sheet.classList.remove('open'); document.documentElement.classList.remove('m-lock'); setTimeout(function () { sheet.hidden = true; }, 220); };
+    tabbar.querySelector('#m-more').addEventListener('click', openSheet);
+    sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('[data-close]')) closeSheet(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+    body.appendChild(tabbar); body.appendChild(sheet);
     body.insertBefore(wrap, main);
     if (body.dataset.scope === 'workspace') { var band = wsBand(me, page); if (band) wrap.querySelector('.v2-body').appendChild(band); }
     wrap.querySelector('.v2-body').appendChild(main);
