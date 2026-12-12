@@ -784,6 +784,83 @@ class SecurityHardeningTest extends TestCase
         $this->assertEquals(401, $this->httpWithHeaders('GET', '/api/admin/auth-status.php', null, ['Authorization: Bearer ' . $d2['token']])[0]);
     }
 
+    public function testTwoFactorLoginNeedsTheAppCodeOrARecoveryCode(): void
+    {
+        $email = 'duas.' . bin2hex(random_bytes(3)) . '@example.test';
+        self::$pdo->prepare("INSERT INTO users (name, email, password_hash) VALUES ('Duas Etapas', ?, ?)")->execute([$email, password_hash('senha-duas-etapas-1', PASSWORD_DEFAULT)]);
+        $uid = (int)self::$pdo->lastInsertId();
+        self::$pdo->prepare("INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES (?, ?, 'merchant_admin')")->execute([self::$ws['sec-a']['id'], $uid]);
+        $login = function (?string $otp = null) use ($email): array {
+            $body = ['type' => 'client', 'username' => $email, 'password' => 'senha-duas-etapas-1'];
+            if ($otp !== null) $body['otp'] = $otp;
+            return $this->http('POST', '/api/admin/login.php', $body, ['X-Forwarded-For: 10.8.0.' . random_int(1, 250)]);
+        };
+
+        [$st, $d] = $login();
+        $this->assertEquals(200, $st, 'Sem 2 etapas ativas, entra só com a senha.');
+        $h = ['Authorization: Bearer ' . $d['token'], 'X-Requested-With: upscale-hub'];
+
+        [$st, $start] = $this->http('POST', '/api/admin/two-factor.php', ['action' => 'start'], $h);
+        $this->assertEquals(200, $st);
+        $this->assertStringContains('otpauth://totp/', $start['uri'] ?? '');
+        $this->assertStringContains('data:image/svg+xml', $start['qr_svg'] ?? '');
+        $secret = $start['secret'];
+        [$st] = $this->http('POST', '/api/admin/two-factor.php', ['action' => 'confirm', 'code' => '000000'], $h);
+        $this->assertEquals(422, $st, 'Código errado não ativa.');
+        $step = \App\Auth\Totp::step();
+        [$st, $conf] = $this->http('POST', '/api/admin/two-factor.php', ['action' => 'confirm', 'code' => \App\Auth\Totp::code($secret, $step)], $h);
+        $this->assertEquals(200, $st);
+        $this->assertEquals(8, count($conf['recovery_codes'] ?? []));
+        $stored = (string)self::$pdo->query("SELECT totp_recovery FROM users WHERE id = {$uid}")->fetchColumn();
+        $this->assertFalse(str_contains($stored, $conf['recovery_codes'][0]), 'Códigos de recuperação ficam só como hash.');
+
+        [$st, $d] = $login();
+        $this->assertEquals(401, $st);
+        $this->assertEquals('otp_required', $d['status'] ?? null, 'Senha certa sem o código: pede o código.');
+        $this->assertTrue(empty($d['token']));
+        $this->assertEquals(401, $login('123456')[0], 'Código errado não entra.');
+        $next = \App\Auth\Totp::code($secret, $step + 1);
+        [$st, $d] = $login($next);
+        $this->assertEquals(200, $st, 'Código do app certo entra.');
+        $this->assertTrue(!empty($d['token']));
+        $this->assertEquals(401, $login($next)[0], 'O mesmo código não entra duas vezes.');
+        $rc = strtolower($conf['recovery_codes'][3]);
+        $this->assertEquals(200, $login($rc)[0], 'Código de recuperação entra (sem diferenciar maiúsculas).');
+        $this->assertEquals(401, $login($rc)[0], 'Código de recuperação vale uma vez só.');
+
+        $h2 = ['Authorization: Bearer ' . $d['token'], 'X-Requested-With: upscale-hub'];
+        [$st, $info] = $this->http('GET', '/api/admin/two-factor.php', null, $h2);
+        $this->assertTrue($info['enabled'] ?? false);
+        $this->assertEquals(7, $info['recovery_left'] ?? null);
+        $this->assertEquals(422, $this->http('POST', '/api/admin/two-factor.php', ['action' => 'disable', 'code' => '000000'], $h2)[0]);
+        $this->assertEquals(200, $this->http('POST', '/api/admin/two-factor.php', ['action' => 'disable', 'code' => $conf['recovery_codes'][0]], $h2)[0]);
+        $this->assertEquals(200, $login()[0], 'Desativado: volta a entrar só com a senha.');
+    }
+
+    public function testFixedSuperTokenNeverGoesToTheBrowserAndCanBeLockedToIps(): void
+    {
+        [$st, $d] = $this->http('POST', '/api/admin/login.php', ['token' => self::SUPER_TOKEN], ['X-Forwarded-For: 10.9.0.' . random_int(1, 250)]);
+        $this->assertEquals(200, $st);
+        $this->assertTrue(!empty($d['token']) && $d['token'] !== self::SUPER_TOKEN, 'Login com o token fixo vira uma sessão com validade.');
+        $this->assertTrue(!empty($d['expires_at']));
+        [, $a] = $this->http('GET', '/api/admin/auth-status.php', null, ['Authorization: Bearer ' . $d['token']]);
+        $this->assertEquals('super_admin', $a['auth']['role'] ?? null);
+
+        // Lista de IPs: fora dela o token fixo não vale (as sessões de login continuam valendo).
+        $wsRepo = new \App\Repositories\WorkspaceRepository(self::$pdo);
+        $prevIp = $_SERVER['REMOTE_ADDR'] ?? null;
+        putenv('SUPER_ADMIN_TOKEN_ALLOWED_IPS=203.0.113.7, 203.0.113.8');
+        try {
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.20';
+            $this->assertEquals(null, (new \App\Auth\AdminAuth($wsRepo, self::SUPER_TOKEN))->authenticate(self::SUPER_TOKEN));
+            $_SERVER['REMOTE_ADDR'] = '203.0.113.8';
+            $this->assertEquals('super_admin', (new \App\Auth\AdminAuth($wsRepo, self::SUPER_TOKEN))->authenticate(self::SUPER_TOKEN)['role'] ?? null);
+        } finally {
+            putenv('SUPER_ADMIN_TOKEN_ALLOWED_IPS');
+            if ($prevIp === null) unset($_SERVER['REMOTE_ADDR']); else $_SERVER['REMOTE_ADDR'] = $prevIp;
+        }
+    }
+
     public function testRemovingOrEditingAUserEndsTheirAccessRightAway(): void
     {
         $master = ['Authorization: Bearer ' . self::SUPER_TOKEN];

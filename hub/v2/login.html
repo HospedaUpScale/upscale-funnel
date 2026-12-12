@@ -37,6 +37,7 @@
   .lg-row label { display: flex; gap: 8px; align-items: center; color: var(--ink-2); }
   .lg-row a, .lg-link { color: var(--brand-text); font-weight: 600; cursor: pointer; background: none; border: 0; padding: 0; font-size: 13px; }
   .lg-form .btn.pri { height: 48px; font-size: 15px; margin-top: 4px; }
+  #lg-otp-f[hidden] { display: none; }
   .lg-foot { margin-top: 32px; font-size: 12px; color: var(--ink-3); }
   .lg-theme { position: fixed; top: 18px; right: 18px; }
   @media (max-width: 900px) { body { grid-template-columns: 1fr; } .lg-art { padding: 28px 24px 32px; min-height: 0; } .lg-claim { margin-top: 32px; } .lg-claim h2 { font-size: 28px; } .lg-stats { display: none; } }
@@ -62,6 +63,7 @@
       <label class="field">E-mail ou usuário<input id="lg-u" type="text" autocomplete="username" placeholder="voce@empresa.com" required></label>
       <label class="field lg-pass">Senha<input id="lg-p" type="password" autocomplete="current-password" placeholder="Sua senha" required><button type="button" id="lg-eye">Mostrar</button></label>
       <div class="lg-row"><label><input type="checkbox" checked> Manter conectado</label><button type="button" class="lg-link" id="lg-forgot">Esqueci a senha</button></div>
+      <label class="field" id="lg-otp-f" hidden>Código do app autenticador<input id="lg-otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 dígitos ou código de recuperação" maxlength="12"></label>
       <button class="btn pri" type="submit" id="lg-go">Entrar</button>
     </form>
   </div>
@@ -114,7 +116,14 @@
     e.preventDefault(); var u = $('lg-u').value.trim(), p = $('lg-p').value, b = $('lg-go');
     if (!u || !p) { err($('lg-err'), 'Preencha o e-mail e a senha.'); return; }
     b.disabled = true; b.textContent = 'Entrando…'; err($('lg-err'), '');
-    post('/api/admin/login.php', { type: type, username: u, password: p, session: 'cookie' }).then(function (d) {
+    var body = { type: type, username: u, password: p, session: 'cookie' };
+    if (!$('lg-otp-f').hidden) body.otp = $('lg-otp').value.trim();
+    post('/api/admin/login.php', body).then(function (d) {
+      if (d.status === 'otp_required') {
+        // Senha certa; a conta tem verificação em duas etapas.
+        $('lg-otp-f').hidden = false; $('lg-otp').value = ''; $('lg-otp').focus();
+        err($('lg-err'), d.message || 'Digite o código do app autenticador.', true); b.disabled = false; b.textContent = 'Confirmar'; return;
+      }
       if (d.status === 'success') {
         // Sessão no cookie HttpOnly (o token não volta para a página); aqui só a marca de que há login.
         localStorage.removeItem('upscale_admin_token');

@@ -37,7 +37,7 @@ class AdminAuth
         $token = trim($token);
 
         // 1. Super Admin check
-        if (!empty($this->superAdminToken) && hash_equals($this->superAdminToken, $token)) {
+        if (!empty($this->superAdminToken) && hash_equals($this->superAdminToken, $token) && self::superTokenIpAllowed()) {
             return [
                 'role' => 'super_admin',
                 'workspace' => null
@@ -132,6 +132,25 @@ class AdminAuth
             }
         } catch (\Throwable $e) {
             return false;
+        }
+        return false;
+    }
+
+    /**
+     * SUPER_ADMIN_TOKEN_ALLOWED_IPS (lista separada por vírgula): o token master fixo só vale a partir
+     * desses IPs (ex.: o servidor das automações). Vazio = vale de qualquer IP (como antes).
+     */
+    private static function superTokenIpAllowed(): bool
+    {
+        $list = trim((string) (getenv('SUPER_ADMIN_TOKEN_ALLOWED_IPS') ?: ''));
+        if ($list === '') {
+            return true;
+        }
+        $ip = \App\Security\ClientIp::get();
+        foreach (array_filter(array_map('trim', explode(',', $list))) as $allowed) {
+            if (hash_equals($allowed, $ip)) {
+                return true;
+            }
         }
         return false;
     }

@@ -33,6 +33,13 @@ function login_session_token(array $session): ?string
 }
 
 $superAdminToken = (string) ($config['super_admin_token'] ?? '');
+$otp = trim((string) ($input['otp'] ?? ''));
+
+/** Senha certa, falta o código do app autenticador: o painel mostra o campo e reenvia com "otp". */
+function login_need_otp(): void
+{
+    JsonResponse::send(['status' => 'otp_required', 'message' => 'Digite o código de 6 dígitos do app autenticador (ou um código de recuperação).'], 401);
+}
 
 // Sem bloqueio de acesso: erros seguidos só deixam cada nova resposta de erro um pouco mais lenta
 // (veja login_fail), o que atrapalha quem tenta adivinhar senhas sem trancar quem errou a senha.
@@ -98,6 +105,21 @@ if ($directToken !== '') {
         login_fail('Token administrativo inválido.', $rateLimiter, $rateKey);
     }
 
+    // Token master fixo: nunca volta para o navegador. Vira uma sessão master de 12 h (cookie), como o login por senha,
+    // e respeita a verificação em duas etapas do master do ambiente (ADMIN_TOTP_SECRET).
+    if ($auth['role'] === 'super_admin' && !isset($auth['user_id'])) {
+        if (\App\Auth\TwoFactor::envMasterSecret() !== '') {
+            if ($otp === '') {
+                login_need_otp();
+            }
+            if (!\App\Auth\TwoFactor::checkEnvMaster($otp)) {
+                login_fail('Código de verificação incorreto.', $rateLimiter, $rateKey);
+            }
+        }
+        $rateLimiter->clear($rateKey);
+        login_master_success($pdo, 0, 'upScale Master', 'token');
+    }
+
     $rateLimiter->clear($rateKey);
 
     JsonResponse::send([
@@ -146,6 +168,15 @@ if ($type === '' || $type === 'master') {
         && hash_equals($masterPass, $password);
 
     if ($isMaster) {
+        if (\App\Auth\TwoFactor::envMasterSecret() !== '') {
+            if ($otp === '') {
+                login_need_otp();
+            }
+            if (!\App\Auth\TwoFactor::checkEnvMaster($otp)) {
+                $rateLimiter->hit($accountKey);
+                login_fail('Código de verificação incorreto.', $rateLimiter, $rateKey);
+            }
+        }
         $rateLimiter->clear($rateKey);
         $rateLimiter->clear($accountKey);
         login_master_success($pdo, 0, 'upScale Master', $username);
@@ -163,6 +194,18 @@ if (!$user || empty($user['password_hash']) || !password_verify($password, $user
     login_fail($type === 'client'
         ? 'E-mail ou senha incorretos. Confira os dados enviados pela sua agência.'
         : 'Usuário ou senha incorretos. Verifique suas credenciais.', $rateLimiter, $rateKey);
+}
+
+// Verificação em duas etapas (quem ativou no painel): senha certa + código do app ou de recuperação.
+$twoFactor = new \App\Auth\TwoFactor($pdo);
+if ($twoFactor->enabled((int) $user['id'])) {
+    if ($otp === '') {
+        login_need_otp();
+    }
+    if (!$twoFactor->check((int) $user['id'], $otp)) {
+        $rateLimiter->hit($accountKey);
+        login_fail('Código de verificação incorreto.', $rateLimiter, $rateKey);
+    }
 }
 
 $memberships = $users->activeMemberships((int) $user['id']);
