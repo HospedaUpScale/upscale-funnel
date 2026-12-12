@@ -22,6 +22,15 @@ $type = strtolower(trim((string) ($input['type'] ?? '')));
 $username = trim((string) ($input['username'] ?? $input['email'] ?? ''));
 $password = trim((string) ($input['password'] ?? ''));
 $directToken = trim((string) ($input['token'] ?? ''));
+// Painel novo: a sessão vai só no cookie HttpOnly e o token não volta no JSON (o JavaScript nunca o vê).
+$GLOBALS['loginCookieOnly'] = ($input['session'] ?? '') === 'cookie';
+
+/** Grava a sessão no cookie e devolve o token para o JSON (vazio quando o painel pediu sessão só em cookie). */
+function login_session_token(array $session): ?string
+{
+    \App\Auth\AdminCookie::set($session['token'], $session['expires_at']);
+    return !empty($GLOBALS['loginCookieOnly']) ? null : $session['token'];
+}
 
 $superAdminToken = (string) ($config['super_admin_token'] ?? '');
 
@@ -61,7 +70,7 @@ function login_master_success(PDO $pdo, int $userId, string $name, string $email
 
     JsonResponse::send([
         'status'     => 'success',
-        'token'      => $session['token'],
+        'token'      => login_session_token($session),
         'expires_at' => $session['expires_at'],
         'role'       => 'super_admin',
         'login_type' => 'master',
@@ -195,7 +204,7 @@ if ($teamRole) {
     }
     JsonResponse::send([
         'status'     => 'success',
-        'token'      => $session['token'],
+        'token'      => login_session_token($session),
         'expires_at' => $session['expires_at'],
         'role'       => $teamRole,
         'login_type' => 'team',
@@ -223,7 +232,7 @@ foreach ($memberships as $m) {
 }
 
 $role = $chosen['membership_role'] === 'partner_admin' ? 'partner_admin' : 'merchant_admin';
-$session = (new AuthSessionRepository($pdo))->create((int) $user['id'], (int) $chosen['workspace_id'], $role);
+$session = (new AuthSessionRepository($pdo))->create((int) $user['id'], (int) $chosen['workspace_id'], $role, max(1, (int) (getenv('ADMIN_SESSION_HOURS') ?: 72)));
 
 $rateLimiter->clear($rateKey);
 $rateLimiter->clear($accountKey);
@@ -231,7 +240,7 @@ $rateLimiter->clear($accountKey);
 
 JsonResponse::send([
     'status' => 'success',
-    'token'  => $session['token'],
+    'token'  => login_session_token($session),
     'role'   => $role,
     'login_type' => 'client',
     'expires_at' => $session['expires_at'],

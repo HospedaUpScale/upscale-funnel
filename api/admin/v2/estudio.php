@@ -36,6 +36,9 @@ if ($action === 'page' && $method === 'GET') {
     $offer = (new PreviewLinks($pdo))->resolve((string)$request->get('t', ''));
     while (ob_get_level() > 0) ob_end_clean();
     header_remove('Access-Control-Allow-Origin');
+    // A prévia com os tempos abre num iframe do próprio painel: libera o mesmo domínio (o resto do admin é DENY).
+    header('X-Frame-Options: SAMEORIGIN');
+    header("Content-Security-Policy: frame-ancestors 'self'");
     header('X-Robots-Tag: noindex, nofollow');
     header('Referrer-Policy: no-referrer');
     if (!$offer) {

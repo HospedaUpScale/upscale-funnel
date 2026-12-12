@@ -60,7 +60,22 @@
   ];
   var ROLE_LABEL = { super_admin: 'Super admin', account_manager: 'Gestor de contas', operator: 'Operador', partner_admin: 'Parceiro', merchant_admin: 'Cliente' };
 
+  // Sessão: o token fica num cookie HttpOnly (o JavaScript não lê). 'upscale_admin_session' só marca que há login.
+  // token() é a cópia antiga em localStorage (logins de antes da mudança); some quando a sessão passa para o cookie.
   function token() { try { return localStorage.getItem('upscale_admin_token') || ''; } catch (e) { return ''; } }
+  function logged() { try { return !!token() || localStorage.getItem('upscale_admin_session') === '1'; } catch (e) { return false; } }
+  function forget() { try { localStorage.removeItem('upscale_admin_token'); localStorage.removeItem('upscale_admin_session'); sessionStorage.removeItem('upscale_v2_me'); } catch (e) {} }
+  function logout(all) {
+    var p = all ? api('/api/admin/sessions.php', { method: 'POST', body: { action: 'revoke_all' } }) : api('/api/admin/logout.php', { method: 'POST', body: {} });
+    return p.catch(function () {}).then(function () { forget(); location.href = '/hub/v2/login.html'; });
+  }
+  // Login antigo (token legível em localStorage): passa a sessão para o cookie e apaga a cópia.
+  function adopt() {
+    if (!token()) return Promise.resolve();
+    return api('/api/admin/sessions.php', { method: 'POST', body: { action: 'adopt' } }).then(function () {
+      try { localStorage.setItem('upscale_admin_session', '1'); localStorage.removeItem('upscale_admin_token'); } catch (e) {}
+    }).catch(function () {});
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   function api(url, opt) {
@@ -68,12 +83,13 @@
     var h = Object.assign({}, opt.headers || {});
     var t = token();
     if (t) { h.Authorization = 'Bearer ' + t; h['X-Admin-Token'] = t; }
+    h['X-Requested-With'] = 'upscale-hub'; // com a sessão em cookie, a API só aceita escrita com este cabeçalho
     var body = opt.body;
     if (body && typeof body === 'object' && !(body instanceof FormData)) { body = JSON.stringify(body); h['Content-Type'] = 'application/json'; }
     return fetch(url, Object.assign({}, opt, { headers: h, body: body, cache: 'no-store' })).then(function (r) {
       return r.text().then(function (txt) {
         var d = null; try { d = txt ? JSON.parse(txt) : null; } catch (e) {}
-        if (r.status === 401) { location.href = '/hub/v2/login.html?next=' + encodeURIComponent(location.pathname); throw new Error('Sessão expirada'); }
+        if (r.status === 401) { forget(); location.href = '/hub/v2/login.html?next=' + encodeURIComponent(location.pathname); throw new Error('Sessão expirada'); }
         if (!r.ok || !d) { var err = new Error((d && (d.error || d.message)) || ('HTTP ' + r.status)); err.status = r.status; err.data = d; throw err; }
         return d;
       });
@@ -123,7 +139,8 @@
     wrap.innerHTML =
       '<aside class="v2-side"><div class="v2-brand"><img src="/hub/v2/img/logo-upscale-white.svg" alt="upScale"></div>' +
       '<div style="font-size:11.5px;color:var(--side-muted);padding:0 8px;margin-top:-14px">Agência' + (me.client_count ? ' · ' + me.client_count + ' clientes' : '') + '</div>' + nav +
-      '<div class="v2-user"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span></div></div></aside>' +
+      '<div class="v2-user"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span>' +
+      '<span class="v2-out"><button type="button" data-out="1">Sair</button> · <button type="button" data-out="all" title="Encerra o login em todos os navegadores e aparelhos">Sair de todos</button></span></div></div></aside>' +
       '<div class="v2-body"><header class="v2-top"><img class="m-logo" src="/hub/v2/img/logo-upscale.svg" alt="upScale"><b class="m-title">' + esc(body.dataset.title || document.title) + '</b><div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
       '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
       '<button class="icon-btn" type="button" id="v2-theme"></button></header></div>';
@@ -149,12 +166,20 @@
           var n = badgeOf(i);
           return '<a href="' + i.href + '"' + (i.id === page ? ' class="on"' : '') + '>' + svg(i.icon) + '<span>' + esc(i.label) + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>';
         }).join('') + '</div>';
-      }).join('') + '</div>';
+      }).join('') + '<div class="v2-out m-out"><button type="button" data-out="1">Sair</button> · <button type="button" data-out="all">Sair de todos os aparelhos</button></div></div>';
     var openSheet = function () { sheet.hidden = false; requestAnimationFrame(function () { sheet.classList.add('open'); }); document.documentElement.classList.add('m-lock'); };
     var closeSheet = function () { sheet.classList.remove('open'); document.documentElement.classList.remove('m-lock'); setTimeout(function () { sheet.hidden = true; }, 220); };
     tabbar.querySelector('#m-more').addEventListener('click', openSheet);
     sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('[data-close]')) closeSheet(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+    [wrap, sheet].forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-out]'); if (!b) return;
+        var all = b.dataset.out === 'all';
+        if (all && !confirm('Encerrar o login em todos os navegadores e aparelhos (inclusive este)?')) return;
+        logout(all);
+      });
+    });
     body.appendChild(tabbar); body.appendChild(sheet);
     body.insertBefore(wrap, main);
     if (body.dataset.scope === 'workspace') { var band = wsBand(me, page); if (band) wrap.querySelector('.v2-body').appendChild(band); }
@@ -345,20 +370,20 @@
   function me() {
     if (meP) return meP;
     var fresh = api('/api/admin/auth-status.php').then(function (d) {
-      try { sessionStorage.setItem(ME_KEY, JSON.stringify({ t: String(token()).slice(-12), at: Date.now(), d: d })); } catch (e) {}
+      try { sessionStorage.setItem(ME_KEY, JSON.stringify({ t: String(token() || 'cookie').slice(-12), at: Date.now(), d: d })); } catch (e) {}
       return meShape(d);
     });
     // Navegação entre telas: usa a sessão guardada (até 10 min) para montar o menu na hora; a resposta nova chega em segundo plano.
     try {
       var c = JSON.parse(sessionStorage.getItem(ME_KEY) || 'null');
-      if (c && c.t === String(token()).slice(-12) && Date.now() - c.at < 600000) { fresh.catch(function () { try { sessionStorage.removeItem(ME_KEY); } catch (e) {} }); meP = Promise.resolve(meShape(c.d)); return meP; }
+      if (c && c.t === String(token() || 'cookie').slice(-12) && Date.now() - c.at < 600000) { fresh.catch(function () { try { sessionStorage.removeItem(ME_KEY); } catch (e) {} }); meP = Promise.resolve(meShape(c.d)); return meP; }
     } catch (e) {}
     meP = fresh; return meP;
   }
   function ready(fn) {
     var go = function () {
-      if (!token()) { location.href = '/hub/v2/login.html?next=' + encodeURIComponent(location.pathname); return; }
-      me().then(function (m) {
+      if (!logged()) { location.href = '/hub/v2/login.html?next=' + encodeURIComponent(location.pathname); return; }
+      adopt().then(me).then(function (m) {
         if (m.role === 'partner_admin' && document.body.dataset.page !== 'parceiro') { location.href = '/hub/v2/parceiro.html'; return; }
         frame(m); if (fn) fn(m);
       }).catch(function (e) { frame({}); toast('Não foi possível carregar: ' + e.message); });
@@ -366,5 +391,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
 
-  window.v2 = { api: api, me: me, ws: function () { return meP ? meP.then(wsId) : Promise.resolve(wsId(null)); }, clients: function () { return me().then(clients); }, ready: ready, brl: brl, pct: pct, int: int, date: date, signed: signed, esc: esc, toast: toast, modal: modal, svg: svg, setTheme: setTheme, filter: filter, fq: fq, ptxt: ptxt, newClient: newClient };
+  window.v2 = { api: api, me: me, logout: logout, forget: forget, ws: function () { return meP ? meP.then(wsId) : Promise.resolve(wsId(null)); }, clients: function () { return me().then(clients); }, ready: ready, brl: brl, pct: pct, int: int, date: date, signed: signed, esc: esc, toast: toast, modal: modal, svg: svg, setTheme: setTheme, filter: filter, fq: fq, ptxt: ptxt, newClient: newClient };
 })();

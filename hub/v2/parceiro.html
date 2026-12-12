@@ -75,10 +75,7 @@
   paint();
   document.getElementById('v2-theme').onclick = function () { v2.setTheme(!document.documentElement.classList.contains('dark')); };
   document.getElementById('pt-out').onclick = function () {
-    v2.api('/api/admin/logout.php', { method: 'POST' }).catch(function () {}).then(function () {
-      try { localStorage.removeItem('upscale_admin_token'); } catch (e) {}
-      location.href = '/hub/v2/login.html';
-    });
+    v2.logout(false);
   };
 })();
 
@@ -218,7 +215,7 @@ v2.ready(async function (me) {
   async function downloadCsv() {
     var t = ''; try { t = localStorage.getItem('upscale_admin_token') || ''; } catch (e) {}
     try {
-      var r = await fetch(withP(API + '?view=extrato&format=csv' + filterQs()), { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' });
+      var r = await fetch(withP(API + '?view=extrato&format=csv' + filterQs()), { headers: t ? { Authorization: 'Bearer ' + t } : {}, credentials: 'same-origin', cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       var blob = await r.blob(), a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'extrato-upscale.csv'; document.body.appendChild(a); a.click();

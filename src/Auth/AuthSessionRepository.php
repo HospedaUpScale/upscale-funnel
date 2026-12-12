@@ -71,6 +71,15 @@ class AuthSessionRepository
         $this->pdo->prepare('DELETE FROM admin_sessions WHERE user_id = ?')->execute([$userId]);
     }
 
+    /** Sessões ainda válidas de um usuário (quantos navegadores/aparelhos estão logados). */
+    public function countForUser(int $userId): int
+    {
+        $this->ensureSchema();
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM admin_sessions WHERE user_id = ? AND expires_at > ?');
+        $stmt->execute([$userId, gmdate('Y-m-d H:i:s')]);
+        return (int) $stmt->fetchColumn();
+    }
+
     public function revokeForUserWorkspace(int $userId, int $workspaceId): void
     {
         $this->ensureSchema();
