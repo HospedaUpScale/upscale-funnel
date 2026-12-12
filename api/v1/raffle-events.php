@@ -41,7 +41,8 @@ try {
     foreach (['HTTP_X_WEBHOOK_EVENT', 'HTTP_X_EVENT', 'HTTP_X_EVENT_NAME', 'HTTP_X_EVENT_TYPE', 'HTTP_X_SORTEAMOS_EVENT', 'HTTP_X_HOOK_EVENT', 'HTTP_X_AUTH_WEBHOOK_EVENT'] as $h) {
         if (!empty($_SERVER[$h])) { $headerEvent = (string)$_SERVER[$h]; break; }
     }
-    $r = (new RaffleEvents($pdo, $provider))->handle($ws->id, $payload, $headerEvent);
+    $secret = (string)($config['webhook_secret'] ?? '') !== '' ? (string)$config['webhook_secret'] : (string)($config['postback_secret'] ?? '');
+    $r = (new RaffleEvents($pdo, $provider, $secret))->handle($ws->id, $payload, $headerEvent);
     if (($r['status'] ?? '') === 'ignored' && ($r['reason'] ?? '') === 'evento não usado pelo upScale') {
         // Guarda o formato recebido (só nomes de campos e do evento, sem dados do comprador) para ajustar a integração.
         try {

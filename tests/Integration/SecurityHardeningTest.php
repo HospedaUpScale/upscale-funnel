@@ -765,6 +765,14 @@ class SecurityHardeningTest extends TestCase
         $this->assertStringContains('LIBERADO', (string)$w2['veredicto']);
         $this->assertEquals(1, (int)$cardRow()['upsell_converted']);
         $this->assertTrue(($w2['reserva']['pago'] ?? false) === true, 'O card reabre na reserva.');
+
+        // Conciliação da rifa: consulta por pedido, com o token de API, também traz a reserva (como a doc promete).
+        [$st3, $w3] = $this->http('GET', '/api/v1/winner.php?order_id=' . urlencode($orderId), null, ['Authorization: Bearer ' . $apiToken]);
+        $this->assertEquals(200, $st3);
+        $this->assertTrue($w3['upsell_converted']);
+        $this->assertTrue(($w3['reserva']['pago'] ?? false) === true, 'Consulta por order_id traz a reserva.');
+        $this->assertEquals(5, (int)($w3['reserva']['quotas'] ?? 0));
+        $this->assertEquals(7.0, (float)($w3['reserva']['valor'] ?? 0));
     }
 
     public function testPartnerOnlyCreatesClientsInsideItsOwnTree(): void

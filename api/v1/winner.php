@@ -98,9 +98,10 @@ if ($isEntitled && $hasConverted) {
     $veredicto = 'NÃO ELEGÍVEL: O valor da compra (R$ ' . number_format((float)$found['base_amount'], 2, ',', '.') . ') foi inferior ao mínimo exigido (R$ ' . number_format((float)$found['min_order'], 2, ',', '.') . ') para o bônus extra.';
 }
 
-// Reserva do upsell deste card (se já foi pago): o card abre direto na tela de reserva.
+// Reserva do upsell deste card (se já foi pago): o card abre direto na tela de reserva, e a rifa
+// concilia por pedido ou telefone (consulta autenticada com o token de API) vendo as cotas e os números.
 $reserva = null;
-if ($token !== '') {
+{
     // Qualquer Pix pago deste card (o comprador pode ter gerado mais de um).
     // Com offer_id (fluxo de ofertas): só conta o pagamento da oferta aberta.
     $reqOfferId = (int)($request->get('offer_id') ?? 0);
