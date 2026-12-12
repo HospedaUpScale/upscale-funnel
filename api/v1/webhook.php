@@ -220,12 +220,14 @@ $semOferta = false;
 if ($campaignId) {
     $flow = \App\Campaigns\OfferFlow::active($pdo, $targetWsId, $campaignId, \App\Campaigns\OfferFlow::buyerSeed($extOrderIdRaw));
     if ($flow) {
-        $customerKey = \App\Campaigns\OfferFlow::customerKey(['customer_cpf' => $cpf, 'customer_phone' => $phone]);
+        $buyerCard = ['customer_cpf' => $cpf, 'customer_phone' => $phone];
+        $customerKey = \App\Campaigns\OfferFlow::customerKey($buyerCard);
+        $legacyKey = \App\Campaigns\OfferFlow::legacyCustomerKey($buyerCard);
         $servable = \App\Campaigns\OfferFlow::servableIds($pdo, $targetWsId, $campaignId);
         $perPurchase = \App\Campaigns\OfferFlow::perPurchase($flow);
         $step = $perPurchase ? \App\Campaigns\OfferFlow::purchaseStep($pdo, $targetWsId, $cpf ?: null, $phone ?: null, (string)$extOrderId) : 0;
         $entryId = $step === null ? null
-            : \App\Campaigns\OfferFlow::entry($flow, $servable, \App\Campaigns\OfferFlow::seen($pdo, $targetWsId, $customerKey), $amount, null, $step);
+            : \App\Campaigns\OfferFlow::entry($flow, $servable, \App\Campaigns\OfferFlow::seen($pdo, $targetWsId, $customerKey, $legacyKey), $amount, null, $step);
         if ($entryId) {
             $offer = $offerRepo->find($entryId, $targetWsId) ?: $offer;
         } else {

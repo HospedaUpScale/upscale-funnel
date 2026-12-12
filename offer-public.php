@@ -230,7 +230,8 @@ if ($offerFlow) {
         $flowCard = $stCard->fetch(PDO::FETCH_ASSOC) ?: null;
     }
     $flowKey = $flowCard ? \App\Campaigns\OfferFlow::customerKey($flowCard) : null;
-    $flowSeen = \App\Campaigns\OfferFlow::seen($pdo, (int)$offer['workspace_id'], $flowKey);
+    $flowSeen = \App\Campaigns\OfferFlow::seen($pdo, (int)$offer['workspace_id'], $flowKey,
+        $flowCard ? \App\Campaigns\OfferFlow::legacyCustomerKey($flowCard) : null);
     if ($flowKey && $request->get('preview') !== '1') {
         \App\Campaigns\OfferFlow::markSeen($pdo, (int)$offer['workspace_id'], $flowKey, (int)$offer['id']);
     }
