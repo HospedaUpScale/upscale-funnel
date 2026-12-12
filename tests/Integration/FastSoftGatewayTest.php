@@ -3,6 +3,7 @@
 namespace Tests\Integration;
 
 use App\Pix\FastSoftGateway;
+use App\Pix\FastSoftReconcile;
 use App\Pix\FastSoftSync;
 use App\Pix\GatewayException;
 use App\Pix\GatewayFactory;
@@ -203,6 +204,49 @@ class FastSoftGatewayTest extends TestCase
         $st = self::$pdo->prepare('SELECT status FROM orders WHERE id = ?');
         $st->execute([$r['order']['id']]);
         $this->assertEquals('paid', $st->fetchColumn());
+    }
+
+    public function testReconciliationSettlesPaidPixWhoseNoticeNeverArrived(): void
+    {
+        // Cobrança de 10 minutos atrás, paga na FastSoft, sem aviso e sem consulta da página.
+        $old = $this->pendingCharge(10.0);
+        self::$pdo->prepare('UPDATE transactions SET created_at = ? WHERE id = ?')
+            ->execute([gmdate('Y-m-d H:i:s', time() - 600), $old['tx']['id']]);
+        self::$remote[$old['tx']['gateway_tx_id']]['status'] = 'paid';
+        // Cobrança recém-criada: ainda não entra na conciliação.
+        $fresh = $this->pendingCharge(10.0);
+        self::$remote[$fresh['tx']['gateway_tx_id']]['status'] = 'paid';
+
+        $r = FastSoftReconcile::run(self::$pdo, []);
+        $this->assertTrue($r['settled'] >= 1);
+        $tx = new TransactionRepository(self::$pdo);
+        $this->assertEquals('paid', $tx->find((int)$old['tx']['id'])['status']);
+        $this->assertEquals('pending', $tx->find((int)$fresh['tx']['id'])['status'], 'Cobrança de menos de 2 minutos fica para a próxima rodada.');
+        $ev = self::$pdo->prepare("SELECT COUNT(*) FROM conversion_events WHERE order_id = ? AND event_name = 'pix_paid'");
+        $ev->execute([$old['order']['id']]);
+        $this->assertEquals(1, (int)$ev->fetchColumn());
+        $ev->closeCursor();
+
+        $again = FastSoftReconcile::run(self::$pdo, []);
+        $this->assertEquals(0, $again['settled'], 'Pix já liquidado não é liquidado de novo.');
+    }
+
+    public function testReconciliationSkipsOldPendingAndKeepsExpiredWindowShort(): void
+    {
+        $ancient = $this->pendingCharge(10.0);
+        self::$pdo->prepare('UPDATE transactions SET created_at = ? WHERE id = ?')
+            ->execute([gmdate('Y-m-d H:i:s', time() - 72 * 3600), $ancient['tx']['id']]);
+        $expired = $this->pendingCharge(10.0);
+        self::$pdo->prepare("UPDATE transactions SET status = 'expired', created_at = ? WHERE id = ?")
+            ->execute([gmdate('Y-m-d H:i:s', time() - 5 * 3600), $expired['tx']['id']]);
+        self::$remote[$ancient['tx']['gateway_tx_id']]['status'] = 'paid';
+        self::$remote[$expired['tx']['gateway_tx_id']]['status'] = 'paid';
+        self::$calls = [];
+        FastSoftReconcile::run(self::$pdo, []);
+        foreach (self::$calls as $c) {
+            $this->assertFalse(str_contains($c['url'], (string)$ancient['tx']['gateway_tx_id']), 'Fora da janela de 48 h.');
+            $this->assertFalse(str_contains($c['url'], (string)$expired['tx']['gateway_tx_id']), 'Expirado há mais de 3 h.');
+        }
     }
 
     public function testPostbackKeyIsPerWorkspaceAndPerSecret(): void

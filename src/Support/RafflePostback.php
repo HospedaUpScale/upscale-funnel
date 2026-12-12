@@ -177,14 +177,21 @@ class RafflePostback
         return ($url && filter_var($url, FILTER_VALIDATE_URL) && preg_match('#^https?://#i', $url)) ? $url : null;
     }
 
+    /** @var callable|null Para testes: fn(string $url, array $headers, string $body): array{0:int,1:string} */
+    public static $transport = null;
+
     /**
      * Envia com até 3 tentativas. Devolve o resultado para registro.
      * Com $bearer (chave do retorno automático): Authorization: Bearer <chave> e assinatura HMAC com a mesma chave.
+     * Com $idempotencyKey: cabeçalho Idempotency-Key, igual em todos os reenvios do mesmo pedido.
      */
-    public static function send(string $url, array $payload, string $secret, ?string $bearer = null): array
+    public static function send(string $url, array $payload, string $secret, ?string $bearer = null, ?string $idempotencyKey = null): array
     {
         $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $headers = ['Content-Type: application/json', 'User-Agent: upScale-Postback/1.0', 'X-Upscale-Event: ' . $payload['event']];
+        if ($idempotencyKey !== null && $idempotencyKey !== '') {
+            $headers[] = 'Idempotency-Key: ' . $idempotencyKey;
+        }
         if ($bearer !== null && $bearer !== '') {
             $headers[] = 'Authorization: Bearer ' . $bearer;
             $secret = $bearer;
@@ -194,20 +201,26 @@ class RafflePostback
         }
         $last = ['delivered' => false, 'attempts' => 0, 'status_code' => 0, 'response' => ''];
         for ($i = 1; $i <= 3; $i++) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3,
-                CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
-            ]);
-            $resp = curl_exec($ch);
-            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $err = curl_error($ch);
-            curl_close($ch);
+            if (self::$transport) {
+                [$code, $resp] = (self::$transport)($url, $headers, (string)$body);
+                $code = (int)$code;
+                $err = '';
+            } else {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3,
+                    CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
+                ]);
+                $resp = curl_exec($ch);
+                $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $err = curl_error($ch);
+                curl_close($ch);
+            }
             $last = ['delivered' => $code >= 200 && $code < 300, 'attempts' => $i, 'status_code' => $code, 'response' => mb_substr((string)($resp ?: $err), 0, 300),
                 // Corpo inteiro (até 200 KB) para ler os números que a rifa reservou; não vai para o log.
                 'body' => is_string($resp) ? substr($resp, 0, 200000) : ''];
             if ($last['delivered'] || ($code >= 400 && $code < 500 && $code !== 408 && $code !== 429)) break;
-            if ($i < 3) usleep($i * 1000000);
+            if ($i < 3 && !self::$transport) usleep($i * 1000000);
         }
         return $last;
     }
