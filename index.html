@@ -12,7 +12,7 @@
   try {
     var W = window, D = document, qs = new URLSearchParams(location.search);
     if (qs.get('preview') === '1' || !W.JSON || !Date.now) return;
-    var URL_EV = '/api/events.php', T0 = Date.now(), fila = [], jornada = [], afetada = false, enviados = {}, total = 0, timer = 0, ckEm = 0, pixTimer = 0, pixResp = false;
+    var URL_EV = '/api/events.php', T0 = Date.now(), fila = [], jornada = [], afetada = false, enviados = {}, total = 0, timer = 0, ckEm = 0, pixTimer = 0, pixResp = false, pixAbertoEm = 0;
     var sid = (function () {
       var k = 'upscale_err_sid', v = '';
       try { v = sessionStorage.getItem(k) || ''; } catch (e) {}
@@ -107,7 +107,9 @@
       };
     }
     function verPixAbriu() {
-      setTimeout(function () { try { var m = $('pix-modal'); if (m && !m.open && ckEm) erro('pix_timeout', 'O Pix foi gerado mas a janela não abriu', { segundos: 3 }); } catch (e) {} }, 3000);
+      // Só é erro se a janela NUNCA abriu depois do toque. Abriu e a pessoa fechou (ou saiu para pagar) não é erro.
+      var desde = ckEm;
+      setTimeout(function () { try { var m = $('pix-modal'); if (m && !m.open && desde && pixAbertoEm < desde) erro('pix_timeout', 'O Pix foi gerado mas a janela não abriu', { segundos: 3 }); } catch (e) {} }, 3000);
     }
 
     // 3. Cliques: botão de comprar sem Pix em 12 s, recusa e toques repetidos sem resposta
@@ -150,7 +152,7 @@
               rv = true; passoJornada('reveal');
               setTimeout(function () { try { var v = $('offer-video'); if (v && (v.getAttribute('src') || v.querySelector('source')) && v.networkState === 3) erro('video_error', 'O vídeo da oferta ficou sem fonte', { estado: v.networkState }); } catch (x) {} }, 15000);
             }
-            if (px && px.open && !ab) { ab = true; clearTimeout(pixTimer); passoJornada('pix_open'); }
+            if (px && px.open && !ab) { ab = true; pixAbertoEm = Date.now(); clearTimeout(pixTimer); passoJornada('pix_open'); }
             if (px && !px.open) ab = false;
           } catch (x) {}
         }).observe(D.body, { subtree: true, attributes: true, attributeFilter: ['class', 'open'] });
