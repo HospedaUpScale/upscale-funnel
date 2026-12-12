@@ -31,7 +31,8 @@ find /var/www/html/storage -type f -exec chmod 664 {} \;
 
 # Rotinas automáticas (antes dependiam de cron no EasyPanel, que nunca foi criado: a Visão geral,
 # o Ranking e o Financeiro ficavam zerados). Agora rodam aqui mesmo, em segundo plano:
-#   a cada minuto ......... live-tick (roteiro da live)
+#   a cada minuto ......... live-tick (roteiro da live), postback-run (reenvio do aviso à rifa)
+#   a cada 5 minutos ...... reconcile-run (confere na FastSoft Pix pago sem aviso)
 #   a cada 2 minutos ...... metrics-run (números do painel), alerts-run (alertas), monitor (Saúde)
 #   1x por dia (07:30 UTC)  errors-cleanup
 # Cobrança (billing-run, billing-reminders) e repasse de parceiros (partners-run) NÃO rodam
@@ -45,6 +46,10 @@ find /var/www/html/storage -type f -exec chmod 664 {} \;
     i=0
     while true; do
         run live-tick.php
+        run postback-run.php
+        if [ $((i % 5)) -eq 0 ]; then
+            run reconcile-run.php
+        fi
         if [ $((i % 2)) -eq 0 ]; then
             run metrics-run.php --quiet
             run alerts-run.php

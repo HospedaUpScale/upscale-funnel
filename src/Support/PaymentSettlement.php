@@ -29,8 +29,6 @@ class PaymentSettlement
     public static function settle(PDO $pdo, array $config, array $order, array $transaction, string $source, array $meta = []): array
     {
         $workspaceId = (int)$order['workspace_id'];
-        $orderRepo = new OrderRepository($pdo);
-        $eventRepo = new ConversionEventRepository($pdo);
 
         if (!self::claim($pdo, $order, $transaction, $source, $meta)) {
             return [
@@ -39,40 +37,12 @@ class PaymentSettlement
             ];
         }
 
-        $customer = !empty($order['customer_id']) ? (new CustomerRepository($pdo))->find((int)$order['customer_id']) : null;
-        $offer = !empty($order['offer_id']) ? (new OfferRepository($pdo))->find((int)$order['offer_id'], $workspaceId) : null;
-        $orderFresh = $orderRepo->find((int)$order['id']) ?: $order;
-        $payload = RafflePostback::payload($pdo, $orderFresh, $customer, $offer);
-        // Campo legado: assinatura de "order_id|external_order_id" (mantido para quem já integrou).
-        $secret = (string)($config['postback_secret'] ?? '');
-        if ($secret !== '') {
-            $payload['signature'] = hash_hmac('sha256', (string)$order['id'] . '|' . $order['external_order_id'], $secret);
-        }
-        // Retorno automático (endereço e chave enviados pela rifa na venda) ou retorno do workspace.
-        $target = RafflePostback::target($pdo, $orderFresh, $offer);
-        $url = $target['url'];
-        $local = ($config['app_env'] ?? 'production') === 'local';
-        if (!$url) {
-            $result = 'no_url_configured';
-        } elseif (!$local && !RafflePostback::resolvesPublic($url)) {
-            // Retorno automático ou cadastrado no painel: só para endereço público (nunca a rede interna do servidor).
-            $result = ['delivered' => false, 'attempts' => 0, 'status_code' => 0, 'response' => 'Endereço de retorno não é público.'];
-        } else {
-            $result = RafflePostback::send($url, $payload, $secret, $target['key']);
-        }
-        // Reserva mostrada no card: quantidade de cotas e os números que a rifa reservou (se ela devolveu).
-        $tickets = is_array($result) && $result['delivered'] ? RafflePostback::ticketsFromResponse((string)($result['body'] ?? '')) : [];
-        $reservation = ['quotas' => (int)$payload['quotas_awarded'], 'tickets' => $tickets, 'raffle_notified' => is_array($result) && $result['delivered']];
-        self::saveReservation($pdo, (int)$order['id'], $reservation);
-        if (is_array($result)) unset($result['body']);
-
-        try {
-            $eventRepo->log($workspaceId, (int)$order['id'], 'postback', [
-                'url'    => $url ? parse_url($url, PHP_URL_HOST) : null,
-                'result' => $result,
-            ], ['offer_id' => $offer['id'] ?? null]);
-        } catch (\Throwable $e) {
-        }
+        // Aviso à rifa na hora; se ela não confirmar, a fila (postback_outbox) reenvia depois.
+        $d = self::deliver($pdo, $config, (int)$order['id'], true);
+        $customer = $d['customer'];
+        $result = $d['result'];
+        $reservation = $d['reservation'];
+        $payload = ['quotas_awarded' => $reservation['quotas'] ?? null];
 
         $simulated = in_array($source, ['pix_test', 'manual_test'], true);
         register_shutdown_function(static function () use ($pdo, $order, $workspaceId, $transaction, $simulated) {
@@ -90,6 +60,115 @@ class PaymentSettlement
             'postback_delivery' => $result,
             'reservation'       => $reservation,
         ];
+    }
+
+    /**
+     * Envia (ou reenvia) o aviso de cotas pagas de um pedido pago e grava o resultado:
+     * reserva mostrada no card, evento "postback" e a linha da fila (postback_outbox).
+     * $force: envio imediato logo após a baixa; sem ele, só envia se a fila liberar o pedido agora.
+     * @return array{sent:bool, result:mixed, reservation:?array, customer:?array, outbox:?string}
+     */
+    public static function deliver(PDO $pdo, array $config, int $orderId, bool $force = false): array
+    {
+        $none = ['sent' => false, 'result' => null, 'reservation' => null, 'customer' => null, 'outbox' => null];
+        $orderRepo = new OrderRepository($pdo);
+        $order = $orderRepo->find($orderId);
+        if (!$order || ($order['status'] ?? '') !== 'paid') return $none;
+        $useOutbox = self::outboxReady($pdo);
+        if ($useOutbox && PostbackOutbox::find($pdo, $orderId) && !PostbackOutbox::lock($pdo, $orderId, $force)) {
+            return $none; // outro processo está enviando este pedido, ou já foi entregue
+        }
+        $workspaceId = (int)$order['workspace_id'];
+
+        $customer = !empty($order['customer_id']) ? (new CustomerRepository($pdo))->find((int)$order['customer_id']) : null;
+        $offer = !empty($order['offer_id']) ? (new OfferRepository($pdo))->find((int)$order['offer_id'], $workspaceId) : null;
+        $payload = RafflePostback::payload($pdo, $order, $customer, $offer);
+        // Campo legado: assinatura de "order_id|external_order_id" (mantido para quem já integrou).
+        $secret = (string)($config['postback_secret'] ?? '');
+        if ($secret !== '') {
+            $payload['signature'] = hash_hmac('sha256', (string)$order['id'] . '|' . $order['external_order_id'], $secret);
+        }
+        // Retorno automático (endereço e chave enviados pela rifa na venda) ou retorno do workspace.
+        $target = RafflePostback::target($pdo, $order, $offer);
+        $url = $target['url'];
+        $local = ($config['app_env'] ?? 'production') === 'local';
+        if (!$url) {
+            $result = 'no_url_configured';
+        } elseif (!$local && !RafflePostback::resolvesPublic($url)) {
+            // Retorno automático ou cadastrado no painel: só para endereço público (nunca a rede interna do servidor).
+            $result = ['delivered' => false, 'attempts' => 0, 'status_code' => 0, 'response' => 'Endereço de retorno não é público.'];
+        } else {
+            $result = RafflePostback::send($url, $payload, $secret, $target['key'], PostbackOutbox::idempotencyKey($orderId));
+        }
+        $delivered = is_array($result) && !empty($result['delivered']);
+        // Reserva mostrada no card: quantidade de cotas e os números que a rifa reservou (se ela devolveu).
+        $tickets = $delivered ? RafflePostback::ticketsFromResponse((string)($result['body'] ?? '')) : [];
+        $prev = json_decode((string)($order['reservation'] ?? ''), true);
+        if (!$tickets && is_array($prev) && !empty($prev['tickets'])) $tickets = (array)$prev['tickets'];
+        $reservation = ['quotas' => (int)$payload['quotas_awarded'], 'tickets' => $tickets, 'raffle_notified' => $delivered];
+        self::saveReservation($pdo, $orderId, $reservation);
+        if (is_array($result)) unset($result['body']);
+
+        try {
+            (new ConversionEventRepository($pdo))->log($workspaceId, $orderId, 'postback', [
+                'url'    => $url ? parse_url($url, PHP_URL_HOST) : null,
+                'result' => $result,
+            ], ['offer_id' => $offer['id'] ?? null]);
+        } catch (\Throwable $e) {
+        }
+
+        $outbox = null;
+        if ($useOutbox) {
+            try {
+                if (!PostbackOutbox::find($pdo, $orderId)) PostbackOutbox::enqueue($pdo, $workspaceId, $orderId);
+                $outbox = PostbackOutbox::record($pdo, $orderId, $result);
+            } catch (\PDOException $e) {
+            }
+            if ($outbox === 'gave_up') {
+                \App\Errors\Recorder::server($pdo, $workspaceId, 'raffle_notify', 'A rifa não confirmou o aviso de cotas pagas depois de todas as tentativas: precisa de ação manual', [
+                    'order_id' => $orderId, 'offer_id' => $offer['id'] ?? null,
+                    'http_status' => is_array($result) ? ($result['status_code'] ?? null) : null,
+                    'tentativas' => PostbackOutbox::maxAttempts(),
+                ], 'order:' . $orderId);
+            }
+        }
+
+        return [
+            'sent' => true, 'result' => $result, 'reservation' => $reservation,
+            'customer' => ['name' => $customer['name'] ?? null, 'phone' => $customer['phone'] ?? null],
+            'outbox' => $outbox,
+        ];
+    }
+
+    /**
+     * Reenvia os avisos da fila que já podem sair (scripts/postback-run.php, a cada minuto).
+     * @return array<int,string> order_id => novo status da fila
+     */
+    public static function deliverDue(PDO $pdo, array $config, int $limit = 50): array
+    {
+        if (!self::outboxReady($pdo)) return [];
+        $out = [];
+        foreach (PostbackOutbox::due($pdo, $limit) as $orderId) {
+            try {
+                $d = self::deliver($pdo, $config, $orderId, false);
+                if ($d['sent']) $out[$orderId] = (string)$d['outbox'];
+            } catch (\Throwable $e) {
+                $out[$orderId] = 'error: ' . $e->getMessage();
+            }
+        }
+        return $out;
+    }
+
+    /** A tabela da fila já existe? (banco sem a migração 0058 continua funcionando como antes) */
+    private static function outboxReady(PDO $pdo): bool
+    {
+        static $ready = [];
+        $k = spl_object_id($pdo);
+        if (!isset($ready[$k])) {
+            try { $pdo->query('SELECT 1 FROM postback_outbox LIMIT 1')->closeCursor(); $ready[$k] = true; }
+            catch (\PDOException $e) { $ready[$k] = false; }
+        }
+        return $ready[$k];
     }
 
     /**
@@ -116,6 +195,8 @@ class PaymentSettlement
                 'amount'         => (float)$transaction['amount'],
                 'source'         => $source,
             ], $meta));
+            // Aviso à rifa registrado junto com o pagamento: se o processo cair antes de enviar, a fila reenvia.
+            if (self::outboxReady($pdo)) PostbackOutbox::enqueue($pdo, (int)$order['workspace_id'], (int)$order['id']);
             if ($own) $pdo->commit();
             return true;
         } catch (\Throwable $e) {
