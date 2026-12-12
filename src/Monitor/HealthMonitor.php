@@ -225,11 +225,12 @@ final class HealthMonitor
         $fallbackOk = $fallback !== '' && str_starts_with($fallback, 'https://') && !preg_match('/ngrok|localhost|127\.0\.0\.1/i', $fallback);
         if (!$total) {
             $this->add('retorno_vendas', 'Endereço de retorno nas vendas', 'ok', 'Nenhuma venda da rifa nas últimas 24 h.');
-        } elseif ($noCallback && !$fallbackOk) {
+        } elseif ($noCallback && !$fallbackOk && ($noCallback / $total) > 0.2) {
             $this->add('retorno_vendas', 'Endereço de retorno nas vendas', 'fail',
                 "$noCallback de $total venda(s) chegaram sem callback_url e o endereço do painel não serve ($fallback). Quem pagar a oferta pode ficar sem as cotas.");
         } elseif ($noCallback) {
-            $this->add('retorno_vendas', 'Endereço de retorno nas vendas', 'warn', "$noCallback de $total venda(s) sem callback_url: o aviso vai para o endereço do painel.");
+            // Poucas vendas sem retorno (ex.: testes manuais) é atenção; acima de 20% vira problema.
+            $this->add('retorno_vendas', 'Endereço de retorno nas vendas', 'warn', "$noCallback de $total venda(s) sem callback_url: o aviso dessas vai para o endereço do painel" . ($fallbackOk ? '.' : ', que não serve. Confira se são vendas de teste.'));
         } else {
             $this->add('retorno_vendas', 'Endereço de retorno nas vendas', 'ok', "As $total últimas vendas trouxeram o endereço de retorno.");
         }
