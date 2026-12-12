@@ -215,4 +215,19 @@ class RaffleEventsTest extends TestCase
         $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'outra', 'title' => 'AÇÃO Nº 216']]);
         $this->assertEquals('created', $r['campaign'], 'AÇÃO Nº 216 já está ligada a prod_216: cria outra');
     }
+
+    public function testCampaignSyncLinksTeamCampaignWithFunnel(): void
+    {
+        self::$pdo->prepare("INSERT INTO campaigns (workspace_id, external_campaign_id, title) VALUES (?, 'camp_default', 'Campanha da equipe')")->execute([self::$ws]);
+        $cid = (int)self::$pdo->lastInsertId();
+        self::$pdo->prepare("INSERT INTO offer_flows (workspace_id, campaign_id, steps, no_repeat, is_active) VALUES (?, ?, '[]', 0, 1)")->execute([self::$ws, $cid]);
+        $r = (new RaffleEvents(self::$pdo))->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'acao_real_216', 'title' => 'AÇÃO REAL']]);
+        $this->assertEquals($cid, $r['campaign_id'], 'Liga à campanha da equipe que tem funil');
+        $this->assertEquals('updated', $r['campaign']);
+        $row = self::$pdo->query('SELECT external_campaign_id, title FROM campaigns WHERE id = ' . $cid)->fetch();
+        $this->assertEquals('acao_real_216', $row['external_campaign_id']);
+        $this->assertEquals('Campanha da equipe', $row['title'], 'Não troca o nome');
+        $again = (new RaffleEvents(self::$pdo))->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'acao_real_216', 'title' => 'AÇÃO REAL']]);
+        $this->assertEquals($cid, $again['campaign_id']);
+    }
 }
