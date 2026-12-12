@@ -402,6 +402,8 @@
 
   /* Cadastro de cliente (substitui o do painel antigo). */
   function newClient() {
+    // Implantação completa em uma tela (cliente, domínio, cobrança, parceiro e mensagem para a rifa).
+    if (!newClient.legacy) { location.href = '/hub/v2/implantar.html'; return null; }
     var m = modal({ title: 'Novo cliente', ok: 'Criar cliente', body:
       '<div style="display:grid;gap:14px">' +
       '<label class="field">Nome do cliente<input name="name" placeholder="Ex.: Garagem do Sonho" required></label>' +
