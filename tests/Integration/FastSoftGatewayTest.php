@@ -249,6 +249,23 @@ class FastSoftGatewayTest extends TestCase
         }
     }
 
+    public function testHealthMonitorNeverCreatesRealChargeOnItsOwn(): void
+    {
+        $m = new \App\Monitor\HealthMonitor(self::$pdo, ['app_key' => 'k'], fn() => [200, 'ok', '']);
+        self::$calls = [];
+        $r = [];
+        foreach ($m->runWorkspace(self::$wsId) as $x) $r[$x['key']] = $x;
+        $posts = array_filter(self::$calls, fn($c) => $c['method'] === 'POST');
+        $this->assertEquals(0, count($posts), 'A rodada automática não cria cobrança na FastSoft.');
+        $this->assertEquals('ok', $r['pix_gateway']['status'] ?? null, 'A conexão continua conferida pela chave.');
+        $this->assertTrue(in_array($r['pix_cobranca']['status'] ?? '', ['ok', 'warn'], true));
+
+        self::$calls = [];
+        $m->runWorkspace(self::$wsId, true);
+        $posts = array_filter(self::$calls, fn($c) => $c['method'] === 'POST');
+        $this->assertEquals(1, count($posts), 'Pedido manual na Saúde ainda gera a cobrança de R$ 1.');
+    }
+
     public function testPostbackKeyIsPerWorkspaceAndPerSecret(): void
     {
         $a = GatewayFactory::postbackKey(1, 'sk_a');

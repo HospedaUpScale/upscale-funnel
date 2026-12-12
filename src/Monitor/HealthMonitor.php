@@ -17,7 +17,7 @@ use PDO;
  * de cada cliente com funil ativo está funcionando de ponta a ponta:
  *
  *   funil publicado · cada página abre com preço/cotas/vídeo · vídeo da VTurb carrega · domínio com HTTPS
- *   · conexão com o gateway de Pix · cobrança Pix real sai (1 vez por hora, R$ 1, sem pedido)
+ *   · conexão com o gateway de Pix · último Pix real gerado para comprador (sem criar cobrança)
  *   · Pix das ofertas sem erro · cotas pagas entregues à rifa · endereço de retorno nas vendas.
  *
  * Grava o último resultado de cada conferência (health_checks) e abre/fecha alertas (tabela alerts,
@@ -26,7 +26,8 @@ use PDO;
 final class HealthMonitor
 {
     public const RULE = 'saude';
-    public const PIX_CHARGE_EVERY_MIN = 60;
+    /** Sem Pix real de comprador nesse período, a Saúde avisa (aviso, não falha). */
+    public const PIX_RECENT_HOURS = 24;
 
     /** @var callable(string,string,array,int):array{0:int,1:string,2:string} */
     private $http;
@@ -161,18 +162,33 @@ final class HealthMonitor
             $this->add('pix_gateway', 'Pix: conexão com a FastSoft', 'fail', 'Sem resposta da FastSoft: ' . mb_substr($e->getMessage(), 0, 160));
         }
 
-        // Cobrança real de R$ 1 (sem pedido) uma vez por hora: prova que o Pix sai de verdade.
-        $last = $this->lastCheck($wsId, 'pix_cobranca');
-        $due = $force || !$last || (time() - (strtotime((string)$last['checked_at'] . ' UTC') ?: 0)) >= self::PIX_CHARGE_EVERY_MIN * 60 || $last['status'] !== 'ok';
-        if ($due) {
+        // A rodada automática NÃO cria cobrança: antes saía um Pix real de R$ 1 por hora, por cliente,
+        // que ficava aberto na FastSoft sem pedido. A conexão já é provada pela chave aceita acima;
+        // aqui só olha quando saiu o último Pix real para um comprador. A cobrança de R$ 1 só sai
+        // quando alguém pede na tela Saúde (botão) ou roda "php scripts/monitor.php <ws> --pix".
+        if ($force) {
             try {
-                $c = $gw->createCharge($ws, 0, 1.00, 'Conferência automática upScale (não pagar)', null, 'Monitor upScale');
-                $this->add('pix_cobranca', 'Pix: cobrança real', 'ok', 'Cobrança de teste gerada às ' . gmdate('H:i', time() - 3 * 3600) . ' (R$ 1, sem pedido).');
+                $gw->createCharge($ws, 0, 1.00, 'Conferência manual upScale (não pagar)', null, 'Monitor upScale');
+                $this->add('pix_cobranca', 'Pix: cobrança real', 'ok', 'Cobrança de teste pedida manualmente e gerada às ' . gmdate('H:i', time() - 3 * 3600) . ' (R$ 1, sem pedido).');
             } catch (\Throwable $e) {
                 $this->add('pix_cobranca', 'Pix: cobrança real', 'fail', 'A cobrança não saiu: ' . mb_substr($e->getMessage(), 0, 180));
             }
         } else {
-            $this->results[] = ['key' => 'pix_cobranca', 'label' => $last['label'], 'status' => $last['status'], 'message' => $last['message'], 'detail' => [], 'keep_time' => true];
+            $lastAt = null;
+            try {
+                $st = $this->pdo->prepare("SELECT MAX(t.created_at) FROM transactions t JOIN orders o ON o.id = t.order_id
+                                            WHERE o.workspace_id = ? AND t.gateway = ?");
+                $st->execute([$wsId, FastSoftGateway::PROVIDER]);
+                $lastAt = $st->fetchColumn() ?: null;
+                $st->closeCursor();
+            } catch (\PDOException $e) {}
+            $ts = $lastAt ? (strtotime($lastAt . ' UTC') ?: 0) : 0;
+            if ($ts && time() - $ts <= self::PIX_RECENT_HOURS * 3600) {
+                $this->add('pix_cobranca', 'Pix: cobrança real', 'ok', 'Último Pix real gerado para comprador às ' . gmdate('d/m H:i', $ts - 3 * 3600) . '.');
+            } else {
+                $this->add('pix_cobranca', 'Pix: cobrança real', 'warn', 'Nenhum Pix real gerado para comprador nas últimas ' . self::PIX_RECENT_HOURS
+                    . ' horas. Para conferir agora, gere um Pix de teste de R$ 1 na tela Saúde.');
+            }
         }
 
         // Pix das ofertas que falharam para compradores na última hora.
