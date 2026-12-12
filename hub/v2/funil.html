@@ -318,6 +318,7 @@
     if (r.min_ticket) p.push('compra a partir de ' + money(r.min_ticket));
     if (r.hours) p.push('das ' + r.hours.from + ' às ' + r.hours.to);
     if (S.def.no_repeat) p.push('sem repetir oferta');
+    if (r.per_purchase) p.push('um passo por compra (1ª compra → passo 1, 2ª → passo 2)');
     return p.length ? '<div class="fn-hl"><span class="st info">' + esc(p.join(' · ')) + '</span></div>' : '';
   }
 
@@ -446,6 +447,7 @@
     var r = S.def.rules || {}, ro = canEdit() ? '' : ' disabled';
     var m = v2.modal({ title: 'Regras do funil', ok: canEdit() ? 'Aplicar' : null, body:
       '<p class="muted" style="margin:0 0 16px;font-size:13px">Valem para quem entra no funil depois de publicar.</p><div style="display:flex;flex-direction:column;gap:16px">' +
+      '<label class="fn-check"><input type="checkbox" id="fr-pp"' + (r.per_purchase ? ' checked' : '') + ro + '><span>Um passo por compra<small>1ª compra do comprador vê o passo 1, a 2ª vê o passo 2, e assim por diante. Quem paga uma oferta vai direto para o fim do funil (comunidade). Sem passo para a compra → sem oferta.</small></span></label>' +
       '<label class="fn-check"><input type="checkbox" id="fr-nr"' + (S.def.no_repeat ? ' checked' : '') + ro + '><span>Nunca repetir oferta<small>Quem já viu uma oferta numa compra anterior não vê de novo (reconhece pelo CPF ou telefone).</small></span></label>' +
       '<label class="fn-check"><input type="checkbox" id="fr-tk"' + (r.min_ticket ? ' checked' : '') + ro + '><span>Mostrar só se a compra da rifa for de pelo menos<small>Compras menores vão direto para os números.</small></span></label>' +
       '<label class="field" style="margin-left:26px;max-width:180px">Valor mínimo (R$)<input id="fr-min" inputmode="decimal" value="' + (r.min_ticket ? String(r.min_ticket).replace('.', ',') : '') + '"' + ro + '></label>' +
@@ -456,7 +458,7 @@
         if ($('fr-tk').checked && !(min > 0)) { v2.toast('Informe o valor mínimo da compra.'); return false; }
         if ($('fr-hr').checked && $('fr-from').value === $('fr-to').value) { v2.toast('O horário de início e de fim precisam ser diferentes.'); return false; }
         S.def.no_repeat = $('fr-nr').checked;
-        S.def.rules = { min_ticket: $('fr-tk').checked ? min : null, hours: $('fr-hr').checked ? { from: $('fr-from').value, to: $('fr-to').value } : null };
+        S.def.rules = { min_ticket: $('fr-tk').checked ? min : null, hours: $('fr-hr').checked ? { from: $('fr-from').value, to: $('fr-to').value } : null, per_purchase: $('fr-pp').checked };
         changed(); return true;
       } });
     return m;
