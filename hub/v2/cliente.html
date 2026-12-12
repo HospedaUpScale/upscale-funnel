@@ -29,6 +29,42 @@
   .legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink-3); padding: 0 20px 4px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--brand); }
   .legend i.a { background: none; border-top: 2px dashed var(--warn-dot); height: 0; border-radius: 0; vertical-align: 3px; }
+  /* Dados por ação e página */
+  .dp-act { border-top: 1px solid var(--line-2); }
+  .dp-act:first-child { border-top: 0; }
+  .dp-h { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 16px 20px 4px; }
+  .dp-h h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  .dp-h .muted { font-size: 12px; }
+  .dp-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line-2); margin: 12px 20px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-2); }
+  .dp-sum div { background: var(--surf); padding: 12px 14px; }
+  .dp-sum .l { font-size: 11.5px; color: var(--ink-3); }
+  .dp-sum .v { font-family: var(--f-num); font-size: 20px; font-weight: 600; margin-top: 4px; }
+  .dp-sum .s { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+  .dp-sum .v.pos { color: var(--pos); }
+  .dp-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dp-wrap { overflow-x: auto; padding: 0 0 8px; }
+  .dp-tbl th { text-align: right; font-size: 11.5px; font-weight: 600; color: var(--ink-3); padding: 8px 12px; border-bottom: 1px solid var(--line-2); white-space: nowrap; background: var(--surf-2); }
+  .dp-tbl td { text-align: right; padding: 12px; border-bottom: 1px solid var(--line-2); white-space: nowrap; font-family: var(--f-num); }
+  .dp-tbl th:first-child, .dp-tbl td:first-child { text-align: left; padding-left: 20px; font-family: var(--f-ui); }
+  .dp-tbl td:first-child b { display: block; font-size: 13.5px; }
+  .dp-tbl td:first-child small { color: var(--ink-3); font-size: 11.5px; }
+  .dp-tbl tr.off td { opacity: .55; }
+  .dp-bar { display: inline-block; width: 44px; height: 6px; border-radius: 6px; background: var(--chip); vertical-align: middle; margin-left: 6px; overflow: hidden; }
+  .dp-bar i { display: block; height: 100%; background: var(--brand); }
+  .dp-cards { display: none; }
+  @media (max-width: 760px) {
+    .dp-h { padding: 14px 14px 2px; }
+    .dp-sum { margin: 10px 14px; grid-template-columns: 1fr 1fr; }
+    .dp-sum .v { font-size: 17px; }
+    .dp-wrap { display: none; }
+    .dp-cards { display: grid; gap: 10px; padding: 4px 14px 16px; }
+    .dp-card { border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px; background: var(--surf-2); }
+    .dp-card .t { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; }
+    .dp-card .t small { display: block; font-weight: 500; color: var(--ink-3); font-size: 11.5px; }
+    .dp-card .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin-top: 10px; }
+    .dp-card .g .l { font-size: 11px; color: var(--ink-3); }
+    .dp-card .g .v { font-family: var(--f-num); font-size: 15px; font-weight: 600; margin-top: 2px; }
+  }
   .fn { display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 20px; }
   .fn-row { display: grid; grid-template-columns: 130px 1fr 70px; gap: 12px; align-items: center; font-size: 13px; }
   .fn-tr { height: 24px; border-radius: 6px; background: var(--chip); overflow: hidden; }
@@ -91,6 +127,7 @@
     <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
     <div class="kpi"><div class="skel" style="width:80px"></div><div class="skel" style="width:120px;height:28px;margin-top:12px"></div></div>
   </section>
+  <section class="card" id="dp-card"><div class="card-h"><h2 id="dp-t">Ações e páginas</h2><span class="more muted" style="font-weight:500;font-size:12px">Conversão = vendas ÷ visitas da página</span></div><div id="dp"><div class="card-b"><div class="skel" style="height:120px"></div></div></div></section>
   <div class="row">
     <div class="grow" style="display:flex;flex-direction:column;gap:20px">
       <section class="card"><div class="card-h"><h2 id="cf-chart-t">Vendas por dia</h2><span class="more muted" id="cf-src" style="font-weight:500;font-size:12px"></span></div>
@@ -379,6 +416,48 @@ v2.ready(function (me) {
       funnel([{ label: 'Compras da rifa', value: r.raffle_sales || 0 }, { label: 'Visitas nas ofertas', value: r.offer_views || 0 }, { label: 'Pix gerados', value: r.pix_generated || 0 }, { label: 'Pix pagos', value: r.pix_paid || 0 }], txt);
     }).catch(function (e) { k.style.opacity = ''; v2.toast('Não foi possível carregar o período: ' + e.message); });
   }
+  /* Ações e páginas: cada página do funil com visitas, vendas, conversão e faturamento. */
+  function dpPct(v) { return v == null ? '—' : v2.pct(v); }
+  function dpBrl(v) { return v == null ? '—' : v2.brl(v, true); }
+  function dados() {
+    var box = document.getElementById('dp');
+    box.style.opacity = '.55';
+    return v2.api('/api/admin/v2/dados.php?ws=' + ID + F.query()).then(function (d) {
+      box.style.opacity = '';
+      document.getElementById('dp-t').textContent = 'Ações e páginas · ' + (d.period_label || '');
+      var acts = d.campaigns || [];
+      if (!acts.length) { box.innerHTML = '<div class="empty" style="padding:24px 20px"><b>Nenhuma ação com movimento no período</b>Quando a rifa mandar vendas, os números aparecem aqui.</div>'; return; }
+      box.innerHTML = acts.map(function (a) {
+        var t = a.totals, f = a.funnel;
+        var chip = f ? (f.active ? '<span class="st ok">Funil ligado · ' + f.steps + (f.steps === 1 ? ' passo' : ' passos') + (f.per_purchase ? ' · um por compra' : '') + '</span>' : '<span class="st att">Funil desligado</span>') : '<span class="st">Sem funil</span>';
+        var sum = '<div class="dp-sum">' +
+          '<div><div class="l">Compras da rifa</div><div class="v">' + v2.int(a.raffle.purchases) + '</div><div class="s">' + dpBrl(a.raffle.revenue) + (a.raffle.ticket ? ' · ticket ' + v2.brl(a.raffle.ticket, true) : '') + '</div></div>' +
+          '<div><div class="l">Viram a 1ª oferta</div><div class="v">' + v2.int(t.reached_first) + '</div><div class="s">' + dpPct(t.reached_first_rate) + ' dos compradores</div></div>' +
+          '<div><div class="l">Vendas das páginas</div><div class="v">' + v2.brl(t.revenue, true) + '</div><div class="s">' + v2.int(t.sales) + (t.sales === 1 ? ' venda' : ' vendas') + '</div></div>' +
+          '<div><div class="l">Conversão dos compradores</div><div class="v">' + dpPct(t.buyer_conversion) + '</div><div class="s">compraram alguma oferta</div></div>' +
+          '<div><div class="l">Aumento no faturamento</div><div class="v pos">' + (t.uplift == null ? '—' : '+' + v2.pct(t.uplift)) + '</div><div class="s">sobre o faturamento da rifa</div></div>' +
+          '<div><div class="l">Receita extra por comprador</div><div class="v">' + dpBrl(t.per_buyer) + '</div><div class="s">total da ação ' + v2.brl(t.total_revenue, true) + '</div></div>' +
+          (t.agency != null ? '<div><div class="l">Comissão da agência</div><div class="v">' + v2.brl(t.agency, true) + '</div><div class="s">' + (d.commission_pct || 0) + '% das vendas das páginas</div></div>' : '') +
+          '</div>';
+        var rows = a.pages.map(function (p) {
+          return '<tr' + (p.published ? '' : ' class="off"') + '><td><b>' + esc(p.label) + ' · ' + esc(p.title) + '</b><small>' + v2.brl(p.price, true) + ' · ' + v2.int(p.quotas) + ' cotas' + (p.in_funnel ? '' : ' · fora do funil') + (p.published ? '' : ' · despublicada') + '</small></td>' +
+            '<td>' + v2.int(p.views) + '</td><td>' + v2.int(p.pix) + '</td><td>' + v2.int(p.sales) + '</td>' +
+            '<td><b>' + dpPct(p.conversion) + '</b></td><td>' + dpPct(p.pix_paid_rate) + '</td>' +
+            '<td><b>' + v2.brl(p.revenue, true) + '</b></td><td>' + dpBrl(p.per_view) + '</td>' +
+            '<td>' + dpPct(p.share_pages) + '<span class="dp-bar"><i style="width:' + Math.min(100, p.share_pages || 0) + '%"></i></span></td><td>' + (p.share_raffle == null ? '—' : '+' + v2.pct(p.share_raffle)) + '</td></tr>';
+        }).join('');
+        var cards = a.pages.map(function (p) {
+          return '<div class="dp-card"><div class="t"><span>' + esc(p.label) + ' · ' + esc(p.title) + '<small>' + v2.brl(p.price, true) + ' · ' + v2.int(p.quotas) + ' cotas</small></span><span>' + v2.brl(p.revenue, true) + '</span></div><div class="g">' +
+            '<div><div class="l">Visitas</div><div class="v">' + v2.int(p.views) + '</div></div><div><div class="l">Vendas</div><div class="v">' + v2.int(p.sales) + '</div></div><div><div class="l">Conversão</div><div class="v">' + dpPct(p.conversion) + '</div></div>' +
+            '<div><div class="l">Pix pago</div><div class="v">' + dpPct(p.pix_paid_rate) + '</div></div><div><div class="l">R$ por visita</div><div class="v">' + dpBrl(p.per_view) + '</div></div><div><div class="l">% das páginas</div><div class="v">' + dpPct(p.share_pages) + '</div></div></div></div>';
+        }).join('');
+        return '<div class="dp-act"><div class="dp-h"><h3>' + esc(a.title) + '</h3>' + chip + '<span class="muted">Campanha ' + a.id + (a.raffle_id ? ' · ação na rifa ' + esc(a.raffle_id.slice(0, 8)) + '…' : '') + '</span></div>' + sum +
+          (a.pages.length ? '<div class="dp-wrap"><table class="dp-tbl"><thead><tr><th>Página</th><th>Visitas</th><th>Pix gerados</th><th>Vendas</th><th>Conversão</th><th>Pix pago</th><th>Faturamento</th><th>R$ por visita</th><th>% das páginas</th><th>% sobre a rifa</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="dp-cards">' + cards + '</div>'
+            : '<div class="muted" style="padding:0 20px 16px;font-size:13px">Sem páginas nesta ação.</div>') + '</div>';
+      }).join('');
+    }).catch(function (e) { box.style.opacity = ''; box.innerHTML = '<div class="empty" style="padding:24px 20px"><b>Não foi possível carregar</b>' + esc(e.message) + '</div>'; });
+  }
+
   async function load() {
     try {
       D = await v2.api('/api/admin/v2/clientes.php?action=detail&id=' + ID);
@@ -389,8 +468,8 @@ v2.ready(function (me) {
         '<div style="margin-top:12px"><a class="btn sm" href="/hub/v2/clientes.html">Voltar para clientes</a></div></div>';
     }
   }
-  F = v2.filter(document.getElementById('cf-filter'), { presets: ['today', '7d', '30d', '90d'], def: '7d', onChange: perf });
-  load(); perf(); gwCard();
+  F = v2.filter(document.getElementById('cf-filter'), { presets: ['today', '7d', '30d', '90d'], def: '7d', onChange: function () { perf(); dados(); } });
+  load(); perf(); dados(); gwCard();
 });
 </script>
 </body>
