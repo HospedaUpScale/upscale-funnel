@@ -221,9 +221,9 @@ echo json_encode(['status' => 'ok', 'tickets' => $numeros]);</code></pre>
 <table>
   <tr><th>Item</th><th>Valor</th></tr>
   <tr><td>Autenticação</td><td>Token de API do cliente: cabeçalho <code>X-AUTH-WEBHOOK</code> (campo Authorization do webhook da rifa), <code>Authorization: Bearer</code> ou <code>?token=</code></td></tr>
-  <tr><td>Eventos</td><td><code>order.paid</code> (faturamento), <code>order.expired</code>, <code>order.create</code>. <code>user.create</code> é aceito e ignorado.</td></tr>
-  <tr><td>Formato</td><td><code>{ "event": "order.paid", "data": { ... } }</code>. O nome do evento também pode vir em <code>type</code>.</td></tr>
-  <tr><td>Resposta</td><td><code>200</code> com <code>{"status":"success", ...}</code>; evento não usado volta <code>{"status":"ignored"}</code>. Token inválido: <code>401</code>.</td></tr>
+  <tr><td>Eventos</td><td><code>integration.activated</code> (ativa a integração, responde <code>ok</code>), <code>campaign.create</code> e <code>campaign.update</code> (dados da ação), <code>order.paid</code> (faturamento), <code>order.expired</code>, <code>order.create</code>. <code>user.create</code> é aceito e ignorado.</td></tr>
+  <tr><td>Formato</td><td><code>{ "event": "order.paid", "data": { ... } }</code>. O nome também pode vir em <code>type</code>, <code>event_type</code>, <code>topic</code> ou no cabeçalho <code>X-Webhook-Event</code>, e em outros formatos (<code>ORDER_PAID</code>, <code>order:paid</code>, <code>orderPaid</code>, <code>order.created</code>, <code>order.approved</code>).</td></tr>
+  <tr><td>Resposta</td><td><code>200</code> com <code>{"status":"success", ...}</code> ou <code>{"status":"ok"}</code>; evento não reconhecido volta <code>{"status":"ignored"}</code> com <code>received_event</code>, <code>received_keys</code> e <code>accepted_events</code>. Token inválido: <code>401</code>.</td></tr>
   <tr><td>Teste</td><td><code>GET</code> sem token responde <code>{"status":"ok"}</code></td></tr>
 </table>
 <table>
@@ -235,6 +235,14 @@ echo json_encode(['status' => 'ok', 'tickets' => $numeros]);</code></pre>
   <tr><td><code>createdAt</code> (ou <code>timestamp</code>)</td><td>Data da venda.</td></tr>
   <tr><td><code>user.cpf</code>, <code>user.phone</code></td><td>Só para reconhecer o comprador: o upScale guarda um hash, nunca o dado em claro.</td></tr>
 </table>
+<table>
+  <tr><th>Campo de <code>data</code> em <code>campaign.create</code> / <code>campaign.update</code></th><th>Uso</th></tr>
+  <tr><td><code>id</code> (ou <code>campaign.id</code>, <code>product.id</code>)</td><td>ID da ação na rifa. Obrigatório. A mesma ação enviada de novo atualiza a mesma campanha.</td></tr>
+  <tr><td><code>title</code> (ou <code>name</code>)</td><td>Nome da ação.</td></tr>
+  <tr><td><code>price</code> (ou <code>quota_price</code>)</td><td>Preço da cota.</td></tr>
+  <tr><td><code>status</code></td><td><code>active</code>, <code>finished</code>/<code>ended</code>, <code>draft</code> ou <code>inactive</code>.</td></tr>
+</table>
+<p>A resposta de <code>campaign.create</code> traz <code>campaign_id</code>: é o ID no upScale, que vai em <code>campaign_id</code> nas vendas. Uma campanha que já está ligada a uma ação nunca troca de ação.</p>
 <p>Um <code>order.expired</code> que chegue depois de um <code>order.paid</code> não desfaz o pagamento. Endereço antigo equivalente: <code>/api/v1/sorteamos-events.php</code>.</p>
 
 <h2 id="erros">Erros</h2>
