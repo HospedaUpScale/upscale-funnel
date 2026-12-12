@@ -187,6 +187,15 @@ class FastSoftGatewayTest extends TestCase
         $this->assertFalse($s['settled']);
         $n = (int)self::$pdo->query("SELECT COUNT(*) FROM error_groups WHERE kind = 'pix_refund'")->fetchColumn();
         $this->assertTrue($n >= 1, 'Estorno/contestação depois da baixa precisa abrir aviso na Central de erros.');
+        $row = (new TransactionRepository(self::$pdo))->find((int)$r['tx']['id']);
+        $this->assertEquals('chargedback', $row['refund_status'], 'O estorno fica gravado na transação.');
+        $this->assertTrue(!empty($row['refund_detected_at']));
+        $this->assertEquals('paid', $row['status'], 'Status de pagamento não muda até a decisão sobre as cotas.');
+        // Novo aviso do mesmo estorno: não duplica o alerta.
+        $ev = fn() => (int)self::$pdo->query("SELECT COUNT(*) FROM error_events WHERE event = 'pix_refund'")->fetchColumn();
+        $before = $ev();
+        FastSoftSync::sync(self::$pdo, [], $this->gateway(), $row, 'fastsoft_webhook');
+        $this->assertEquals($before, $ev(), 'O mesmo estorno avisa uma vez só.');
     }
 
     public function testStaleRecordsCannotSettleTwice(): void

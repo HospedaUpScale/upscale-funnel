@@ -49,13 +49,25 @@ final class FastSoftSync
             return ['status' => 'paid', 'settled' => (bool)$r['settled']];
         }
         if ($status === 'refunded' && $tx['status'] === 'paid') {
-            // A tabela não tem status de estorno: avisa na Central de erros para a equipe tratar com a rifa.
-            $order = (new OrderRepository($pdo))->find((int)$tx['order_id']);
-            \App\Errors\Recorder::server($pdo, $order ? (int)$order['workspace_id'] : null, 'pix_refund',
-                'Pix estornado/contestado na FastSoft depois de liquidado', [
-                    'order_id' => (int)$tx['order_id'], 'transaction_id' => (int)$tx['id'],
-                    'status_fastsoft' => (string)($remote['status'] ?? ''),
-                ], 'tx:' . $tx['id']);
+            // A transação continua 'paid' (o que fazer com as cotas/fatura é decisão do sócio, Q5/Q7):
+            // grava o estorno na própria transação e avisa a equipe na Central de erros, uma vez só.
+            $raw = strtolower(substr((string)($remote['status'] ?? 'refunded'), 0, 32));
+            $first = true;
+            try {
+                $st = $pdo->prepare('UPDATE transactions SET refund_status = ?, refund_detected_at = ? WHERE id = ? AND refund_status IS NULL');
+                $st->execute([$raw, gmdate('Y-m-d H:i:s'), (int)$tx['id']]);
+                $first = $st->rowCount() === 1;
+            } catch (\PDOException $e) {
+                // banco ainda sem a migração 0059: só avisa
+            }
+            if ($first) {
+                $order = (new OrderRepository($pdo))->find((int)$tx['order_id']);
+                \App\Errors\Recorder::server($pdo, $order ? (int)$order['workspace_id'] : null, 'pix_refund',
+                    'Pix estornado/contestado na FastSoft depois de liquidado', [
+                        'order_id' => (int)$tx['order_id'], 'transaction_id' => (int)$tx['id'],
+                        'status_fastsoft' => (string)($remote['status'] ?? ''),
+                    ], 'tx:' . $tx['id']);
+            }
         }
         if (in_array($status, ['expired', 'failed'], true) && $tx['status'] === 'pending') {
             $pdo->prepare("UPDATE transactions SET status = 'expired' WHERE id = ? AND status = 'pending'")->execute([(int)$tx['id']]);
