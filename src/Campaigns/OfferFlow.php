@@ -369,36 +369,49 @@ final class OfferFlow
         return self::normalizeRules($flow['rules'] ?? null)['per_purchase'];
     }
 
+    public const PURCHASE_GAP_MINUTES = 20;
+
     /**
-     * Quantas compras pagas este comprador já fez no workspace antes desta (0 = primeira compra).
-     * Reconhece pelo CPF ou, sem CPF, pelo telefone (mesma chave de customerKey). O mesmo pedido
-     * reenviado pela rifa não conta duas vezes.
+     * Passo do funil desta compra no modo "um passo por compra" (0 = passo 1), ou null = sem oferta.
+     * Conta as compras pagas anteriores do comprador no workspace (CPF ou telefone). Compras feitas
+     * a menos de $gapMinutes da anterior não abrem passo novo: a compra atual, se estiver nessa janela,
+     * fica sem oferta (o comprador volta para os números na rifa). O mesmo pedido reenviado não conta.
      */
-    public static function priorPurchases(PDO $pdo, int $workspaceId, ?string $cpf, ?string $phone, string $currentOrderId): int
+    public static function purchaseStep(PDO $pdo, int $workspaceId, ?string $cpf, ?string $phone, string $currentOrderId, int $gapMinutes = self::PURCHASE_GAP_MINUTES): ?int
     {
-        $key = self::customerKey(['customer_cpf' => $cpf, 'customer_phone' => $phone]);
-        if (!$key) return 0;
         $conds = [];
         $args = [$workspaceId];
-        if (trim((string)$cpf) !== '') { $conds[] = 'customer_cpf = ?'; $args[] = (string)$cpf; }
+        if (strlen(preg_replace('/\D/', '', (string)$cpf)) === 11) { $conds[] = 'customer_cpf = ?'; $args[] = (string)$cpf; }
         $digits = preg_replace('/\D/', '', (string)$phone);
         if (strlen($digits) >= 8) { $conds[] = 'customer_phone LIKE ?'; $args[] = '%' . substr($digits, -8); }
         if (!$conds) return 0;
         try {
-            $st = $pdo->prepare('SELECT external_order_id, customer_cpf, customer_phone FROM order_access_tokens
+            $now = strtotime((string)$pdo->query('SELECT CURRENT_TIMESTAMP')->fetchColumn()) ?: time();
+            $st = $pdo->prepare('SELECT external_order_id, customer_cpf, customer_phone, created_at FROM order_access_tokens
                 WHERE workspace_id = ? AND is_paid = 1 AND (' . implode(' OR ', $conds) . ')');
             $st->execute($args);
         } catch (\PDOException $e) {
             return 0;
         }
-        $orders = [];
+        $times = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $order = (string)($r['external_order_id'] ?? '');
             if ($order === '' || $order === $currentOrderId) continue;
             if (!self::samePerson((string)$cpf, (string)$phone, (string)($r['customer_cpf'] ?? ''), (string)($r['customer_phone'] ?? ''))) continue;
-            $orders[$order] = true;
+            $t = strtotime((string)$r['created_at']) ?: 0;
+            $times[$order] = isset($times[$order]) ? min($times[$order], $t) : $t;
         }
-        return count($orders);
+        if (!$times) return 0;
+        sort($times);
+        $gap = max(0, $gapMinutes) * 60;
+        if ($now - end($times) < $gap) return null; // comprou de novo em menos de 20 min: sem oferta
+        $sessions = 0;
+        $last = null;
+        foreach ($times as $t) {
+            if ($last === null || $t - $last >= $gap) $sessions++;
+            $last = $t;
+        }
+        return $sessions;
     }
 
     private static function hhmm($v): ?string
