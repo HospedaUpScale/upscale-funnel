@@ -21,6 +21,7 @@
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20h7"/>',
     wallet: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M15.5 14.5h2.5"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
     bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
     phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
@@ -49,6 +50,7 @@
       { id: 'estudio', label: 'Estúdio de páginas', href: '/hub/v2/estudio.html', icon: 'phone', ws: true }
     ]},
     { sec: 'Operação', items: [
+      { id: 'saude', label: 'Saúde', href: '/hub/v2/saude.html', icon: 'pulse', badge: 'health' },
       { id: 'alertas', label: 'Alertas', href: '/hub/v2/alertas.html', icon: 'bell', badge: 'alerts' },
       { id: 'erros', label: 'Central de erros', href: '/hub/v2/erros.html', icon: 'alert', badge: 'errors' },
       { id: 'equipe', label: 'Equipe', href: '/hub/v2/equipe.html', icon: 'team', roles: ['super_admin'] }
