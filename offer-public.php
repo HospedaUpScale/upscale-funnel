@@ -31,6 +31,11 @@ if ($slug === 'obrigado') {
             if (preg_match('#^https?://#i', $b)) $backUrl = $b;
         } catch (\PDOException $e) {}
     }
+    // Com a página do pedido na rifa, o comprador volta direto para lá (os números ficam no site da rifa).
+    if ($backUrl !== '' && preg_match('#^https://#i', $backUrl)) {
+        header('Location: ' . $backUrl, true, 302);
+        exit;
+    }
     header('Content-Type: text/html; charset=utf-8');
     $link = $backUrl !== '' ? '<a class="btn" href="' . htmlspecialchars($backUrl, ENT_QUOTES, 'UTF-8') . '" target="_top" rel="noopener">Ver meus números</a>' : '';
     echo '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Compra confirmada</title>'
@@ -256,6 +261,8 @@ if ($offerFlow) {
 }
 
 $payloadForHtml = [
+    // Funil "um passo por compra": depois do Pix o comprador volta para os números no site da rifa.
+    'return_to_raffle'    => $offerFlow ? \App\Campaigns\OfferFlow::perPurchase($offerFlow) : false,
     'offer_role'          => (string)($offer['offer_role'] ?? 'upsell'),
     'live_url'            => $liveUrl,
     'next_url'            => $nextUrl,

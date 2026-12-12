@@ -16,24 +16,40 @@ use PDO;
  */
 final class RaffleEvents
 {
-    public const EVENTS = ['order.create', 'order.paid', 'order.expired', 'user.create'];
+    public const EVENTS = ['integration.activated', 'campaign.create', 'campaign.update', 'order.create', 'order.paid', 'order.expired', 'user.create'];
 
     public function __construct(private PDO $pdo, private string $provider = 'sorteamos', private string $secret = '') {}
 
     /** @return array{status:string, event:string, order_id?:string, sale_status?:string, campaign_id?:int|null, reason?:string} */
     public function handle(int $wsId, array $payload, string $headerEvent = ''): array
     {
-        $event = strtolower(trim((string)($payload['event'] ?? $payload['type'] ?? $payload['name'] ?? $headerEvent)));
-        $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
+        // Alguns painéis mandam uma lista com um evento só.
+        if (array_is_list($payload) && isset($payload[0]) && is_array($payload[0])) $payload = $payload[0];
+        $data = self::dataOf($payload);
+        $received = self::rawEventName($payload, $data, $headerEvent);
+        $event = self::normalizeEvent($received);
+        // Sem nome de evento: deduz pelo status do pedido (pago, pendente, expirado).
+        if ($event === '') $event = self::eventFromStatus($data);
 
+        if (in_array($event, ['test', 'ping'], true)) {
+            return ['status' => 'ok', 'event' => $event, 'received_event' => $received, 'reason' => 'teste recebido: o endereço e o token estão certos'];
+        }
         if ($event === '' || !in_array($event, self::EVENTS, true)) {
-            return ['status' => 'ignored', 'event' => $event, 'reason' => 'evento não usado pelo upScale'];
+            return ['status' => 'ignored', 'event' => $event, 'received_event' => $received, 'reason' => 'evento não usado pelo upScale',
+                'accepted_events' => self::EVENTS, 'received_keys' => array_slice(array_map('strval', array_keys($payload)), 0, 30)];
+        }
+        if ($event === 'integration.activated' || $event === 'integration.active') {
+            return ['status' => 'ok', 'event' => 'integration.activated', 'received_event' => $received, 'reason' => 'integração ativada: o endereço e o token estão certos'];
+        }
+        if ($event === 'campaign.create' || $event === 'campaign.update') {
+            return $this->syncCampaign($wsId, $data, $event, $received);
         }
         if ($event === 'user.create') {
             return ['status' => 'ignored', 'event' => $event, 'reason' => 'cadastro de comprador não é guardado'];
         }
 
-        $orderId = trim((string)($data['id'] ?? $data['order_id'] ?? $data['orderId'] ?? ''));
+        $order = is_array($data['order'] ?? null) ? $data['order'] : [];
+        $orderId = trim((string)($data['order_id'] ?? $data['orderId'] ?? $order['id'] ?? $data['id'] ?? $data['order_token'] ?? ''));
         if ($orderId === '') return ['status' => 'ignored', 'event' => $event, 'reason' => 'pedido sem id'];
         $orderId = mb_substr($orderId, 0, 100);
 
@@ -117,6 +133,130 @@ final class RaffleEvents
         if ($v === null || $v === '' || is_array($v)) return null;
         $ts = is_numeric($v) ? (int)((float)$v > 1e12 ? (float)$v / 1000 : $v) : strtotime((string)$v);
         return $ts ? gmdate('Y-m-d H:i:s', $ts) : null;
+    }
+
+    /**
+     * campaign.create / campaign.update: cria ou atualiza a campanha do cliente com os dados da ação
+     * na rifa (id, título, preço da cota, situação). Liga pelo id da ação (external_campaign_id).
+     * Uma campanha do upScale que já tem funil só é ligada a uma ação nova se ainda não tiver ação
+     * (id vazio) e tiver o mesmo título; senão cria uma campanha nova. Nunca troca a ação de uma campanha.
+     */
+    private function syncCampaign(int $wsId, array $data, string $event, string $received): array
+    {
+        $c = is_array($data['campaign'] ?? null) ? $data['campaign'] : (is_array($data['product'] ?? null) ? $data['product'] : $data);
+        $extId = self::str($c['id'] ?? $c['campaign_id'] ?? $c['product_id'] ?? $c['acao_id'] ?? $data['campaign_id'] ?? $data['product_id'] ?? null, 100);
+        $title = self::str($c['title'] ?? $c['name'] ?? $c['titulo'] ?? $c['nome'] ?? null, 190);
+        if ($extId === null) return ['status' => 'ignored', 'event' => $event, 'received_event' => $received, 'reason' => 'campanha sem id'];
+        $priceRaw = $c['price'] ?? $c['quota_price'] ?? $c['ticket_price'] ?? $c['unit_price'] ?? $c['valor_cota'] ?? $c['valor'] ?? null;
+        $price = $priceRaw === null || is_array($priceRaw) ? null : self::money($priceRaw);
+        $stRaw = strtolower(trim((string)($c['status'] ?? '')));
+        $status = match (true) {
+            in_array($stRaw, ['finished', 'ended', 'closed', 'encerrada', 'finalizada', 'drawn', 'sorteada'], true) => 'ended',
+            in_array($stRaw, ['draft', 'rascunho'], true) => 'draft',
+            in_array($stRaw, ['inactive', 'paused', 'pausada', 'inativa', 'disabled'], true) => 'inactive',
+            default => 'active',
+        };
+
+        $st = $this->pdo->prepare('SELECT id, title FROM campaigns WHERE workspace_id = ? AND external_campaign_id = ? ORDER BY id LIMIT 1');
+        $st->execute([$wsId, $extId]);
+        $id = (int)($st->fetchColumn() ?: 0);
+        if (!$id && $title !== null) {
+            $st = $this->pdo->prepare("SELECT id FROM campaigns WHERE workspace_id = ? AND (external_campaign_id IS NULL OR external_campaign_id = '') AND LOWER(title) = LOWER(?) ORDER BY id LIMIT 1");
+            $st->execute([$wsId, $title]);
+            $id = (int)($st->fetchColumn() ?: 0);
+        }
+        if ($id) {
+            $sets = ['external_campaign_id = ?', 'status = ?', 'updated_at = CURRENT_TIMESTAMP'];
+            $vals = [$extId, $status];
+            if ($title !== null) { $sets[] = 'title = ?'; $vals[] = $title; }
+            if ($price !== null && $price > 0) { $sets[] = 'ticket_price = ?'; $vals[] = $price; }
+            $vals[] = $id;
+            $this->pdo->prepare('UPDATE campaigns SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+            $action = 'updated';
+        } else {
+            $this->pdo->prepare('INSERT INTO campaigns (workspace_id, external_platform, external_campaign_id, title, ticket_price, status) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([$wsId, $this->provider, $extId, $title ?? ('Ação ' . $extId), $price ?? 0, $status]);
+            $id = (int)$this->pdo->lastInsertId();
+            $action = 'created';
+        }
+        // Vendas da ação que chegaram antes da campanha existir passam a contar nela.
+        try {
+            $this->pdo->prepare('UPDATE raffle_sales SET campaign_id = ? WHERE workspace_id = ? AND product_id = ? AND campaign_id IS NULL')->execute([$id, $wsId, $extId]);
+        } catch (\PDOException $e) {}
+        return ['status' => 'success', 'event' => $event, 'received_event' => $received, 'campaign' => $action, 'campaign_id' => $id, 'raffle_campaign_id' => $extId];
+    }
+
+    /** Onde estão os dados do pedido: data, order, payload, pedido ou a própria raiz. */
+    public static function dataOf(array $payload): array
+    {
+        foreach (['data', 'payload', 'pedido', 'body'] as $k) {
+            if (is_array($payload[$k] ?? null) && !array_is_list($payload[$k])) {
+                $d = $payload[$k];
+                // data.object / data.order (formato de alguns gateways)
+                if (is_array($d['object'] ?? null)) return $d['object'] + $d;
+                return $d;
+            }
+        }
+        if (is_array($payload['order'] ?? null)) return $payload['order'] + ['order' => $payload['order']];
+        return $payload;
+    }
+
+    /** Nome do evento como veio (corpo ou cabeçalho), antes de normalizar. */
+    public static function rawEventName(array $payload, array $data, string $headerEvent = ''): string
+    {
+        foreach (['event', 'evento', 'type', 'event_type', 'eventType', 'event_name', 'eventName', 'topic', 'action', 'trigger', 'webhook_event', 'name'] as $k) {
+            foreach ([$payload, $data] as $src) {
+                $v = $src[$k] ?? null;
+                if (!is_string($v) || trim($v) === '' || strlen($v) > 80) $v = is_array($v) ? $v : null;
+                // "name" e "type" também podem ser o nome do comprador ou o tipo do produto: só valem com cara de evento.
+                if (is_string($v) && in_array($k, ['name', 'type', 'action'], true) && !preg_match('/^[A-Za-z]+[._:\/][A-Za-z_.:\/]+$|^[A-Za-z]+_[A-Za-z_]+$|^[a-z]+[A-Z][A-Za-z]+$|^(?i:test|teste|ping)$/', trim($v))) $v = null;
+                if (is_string($v)) return trim($v);
+                if (is_array($v) && is_string($v['name'] ?? null)) return trim($v['name']);
+            }
+        }
+        return trim($headerEvent);
+    }
+
+    /**
+     * Normaliza o nome do evento: "ORDER_PAID", "order:paid", "orderPaid", "order/paid", "pedido.pago",
+     * "order.created", "order.approved"... → order.create | order.paid | order.expired | user.create.
+     */
+    public static function normalizeEvent(string $name): string
+    {
+        $n = trim($name);
+        if ($n === '') return '';
+        $n = preg_replace('/([a-z])([A-Z])/', '$1.$2', $n);
+        $n = strtolower($n);
+        $n = preg_replace('/[^a-z0-9]+/', '.', $n);
+        $n = trim($n, '.');
+        if (in_array($n, ['test', 'teste', 'ping', 'webhook.test', 'test.webhook', 'webhook.teste'], true)) return 'test';
+        $parts = explode('.', $n);
+        $subject = $parts[0] ?? '';
+        $verb = implode('.', array_slice($parts, 1));
+        $isOrder = in_array($subject, ['order', 'orders', 'pedido', 'pedidos', 'compra', 'payment', 'pagamento', 'sale', 'venda'], true);
+        $isUser = in_array($subject, ['user', 'users', 'usuario', 'customer', 'cliente'], true);
+        $isCampaign = in_array($subject, ['campaign', 'campaigns', 'campanha', 'product', 'produto', 'acao', 'rifa', 'raffle'], true);
+        $isIntegration = in_array($subject, ['integration', 'integracao', 'app', 'webhook'], true);
+        if ($isIntegration && in_array($verb, ['activated', 'active', 'activate', 'ativada', 'ativado', 'ativar', 'enabled', 'installed', 'connected'], true)) return 'integration.activated';
+        if ($isCampaign && in_array($verb, ['create', 'created', 'criada', 'criado', 'new', 'nova', 'published', 'publicada', 'sync', 'synced'], true)) return 'campaign.create';
+        if ($isCampaign && in_array($verb, ['update', 'updated', 'atualizada', 'atualizado', 'edited', 'changed', 'finished', 'ended', 'encerrada', 'closed'], true)) return 'campaign.update';
+        $paid = ['paid', 'pago', 'approved', 'aprovado', 'completed', 'confirmed', 'confirmado', 'payed', 'payment.approved', 'status.paid', 'succeeded'];
+        $created = ['create', 'created', 'criado', 'novo', 'new', 'pending', 'pendente', 'generated', 'gerado'];
+        $expired = ['expired', 'expire', 'expirado', 'canceled', 'cancelled', 'cancelado', 'refused', 'recusado'];
+        if ($isOrder && in_array($verb, $paid, true)) return 'order.paid';
+        if ($isOrder && in_array($verb, $created, true)) return 'order.create';
+        if ($isOrder && in_array($verb, $expired, true)) return 'order.expired';
+        if ($isUser && in_array($verb, $created, true)) return 'user.create';
+        return $n;
+    }
+
+    /** Sem nome de evento: o status do pedido diz o que aconteceu. */
+    public static function eventFromStatus(array $data): string
+    {
+        $st = $data['status'] ?? $data['payment_status'] ?? ($data['order']['status'] ?? null);
+        if (!is_string($st) || $st === '') return '';
+        $ev = self::normalizeEvent('order.' . $st);
+        return in_array($ev, self::EVENTS, true) ? $ev : '';
     }
 
     /** Liga a venda à campanha do cliente: primeiro pelo id da ação na rifa, depois pelo título. */

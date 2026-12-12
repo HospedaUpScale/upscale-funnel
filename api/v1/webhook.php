@@ -222,7 +222,10 @@ if ($campaignId) {
     if ($flow) {
         $customerKey = \App\Campaigns\OfferFlow::customerKey(['customer_cpf' => $cpf, 'customer_phone' => $phone]);
         $servable = \App\Campaigns\OfferFlow::servableIds($pdo, $targetWsId, $campaignId);
-        $entryId = \App\Campaigns\OfferFlow::entry($flow, $servable, \App\Campaigns\OfferFlow::seen($pdo, $targetWsId, $customerKey), $amount);
+        $perPurchase = \App\Campaigns\OfferFlow::perPurchase($flow);
+        $step = $perPurchase ? \App\Campaigns\OfferFlow::purchaseStep($pdo, $targetWsId, $cpf ?: null, $phone ?: null, (string)$extOrderId) : 0;
+        $entryId = $step === null ? null
+            : \App\Campaigns\OfferFlow::entry($flow, $servable, \App\Campaigns\OfferFlow::seen($pdo, $targetWsId, $customerKey), $amount, null, $step);
         if ($entryId) {
             $offer = $offerRepo->find($entryId, $targetWsId) ?: $offer;
         } else {

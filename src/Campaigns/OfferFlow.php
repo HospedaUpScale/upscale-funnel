@@ -111,6 +111,15 @@ final class OfferFlow
         return null;
     }
 
+    /** Mesma pessoa: com CPF dos dois lados vale o CPF; senão, o telefone (sem o 55). */
+    private static function samePerson(string $cpfA, string $phoneA, string $cpfB, string $phoneB): bool
+    {
+        $c = fn($v) => preg_replace('/\D/', '', $v);
+        $p = function ($v) { $d = preg_replace('/\D/', '', $v); return (strlen($d) >= 12 && str_starts_with($d, '55')) ? substr($d, 2) : $d; };
+        if (strlen($c($cpfA)) === 11 && strlen($c($cpfB)) === 11) return $c($cpfA) === $c($cpfB);
+        return strlen($p($phoneA)) >= 10 && $p($phoneA) === $p($phoneB);
+    }
+
     /** @return int[] ofertas que este comprador já viu */
     public static function seen(PDO $pdo, int $workspaceId, ?string $customerKey): array
     {
@@ -142,9 +151,16 @@ final class OfferFlow
      * não deixam: fora do horário ou compra abaixo do ticket mínimo → vai para os números).
      * $ticket = valor da compra da rifa (null = desconhecido, a regra de ticket não se aplica).
      */
-    public static function entry(array $flow, array $servable, array $seen, ?float $ticket = null, ?\DateTimeInterface $now = null): ?int
+    public static function entry(array $flow, array $servable, array $seen, ?float $ticket = null, ?\DateTimeInterface $now = null, int $priorPurchases = 0): ?int
     {
         if (!self::rulesAllow($flow, $ticket, $now)) return null;
+        if (self::perPurchase($flow)) {
+            // Um passo por compra: a compra N mostra só o passo N. Sem passo para esta compra → sem oferta.
+            $step = max(0, $priorPurchases);
+            if (!isset($flow['steps'][$step])) return null;
+            $seq = array_values(array_filter(self::sequence($flow), fn($i) => $i['step'] === $step));
+            return self::firstFrom($seq, 0, $flow, $servable, $seen, 0);
+        }
         return self::firstFrom(self::sequence($flow), 0, $flow, $servable, $seen, 0);
     }
 
@@ -170,6 +186,12 @@ final class OfferFlow
         }
         if ($pos === null) return null;
         $cur = $seq[$pos];
+        if (self::perPurchase($flow)) {
+            // Um passo por compra: pagou → fim do funil (comunidade); recusou o upsell → downsell do mesmo passo.
+            if ($outcome !== 'declined' || $cur['role'] !== 'upsell') return null;
+            $down = array_values(array_filter($seq, fn($i) => $i['step'] === $cur['step'] && $i['role'] === 'downsell'));
+            return self::firstFrom($down, 0, $flow, $servable, $seen, $currentOfferId);
+        }
         $start = count($seq);
         foreach ($seq as $i => $item) {
             if ($i <= $pos) continue;
@@ -323,7 +345,7 @@ final class OfferFlow
 
     /* ─────────────── Regras de entrada ─────────────── */
 
-    /** @return array{min_ticket: ?float, hours: ?array{from:string, to:string}} */
+    /** @return array{min_ticket: ?float, hours: ?array{from:string, to:string}, per_purchase: bool} */
     public static function normalizeRules($rules): array
     {
         $rules = is_array($rules) ? $rules : [];
@@ -337,7 +359,59 @@ final class OfferFlow
             $to = self::hhmm($h['to'] ?? '');
             if ($from !== null && $to !== null && $from !== $to) $hours = ['from' => $from, 'to' => $to];
         }
-        return ['min_ticket' => $min, 'hours' => $hours];
+        $perPurchase = filter_var($rules['per_purchase'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        return ['min_ticket' => $min, 'hours' => $hours, 'per_purchase' => $perPurchase];
+    }
+
+    /** Modo "um passo por compra": 1ª compra do comprador → passo 1, 2ª → passo 2... */
+    public static function perPurchase(array $flow): bool
+    {
+        return self::normalizeRules($flow['rules'] ?? null)['per_purchase'];
+    }
+
+    public const PURCHASE_GAP_MINUTES = 20;
+
+    /**
+     * Passo do funil desta compra no modo "um passo por compra" (0 = passo 1), ou null = sem oferta.
+     * Conta as compras pagas anteriores do comprador no workspace (CPF ou telefone). Compras feitas
+     * a menos de $gapMinutes da anterior não abrem passo novo: a compra atual, se estiver nessa janela,
+     * fica sem oferta (o comprador volta para os números na rifa). O mesmo pedido reenviado não conta.
+     */
+    public static function purchaseStep(PDO $pdo, int $workspaceId, ?string $cpf, ?string $phone, string $currentOrderId, int $gapMinutes = self::PURCHASE_GAP_MINUTES): ?int
+    {
+        $conds = [];
+        $args = [$workspaceId];
+        if (strlen(preg_replace('/\D/', '', (string)$cpf)) === 11) { $conds[] = 'customer_cpf = ?'; $args[] = (string)$cpf; }
+        $digits = preg_replace('/\D/', '', (string)$phone);
+        if (strlen($digits) >= 8) { $conds[] = 'customer_phone LIKE ?'; $args[] = '%' . substr($digits, -8); }
+        if (!$conds) return 0;
+        try {
+            $now = strtotime((string)$pdo->query('SELECT CURRENT_TIMESTAMP')->fetchColumn()) ?: time();
+            $st = $pdo->prepare('SELECT external_order_id, customer_cpf, customer_phone, created_at FROM order_access_tokens
+                WHERE workspace_id = ? AND is_paid = 1 AND (' . implode(' OR ', $conds) . ')');
+            $st->execute($args);
+        } catch (\PDOException $e) {
+            return 0;
+        }
+        $times = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $order = (string)($r['external_order_id'] ?? '');
+            if ($order === '' || $order === $currentOrderId) continue;
+            if (!self::samePerson((string)$cpf, (string)$phone, (string)($r['customer_cpf'] ?? ''), (string)($r['customer_phone'] ?? ''))) continue;
+            $t = strtotime((string)$r['created_at']) ?: 0;
+            $times[$order] = isset($times[$order]) ? min($times[$order], $t) : $t;
+        }
+        if (!$times) return 0;
+        sort($times);
+        $gap = max(0, $gapMinutes) * 60;
+        if ($now - end($times) < $gap) return null; // comprou de novo em menos de 20 min: sem oferta
+        $sessions = 0;
+        $last = null;
+        foreach ($times as $t) {
+            if ($last === null || $t - $last >= $gap) $sessions++;
+            $last = $t;
+        }
+        return $sessions;
     }
 
     private static function hhmm($v): ?string

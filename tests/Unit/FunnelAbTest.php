@@ -118,7 +118,7 @@ class FunnelAbTest extends TestCase
         $this->assertEquals(1, OfferFlow::entry($flow, [1], [], null, $night));
         $this->assertTrue(OfferFlow::entry($flow, [1], [], null, $noon) === null);
         $this->assertEquals(1, OfferFlow::entry($flow, [1], [], null, new \DateTimeImmutable('2026-12-10 02:30:00', new \DateTimeZone('UTC'))), '02:30 UTC = 23:30 em Brasília');
-        $this->assertEquals(['min_ticket' => null, 'hours' => null], OfferFlow::normalizeRules(['min_ticket' => 'x', 'hours' => ['from' => '25:00', 'to' => '10:00']]));
+        $this->assertEquals(['min_ticket' => null, 'hours' => null, 'per_purchase' => false], OfferFlow::normalizeRules(['min_ticket' => 'x', 'hours' => ['from' => '25:00', 'to' => '10:00']]));
     }
 
     public function testDefinitionRoundTripAndWinner(): void
