@@ -35,7 +35,7 @@
   .pt-reason { white-space: normal; font-size: 12.5px; color: var(--ink-2); max-width: 300px; }
   .pt-sec[hidden] { display: none; }
   .pt-month { height: 34px; border-radius: 999px; }
-  @media (max-width: 700px) { .pt-bar, .pt-tabs { padding-left: 16px; padding-right: 16px; } .pt-hide-sm { display: none; } .pt-who { border-left: 0; padding-left: 0; } }
+  @media (max-width: 700px) { .pt-hero { grid-column: 1 / -1; border-right: 0; } .pt-hero .val { font-size: 32px; } .pt-bar, .pt-tabs { padding-left: 16px; padding-right: 16px; } .pt-hide-sm { display: none; } .pt-who { border-left: 0; padding-left: 0; } }
 </style>
 </head>
 <body data-page="parceiro" data-layout="bare" data-title="Painel do parceiro">
@@ -92,7 +92,7 @@ v2.ready(async function (me) {
   var withP = function (u) { return partnerId ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'partner_id=' + partnerId : u; };
   var PAYOUT = { agendado: ['info', 'Agendado'], pago: ['att', 'Pago, falta confirmar'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
   var ENTRY = { previsto: ['', 'Previsto'], disponivel: ['info', 'Disponível'], pago: ['att', 'Pago'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
-  var PAY = { paid: ['ok', 'Pagou'], open: ['att', 'Em aberto'], overdue: ['bad', 'Atrasado'], none: ['', 'Sem fatura'] };
+  var PAY = { paid: ['ok', 'Pagou'], open: ['att', 'Em aberto'], overdue: ['bad', 'Atrasado'], none: ['', 'Sem fatura'], split: ['ok', 'Recebido no Pix'] };
   var MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function pctTxt(v) { return v == null ? '—' : v2.pct(v, 2); }
   function tag(map, k) { var m = map[k] || ['', k]; return '<span class="tag ' + m[0] + '">' + esc(m[1]) + '</span>'; }
@@ -161,11 +161,11 @@ v2.ready(async function (me) {
     var c = d.clients || [];
     var h = '<section class="card"><div class="card-h"><h2>Seus clientes</h2>' + (full ? '<input type="month" class="input pt-month more" id="pt-month" value="' + esc(month) + '" aria-label="Mês" style="margin-left:auto">' : '<span class="more muted" style="font-weight:500">' + esc(monthLabel(month)) + '</span>') + '</div>';
     if (!c.length) return h + '<div class="empty"><b>Nenhum cliente ligado ainda</b>Quando a upScale ligar um cliente a você, ele aparece aqui com as vendas e a sua parte.</div></section>';
-    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th class="r pt-hide-sm">Vendas do cliente</th><th class="r">Fatura upScale</th><th>Cliente pagou?</th><th class="r">Sua parte</th>' + (full ? '<th class="r pt-hide-sm">%</th><th>Situação</th>' : '') + '</tr></thead><tbody>' +
+    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th class="r pt-hide-sm">Vendas do cliente</th><th class="r">upScale recebeu</th><th class="pt-hide-sm">Cliente pagou?</th><th class="r">Sua parte</th>' + (full ? '<th class="r pt-hide-sm">%</th><th>Situação</th>' : '') + '</tr></thead><tbody>' +
       c.map(function (x) {
         var sit = x.available > 0 ? '<span class="st info">Disponível</span>' : x.forecast > 0 ? '<span class="st">Previsto</span>' : x.your_share > 0 ? '<span class="st ok">Repassado</span>' : '<span class="muted">—</span>';
-        return '<tr><td><div class="who"><i>' + esc(ini(x.name)) + '</i><div>' + esc(x.name) + (x.invoices ? '<small>' + x.invoices + (x.invoices === 1 ? ' fatura' : ' faturas') + ' no mês</small>' : '') + '</div></div></td>' +
-          '<td class="r num pt-hide-sm">' + brl(x.client_sales) + '</td><td class="r num">' + brl(x.upscale_invoice) + '</td><td>' + st(PAY, x.payment.state) + '</td>' +
+        return '<tr><td><div class="who"><i>' + esc(ini(x.name)) + '</i><div>' + esc(x.name) + (x.invoices ? '<small>' + (x.payment.state === 'split' ? x.invoices + (x.invoices === 1 ? ' dia fechado' : ' dias fechados') + ' no mês' : x.invoices + (x.invoices === 1 ? ' fatura' : ' faturas') + ' no mês') + '</small>' : '') + '</div></div></td>' +
+          '<td class="r num pt-hide-sm">' + brl(x.client_sales) + '</td><td class="r num">' + brl(x.upscale_invoice) + '</td><td class="pt-hide-sm">' + st(PAY, x.payment.state) + '</td>' +
           '<td class="r num"><b>' + brl(x.your_share) + '</b></td>' +
           (full ? '<td class="r num pt-hide-sm">' + pctTxt(x.pct) + (x.share_pct < 100 ? ' <span class="muted">· divisão ' + pctTxt(x.share_pct) + '</span>' : '') + '</td><td>' + sit + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div></section>';
