@@ -234,6 +234,9 @@ if ($campaignId) {
     }
 }
 if (!$offer) {
+    // A venda disse de qual ação é e essa ação não tem oferta no upScale (não ligada, sem funil ou funil
+    // desligado): sem oferta. A oferta padrão só vale para vendas que não dizem a ação (integração antiga).
+    if ($campaignRef !== '' || $raffleCampaignId !== '') $semOferta = true;
     $offer = $offerRepo->defaultActiveForWorkspace($targetWsId);
 }
 $theme = [];

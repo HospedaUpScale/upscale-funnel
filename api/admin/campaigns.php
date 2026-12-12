@@ -170,6 +170,42 @@ if ($request->method() === 'POST') {
     $action = $input['action'] ?? 'save';
     $campaignId = !empty($input['campaign_id']) ? (int)$input['campaign_id'] : null;
 
+    // 3.00 APAGAR AÇÃO (só super admin): tira a campanha, as ofertas, o funil e a sala de live dela.
+    // Pedidos e vendas já feitos ficam (sem a oferta ligada), para o financeiro não mudar.
+    if ($action === 'delete') {
+        if (!$auth || $auth['role'] !== 'super_admin') JsonResponse::error('Só o super admin apaga ações.', 403);
+        if (!$campaignId || !CampaignPage::campaign($pdo, $targetWsId, $campaignId)) JsonResponse::error('Campanha não encontrada neste workspace.', 404);
+        if (trim((string)($input['confirm'] ?? '')) !== 'APAGAR') JsonResponse::error('Confirme com confirm: "APAGAR".', 422);
+        $pdo->beginTransaction();
+        try {
+            $st = $pdo->prepare('SELECT id FROM offer_flows WHERE workspace_id = ? AND campaign_id = ?');
+            $st->execute([$targetWsId, $campaignId]);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $flowId) {
+                foreach (['flow_variants', 'flow_versions'] as $t) {
+                    try { $pdo->prepare("DELETE FROM $t WHERE flow_id = ?")->execute([(int)$flowId]); } catch (\PDOException $e) {}
+                }
+            }
+            $pdo->prepare('DELETE FROM offer_flows WHERE workspace_id = ? AND campaign_id = ?')->execute([$targetWsId, $campaignId]);
+            try { $pdo->prepare('DELETE FROM live_rooms WHERE workspace_id = ? AND campaign_id = ?')->execute([$targetWsId, $campaignId]); } catch (\PDOException $e) {}
+            $st = $pdo->prepare('SELECT id FROM upsell_offers WHERE workspace_id = ? AND campaign_id = ?');
+            $st->execute([$targetWsId, $campaignId]);
+            $offerIds = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+            if ($offerIds) {
+                $in = implode(',', array_fill(0, count($offerIds), '?'));
+                $pdo->prepare("UPDATE orders SET offer_id = NULL WHERE offer_id IN ($in)")->execute($offerIds);
+                try { $pdo->prepare("DELETE FROM offer_views WHERE offer_id IN ($in)")->execute($offerIds); } catch (\PDOException $e) {}
+                $pdo->prepare("DELETE FROM upsell_offers WHERE id IN ($in)")->execute($offerIds);
+            }
+            try { $pdo->prepare('UPDATE raffle_sales SET campaign_id = NULL WHERE workspace_id = ? AND campaign_id = ?')->execute([$targetWsId, $campaignId]); } catch (\PDOException $e) {}
+            $pdo->prepare('DELETE FROM campaigns WHERE id = ? AND workspace_id = ?')->execute([$campaignId, $targetWsId]);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            JsonResponse::error('Não foi possível apagar: ' . $e->getMessage(), 500);
+        }
+        JsonResponse::send(['status' => 'success', 'deleted_campaign' => $campaignId, 'deleted_offers' => $offerIds, 'message' => 'Ação apagada.']);
+    }
+
     // 3.0 DOMÍNIO DE PUBLICAÇÃO DA CAMPANHA (0 = domínio oficial do workspace)
     if ($action === 'set_domain') {
         if (!$campaignId) JsonResponse::error('Informe a campanha.', 422);

@@ -97,11 +97,12 @@ foreach ($campaigns as $c) {
     foreach ($pages as &$p) {
         $p['share_pages'] = $pct($p['revenue'], $pagesRev);
         $p['share_raffle'] = $pct($p['revenue'], $raffleRev);
+        $p['share_total'] = $pct($p['revenue'], $raffleRev + $pagesRev); // parte do faturamento total da ação que veio desta página
     }
     unset($p);
     usort($pages, fn($a, $b) => [$a['in_funnel'] ? 0 : 1, $a['step'] ?? 99, $a['role'] === 'upsell' ? 0 : 1] <=> [$b['in_funnel'] ? 0 : 1, $b['step'] ?? 99, $b['role'] === 'upsell' ? 0 : 1]);
 
-    if (!$raffleN && !$pages && !$flow) continue; // ação sem funil e sem movimento no período
+    if (!$flow && !$pagesSales && !$views) continue; // ação sem funil no upScale e sem movimento nas páginas
     $firstUp = null;
     foreach ($pages as $p) if ($p['in_funnel'] && $p['step'] === 1 && $p['role'] === 'upsell') { $firstUp = $p; break; }
     $out[] = [
@@ -118,6 +119,7 @@ foreach ($campaigns as $c) {
             'uplift' => $pct($pagesRev, $raffleRev),
             'per_buyer' => $raffleN ? round($pagesRev / $raffleN, 2) : null,
             'total_revenue' => round($raffleRev + $pagesRev, 2),
+            'share_of_total' => $pct($pagesRev, $raffleRev + $pagesRev), // quanto do faturamento total da ação veio das páginas
             'agency' => $showAgency ? round($pagesRev * $commission / 100, 2) : null,
         ],
     ];
