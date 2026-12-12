@@ -100,15 +100,46 @@ final class OfferFlow
         return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
     }
 
-    /** Identifica o comprador entre compras (CPF; sem CPF, telefone), sem guardar o dado em claro. */
-    public static function customerKey(array $card): ?string
+    /**
+     * Identifica o comprador entre compras (CPF; sem CPF, telefone), sem guardar o dado em claro.
+     * HMAC com chave secreta (BUYER_HASH_SECRET; sem ela, WEBHOOK_SECRET ou POSTBACK_SECRET): sem a chave,
+     * não dá para descobrir o CPF testando os ~10^9 CPFs possíveis, como dava com o SHA-256 simples.
+     */
+    public static function customerKey(array $card, ?string $secret = null): ?string
+    {
+        $id = self::customerId($card);
+        if ($id === null) return null;
+        $secret ??= self::secret();
+        return hash_hmac('sha256', $id, $secret !== '' ? $secret : 'upscale-buyer-v1');
+    }
+
+    /**
+     * Chave antiga (SHA-256 sem segredo), só para ler o que foi gravado antes da troca: o comprador
+     * não volta a ver ofertas que já viu. Nada novo é gravado com ela.
+     */
+    public static function legacyCustomerKey(array $card): ?string
+    {
+        $id = self::customerId($card);
+        return $id === null ? null : hash('sha256', $id);
+    }
+
+    private static function customerId(array $card): ?string
     {
         $cpf = preg_replace('/\D/', '', (string)($card['customer_cpf'] ?? ''));
-        if (strlen($cpf) === 11) return hash('sha256', 'cpf:' . $cpf);
+        if (strlen($cpf) === 11) return 'cpf:' . $cpf;
         $phone = preg_replace('/\D/', '', (string)($card['customer_phone'] ?? ''));
         if (strlen($phone) >= 12 && str_starts_with($phone, '55')) $phone = substr($phone, 2);
-        if (strlen($phone) >= 10) return hash('sha256', 'tel:' . $phone);
+        if (strlen($phone) >= 10) return 'tel:' . $phone;
         return null;
+    }
+
+    private static function secret(): string
+    {
+        foreach (['BUYER_HASH_SECRET', 'WEBHOOK_SECRET', 'POSTBACK_SECRET'] as $k) {
+            $v = trim((string)\App\Support\Env::get($k, ''), " \t\n\r\0\x0B\"'");
+            if ($v !== '') return $v;
+        }
+        return '';
     }
 
     /** Mesma pessoa: com CPF dos dois lados vale o CPF; senão, o telefone (sem o 55). */
@@ -121,12 +152,13 @@ final class OfferFlow
     }
 
     /** @return int[] ofertas que este comprador já viu */
-    public static function seen(PDO $pdo, int $workspaceId, ?string $customerKey): array
+    public static function seen(PDO $pdo, int $workspaceId, ?string $customerKey, ?string $legacyKey = null): array
     {
         if (!$customerKey) return [];
         try {
-            $st = $pdo->prepare('SELECT offer_id FROM offer_views WHERE workspace_id = ? AND customer_key = ?');
-            $st->execute([$workspaceId, $customerKey]);
+            $keys = array_values(array_unique(array_filter([$customerKey, $legacyKey])));
+            $st = $pdo->prepare('SELECT DISTINCT offer_id FROM offer_views WHERE workspace_id = ? AND customer_key IN (' . implode(',', array_fill(0, count($keys), '?')) . ')');
+            $st->execute(array_merge([$workspaceId], $keys));
             return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
         } catch (\PDOException $e) {
             return [];
