@@ -3,8 +3,9 @@
 // ==============================================================================
 // upScale Media Network - Webhook Receiver Universal de Pagamento Pix
 // ==============================================================================
-// Suporta: Infopago, Mercado Pago, Asaas, Efí (Gerencianet), EzzePay, SuitPay,
-// e Webhooks Customizados de Plataformas de Rifas (Sorteamos, Play55, SorteiMe).
+// Lê avisos em vários formatos (Infopago, Mercado Pago, Asaas, Efí, EzzePay, SuitPay, rifas),
+// mas só dá baixa em Pix de teste (gateway de demonstração). Nenhum desses gateways está
+// integrado para gerar cobrança; Pix real (FastSoft) é sempre conferido direto no gateway.
 // ==============================================================================
 
 header('Content-Type: application/json; charset=utf-8');
@@ -44,7 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         'service'            => 'upScale Media Network Pix Webhook Gateway',
         'endpoint'           => '/api/webhook.php',
         'methods_accepted'   => ['POST'],
-        'gateways_supported' => ['Infopago', 'Mercado Pago', 'Asaas', 'Efí (Gerencianet)', 'EzzePay', 'SuitPay', 'Sorteamos / DX Custom'],
+        // Aceita vários formatos de aviso, mas só dá baixa em Pix de teste (gateway de demonstração).
+        // Pix real é confirmado pelo próprio gateway (FastSoft: /api/webhook/fastsoft.php).
+        'confirms'           => 'Somente Pix de teste. Pix de gateway real é conferido direto no gateway.',
         'timestamp'          => date('c'),
         'instructions'       => 'Envie um HTTP POST autenticado (Authorization: Bearer <token>, X-Webhook-Token ou ?token=) com payload JSON contendo o status de pagamento e o identificador (txid, order_id ou id).'
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
@@ -218,8 +221,55 @@ if ($isPaid) {
         exit;
     }
 
-    // 6.2 Liquidação: pago + evento + aviso de cotas pagas para a rifa
+    // 6.2 Pix de gateway real: este aviso NÃO dá baixa. O token aceito aqui é o mesmo que a rifa usa;
+    // sem esta trava, quem tivesse o token marcaria como pago um Pix real que ninguém pagou.
+    // A baixa de um Pix real só acontece quando o próprio gateway confirma o pagamento e o valor.
+    if (!\App\Support\PixTestMode::isTestTransaction($transaction)) {
+        $gw = strtolower((string)($transaction['gateway'] ?? ''));
+        if ($gw === \App\Pix\FastSoftGateway::PROVIDER) {
+            $wsRow = (new WorkspaceRepository($pdo))->findById($workspaceId);
+            $creds = $wsRow && is_array($wsRow->gatewayCredentials) ? $wsRow->gatewayCredentials : [];
+            if (!empty($creds['secret_key'])) {
+                try {
+                    // Só pergunta à FastSoft: o status e o valor vêm de lá, nunca do corpo deste aviso.
+                    $r = \App\Pix\FastSoftSync::sync($pdo, $config, new \App\Pix\FastSoftGateway($creds), $transaction, 'webhook_recheck');
+                    echo json_encode([
+                        'status'             => $r['status'] === 'paid' ? 'success' : 'ignored',
+                        'message'            => 'Pix de gateway real: status conferido direto no gateway.',
+                        'order_id'           => (int)$order['id'],
+                        'transaction_id'     => (int)$transaction['id'],
+                        'transaction_status' => $r['status'],
+                        'settled'            => $r['settled'],
+                    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+                    exit;
+                } catch (\App\Pix\GatewayException $e) {
+                    // Sem resposta do gateway: não libera nada; o aviso do próprio gateway resolve depois.
+                }
+            }
+        }
+        \App\Errors\Recorder::server($pdo, $workspaceId, 'webhook_refused', 'Aviso genérico tentou confirmar um Pix de gateway real: ignorado (só o gateway confirma)', ['http_status' => 409, 'transaction_id' => (int)$transaction['id'], 'gateway' => $gw], 'tx:' . $transaction['id']);
+        http_response_code(409);
+        echo json_encode([
+            'status'  => 'error',
+            'message' => 'Este Pix é de um gateway real: a confirmação vem só do próprio gateway.',
+            'order_id'       => (int)$order['id'],
+            'transaction_id' => (int)$transaction['id'],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // 6.3 Liquidação (Pix de teste): pago + evento + aviso de cotas pagas para a rifa
     $settled = \App\Support\PaymentSettlement::settle($pdo, $config, $order, $transaction, 'webhook', ['webhook_ip' => $clientIp]);
+    if (!$settled['settled']) {
+        // Outra confirmação liquidou este Pix entre a leitura e a baixa: nada a repetir.
+        echo json_encode([
+            'status'         => 'success',
+            'message'        => 'Pagamento já processado anteriormente (idempotente).',
+            'order_id'       => (int)$order['id'],
+            'transaction_id' => (int)$transaction['id'],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $quotasToAdd = $settled['quotas_awarded'];
     $customer = $settled['customer'];
     $postbackResult = $settled['postback_delivery'];

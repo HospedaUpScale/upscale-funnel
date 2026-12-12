@@ -173,6 +173,38 @@ class FastSoftGatewayTest extends TestCase
         $this->assertTrue($s['settled'], 'Pagou de verdade: libera mesmo após o contador local acabar.');
     }
 
+    public function testRefundAfterSettlementIsDetectedByGatewayNotice(): void
+    {
+        $r = $this->pendingCharge(10.0);
+        self::$remote[$r['tx']['gateway_tx_id']]['status'] = 'paid';
+        $this->assertTrue(FastSoftSync::sync(self::$pdo, [], $this->gateway(), $r['tx'], 'fastsoft_webhook')['settled']);
+
+        self::$remote[$r['tx']['gateway_tx_id']]['status'] = 'chargedback';
+        $paidTx = (new TransactionRepository(self::$pdo))->find((int)$r['tx']['id']);
+        $s = FastSoftSync::sync(self::$pdo, [], $this->gateway(), $paidTx, 'fastsoft_webhook');
+        $this->assertEquals('refunded', $s['status']);
+        $this->assertFalse($s['settled']);
+        $n = (int)self::$pdo->query("SELECT COUNT(*) FROM error_groups WHERE kind = 'pix_refund'")->fetchColumn();
+        $this->assertTrue($n >= 1, 'Estorno/contestação depois da baixa precisa abrir aviso na Central de erros.');
+    }
+
+    public function testStaleRecordsCannotSettleTwice(): void
+    {
+        // Duas confirmações com o mesmo registro "pendente" lido antes da baixa (aviso + consulta simultâneos).
+        $r = $this->pendingCharge(10.0);
+        $stale = $r['tx'];
+        $a = \App\Support\PaymentSettlement::settle(self::$pdo, [], $r['order'], $stale, 'pix_test');
+        $b = \App\Support\PaymentSettlement::settle(self::$pdo, [], $r['order'], $stale, 'webhook');
+        $this->assertTrue($a['settled']);
+        $this->assertFalse($b['settled']);
+        $ev = self::$pdo->prepare("SELECT COUNT(*) FROM conversion_events WHERE order_id = ? AND event_name IN ('pix_paid','postback')");
+        $ev->execute([$r['order']['id']]);
+        $this->assertEquals(2, (int)$ev->fetchColumn(), 'Um pix_paid e um aviso à rifa, nunca dois.');
+        $st = self::$pdo->prepare('SELECT status FROM orders WHERE id = ?');
+        $st->execute([$r['order']['id']]);
+        $this->assertEquals('paid', $st->fetchColumn());
+    }
+
     public function testPostbackKeyIsPerWorkspaceAndPerSecret(): void
     {
         $a = GatewayFactory::postbackKey(1, 'sk_a');

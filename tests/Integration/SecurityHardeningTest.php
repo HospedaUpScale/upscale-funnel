@@ -516,6 +516,46 @@ class SecurityHardeningTest extends TestCase
         $this->assertEquals('paid', $this->txStatus($p['tx']['id']));
     }
 
+    public function testPaymentWebhookNeverSettlesRealGatewayPix(): void
+    {
+        // Pix real (FastSoft): o token do cliente (o mesmo da rifa) não pode marcar como pago.
+        $p = $this->pendingOrder('sec-a');
+        self::$pdo->prepare("UPDATE transactions SET gateway = 'fastsoft', gateway_tx_id = ? WHERE id = ?")
+            ->execute(['fs_' . bin2hex(random_bytes(5)), $p['tx']['id']]);
+        $st = self::$pdo->prepare('SELECT gateway_tx_id FROM transactions WHERE id = ?');
+        $st->execute([$p['tx']['id']]);
+        $gwTxId = (string)$st->fetchColumn();
+        $st->closeCursor(); // leitura aberta no SQLite seguraria a escrita do servidor
+        [$status] = $this->http('POST', '/api/webhook.php', ['txid' => $gwTxId, 'status' => 'paid'],
+            ['Authorization: Bearer ' . self::$ws['sec-a']['api_token']]);
+        $this->assertEquals(409, $status, 'Pix de gateway real só é confirmado pelo próprio gateway.');
+        $this->assertEquals('pending', $this->txStatus($p['tx']['id']));
+        $o = self::$pdo->prepare('SELECT status FROM orders WHERE id = ?');
+        $o->execute([$p['order']['id']]);
+        $this->assertEquals('pending', $o->fetchColumn());
+        $o->closeCursor();
+    }
+
+    public function testManualConfirmationRequiresPixTestMode(): void
+    {
+        $wsId = self::$ws['sec-a']['id'];
+        $master = ['Authorization: Bearer ' . self::SUPER_TOKEN];
+        $p = $this->pendingOrder('sec-a');
+        self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$wsId]);
+        [$off] = $this->http('POST', '/api/admin/force-payment.php', ['order_id' => $p['order']['id']], $master);
+        $this->assertEquals(403, $off, 'Sem Pix de teste ligado, ninguém confirma Pix à mão.');
+        $this->assertEquals('pending', $this->txStatus($p['tx']['id']));
+
+        self::$pdo->prepare('UPDATE workspaces SET pix_test_until = ? WHERE id = ?')->execute([date('Y-m-d H:i:s', time() + 3600), $wsId]);
+        try {
+            [$on] = $this->http('POST', '/api/admin/force-payment.php', ['order_id' => $p['order']['id']], $master);
+            $this->assertEquals(200, $on);
+            $this->assertEquals('paid', $this->txStatus($p['tx']['id']));
+        } finally {
+            self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$wsId]);
+        }
+    }
+
     public function testWebhookLogsAreNotPublic(): void
     {
         [, , $body] = $this->http('GET', '/api/webhook.php?action=logs');

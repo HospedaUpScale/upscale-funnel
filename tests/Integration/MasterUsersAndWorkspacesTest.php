@@ -23,6 +23,12 @@ class MasterUsersAndWorkspacesTest extends TestCase
 
     public function testMasterCanListAllUsersWithWorkspacesAndRoles(): void
     {
+        // O banco de testes pode começar sem usuários: o teste cria o próprio (antes dependia de seed).
+        $workspaces = $this->workspaceRepo->all();
+        $this->assertTrue(!empty($workspaces), "Must have workspaces in system.");
+        $this->userRepo->createGlobalUser('Usuário da listagem', 'listagem.' . bin2hex(random_bytes(4)) . '@rifas.com', 'SenhaForte123!', null,
+            [['workspace_id' => $workspaces[0]->id, 'role' => 'merchant_admin']]);
+
         $users = $this->userRepo->listAll();
 
         $this->assertTrue(!empty($users), "listAll must return at least one user from seed or system.");
