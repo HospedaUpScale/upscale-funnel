@@ -26,6 +26,20 @@ try {
     ];
 }
 
+// Migração pendente (falhou na subida ou ainda não rodou): o código novo pode estar sem as tabelas
+// de que precisa. Responde 503 para o monitor externo perceber.
+$migrations = ['pending' => null];
+if (isset($pdo) && $dbInfo['status'] === 'connected') {
+    try {
+        $cfg = require __DIR__ . '/../config/config.php';
+        $pending = (new \App\Database\Migrator($pdo, (string)$cfg['db']['driver'], __DIR__ . '/../migrations'))->pending();
+        $migrations = ['pending' => count($pending)];
+        if ($pending) $status = 'error';
+    } catch (\Throwable $e) {
+        $migrations = ['pending' => null, 'message' => 'Could not read migrations'];
+    }
+}
+
 $storageDir = __DIR__ . '/../storage';
 // Público: só o que serve para monitorar (sem tamanho de disco nem versão do PHP).
 $diskInfo = [
@@ -51,6 +65,7 @@ $response = [
     'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
     'uptime_ms' => round((microtime(true) - $startTime) * 1000, 2),
     'database' => $dbInfo,
+    'migrations' => $migrations,
     'disk' => $diskInfo,
     'php' => [
         'extensions' => $extStatus,
