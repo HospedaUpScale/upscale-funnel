@@ -83,7 +83,13 @@ class HealthMonitorTest extends TestCase
         $r = $this->byKey($m->runWorkspace(self::$ws));
         $this->assertEquals('fail', $r['video_' . self::$offers['up']]['status']);
         $this->assertEquals('fail', $r['cotas_entregues']['status']);
-        $this->assertEquals('fail', $r['retorno_vendas']['status']);
+        $this->assertEquals('fail', $r['retorno_vendas']['status'], '1 de 1 venda sem retorno (100%)');
+        for ($i = 2; $i <= 10; $i++) {
+            self::$pdo->prepare("INSERT INTO order_access_tokens (token, workspace_id, external_order_id, customer_name, base_amount, is_paid, expires_at, back_url, callback_url, callback_key) VALUES (?, ?, ?, 'X', 10, 1, ?, 'https://rifa/p', 'https://rifa/cb', 'chave-de-retorno-123456')")
+                ->execute(['tk_h' . $i, self::$ws, 'P' . $i, gmdate('Y-m-d H:i:s', time() + 3600)]);
+        }
+        $r2 = $this->byKey((new HealthMonitor(self::$pdo, ['app_key' => 'k'], $this->http(['converteai'])))->runWorkspace(self::$ws));
+        $this->assertEquals('warn', $r2['retorno_vendas']['status'], '1 de 10 (testes avulsos) é só atenção');
         $this->assertEquals('ok', $r['volta_site']['status']);
         // Voltou ao normal: alerta do vídeo resolvido sozinho
         $r = $this->byKey((new HealthMonitor(self::$pdo, ['app_key' => 'k'], $this->http()))->runWorkspace(self::$ws));

@@ -161,9 +161,20 @@ final class RaffleEvents
         $st->execute([$wsId, $extId]);
         $id = (int)($st->fetchColumn() ?: 0);
         if (!$id && $title !== null) {
-            $st = $this->pdo->prepare("SELECT id FROM campaigns WHERE workspace_id = ? AND (external_campaign_id IS NULL OR external_campaign_id = '') AND LOWER(title) = LOWER(?) ORDER BY id LIMIT 1");
+            $st = $this->pdo->prepare("SELECT id FROM campaigns WHERE workspace_id = ? AND (external_campaign_id IS NULL OR external_campaign_id IN ('', 'camp_default')) AND LOWER(title) = LOWER(?) ORDER BY id LIMIT 1");
             $st->execute([$wsId, $title]);
             $id = (int)($st->fetchColumn() ?: 0);
+        }
+        if (!$id) {
+            // Campanha montada pela equipe ainda sem ação (ID provisório camp_default ou vazio) e com funil:
+            // a primeira ação sincronizada é ligada a ela, em vez de criar uma campanha nova sem funil.
+            try {
+                $st = $this->pdo->prepare("SELECT c.id FROM campaigns c JOIN offer_flows f ON f.campaign_id = c.id AND f.workspace_id = c.workspace_id
+                    WHERE c.workspace_id = ? AND (c.external_campaign_id IS NULL OR c.external_campaign_id IN ('', 'camp_default')) ORDER BY f.is_active DESC, c.id LIMIT 1");
+                $st->execute([$wsId]);
+                $id = (int)($st->fetchColumn() ?: 0);
+                if ($id) $title = null; // não troca o nome que a equipe deu
+            } catch (\PDOException $e) {}
         }
         if ($id) {
             $sets = ['external_campaign_id = ?', 'status = ?', 'updated_at = CURRENT_TIMESTAMP'];
