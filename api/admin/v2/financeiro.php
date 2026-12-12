@@ -208,7 +208,7 @@ try {
         case 'save_plan':
             $needClient();
             $fields = array_intersect_key($in, array_flip(['legal_name', 'document', 'contact_name', 'whatsapp', 'email', 'commission_pct', 'billing_cycle', 'notes',
-                'is_active', 'plan_name', 'fixed_fee', 'per_sale_fee', 'monthly_minimum', 'sales_base']));
+                'is_active', 'plan_name', 'fixed_fee', 'per_sale_fee', 'monthly_minimum', 'sales_base', 'collection_method']));
             JsonResponse::success(['account' => Billing::saveAccount($pdo, $wsId, $fields, $actor), 'message' => 'Plano de ' . $names[$wsId] . ' salvo.']);
         case 'add_expense':
             if (!empty($in['workspace_id'])) $needClient();
