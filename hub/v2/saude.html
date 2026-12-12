@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saúde · upScale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=Urbanist:wght@600;700&display=swap">
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  /* Saúde: monitor automático (só variáveis do app.css) */
+  #page [hidden] { display: none !important; }
+  .sd-hero { display: flex; gap: 18px; align-items: center; padding: 20px; }
+  .sd-dot { width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 700 20px/1 var(--display, inherit); }
+  .sd-dot.ok { background: var(--pos-soft); color: var(--pos); }
+  .sd-dot.att { background: var(--warn-soft); color: var(--warn); }
+  .sd-dot.bad { background: var(--neg-soft); color: var(--neg); }
+  .sd-hero h2 { margin: 0; font-size: 18px; }
+  .sd-hero p { margin: 4px 0 0; color: var(--ink-3); font-size: 13px; }
+  .sd-hero .grow { flex: 1; min-width: 0; }
+  .sd-row { display: flex; gap: 14px; align-items: flex-start; padding: 14px 20px; border-top: 1px solid var(--line-2); }
+  .sd-row .main { flex: 1; min-width: 0; }
+  .sd-row .ttl { font-size: 14px; font-weight: 600; }
+  .sd-row .det { font-size: 13px; color: var(--ink-2); margin-top: 3px; max-width: 80ch; }
+  .sd-row .meta { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+  .sd-row .st { flex: none; min-width: 110px; }
+  .sd-strip { display: flex; gap: 2px; padding: 4px 20px 18px; align-items: flex-end; height: 34px; }
+  .sd-strip i { flex: 1; min-width: 2px; height: 100%; border-radius: 2px; background: var(--pos-dot); opacity: .75; }
+  .sd-strip i.att { background: var(--warn-dot); opacity: 1; }
+  .sd-strip i.bad { background: var(--neg-dot); opacity: 1; }
+  .sd-strip-lbl { display: flex; justify-content: space-between; padding: 14px 20px 0; font-size: 12px; color: var(--ink-3); }
+  .sd-cl { display: flex; gap: 14px; align-items: center; padding: 14px 20px; border-top: 1px solid var(--line-2); cursor: pointer; }
+  .sd-cl:hover { background: var(--surf-2); }
+  .sd-cl .main { flex: 1; }
+  .sd-skel { padding: 16px 20px; display: grid; gap: 14px; } .sd-skel div { height: 48px; }
+  @media (max-width: 700px) { .sd-row { flex-wrap: wrap; } .sd-row .st { min-width: 0; } }
+</style>
+</head>
+<body data-page="saude" data-crumb="Operação" data-title="Saúde">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1>Saúde</h1><p id="sub">Conferência automática a cada 2 minutos: funil, páginas, vídeo, Pix e entrega das cotas.</p></div>
+    <div class="actions" id="head-actions"></div>
+  </div>
+  <section class="card" id="hero"><div class="sd-skel"><div class="skel"></div></div></section>
+  <section class="card" id="list"><div class="sd-skel"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(async () => {
+  const API = '/api/admin/v2/saude.php';
+  const $ = (s) => document.querySelector(s);
+  const esc = v2.esc;
+  const ST = { ok: ['ok', 'Funcionando'], warn: ['att', 'Atenção'], fail: ['bad', 'Com problema'] };
+  const qs = new URLSearchParams(location.search);
+  let ws = +qs.get('ws') || 0, timer = null;
+
+  function ago(iso) {
+    if (!iso) return '—';
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return 'agora';
+    if (s < 3600) return 'há ' + Math.floor(s / 60) + ' min';
+    if (s < 86400) return 'há ' + Math.floor(s / 3600) + ' h';
+    return 'há ' + Math.floor(s / 86400) + ' d';
+  }
+  function hora(iso) { try { return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+
+  async function overview() {
+    const d = await v2.api(API);
+    const cl = d.clients || [];
+    if (cl.length === 1 && !qs.get('todos')) { ws = cl[0].ws; return detail(); }
+    const bad = cl.reduce((a, c) => a + c.fail, 0), att = cl.reduce((a, c) => a + c.warn, 0);
+    hero(bad ? 'bad' : att ? 'att' : 'ok', bad ? bad + ' conferência(s) com problema' : att ? 'Funcionando, com pontos de atenção' : 'Tudo funcionando',
+      cl.length + (cl.length === 1 ? ' cliente com funil ativo.' : ' clientes com funil ativo.'), null);
+    $('#list').innerHTML = cl.length ? cl.map(c => {
+      const s = c.fail ? ST.fail : c.warn ? ST.warn : ST.ok;
+      return '<div class="sd-cl" data-ws="' + c.ws + '"><div class="main"><div class="ttl" style="font-weight:600">' + esc(c.name) + '</div><div class="meta" style="font-size:12px;color:var(--ink-3)">' +
+        c.total + ' conferências · última ' + ago(c.last_run && c.last_run.at) + '</div></div><span class="st ' + s[0] + '">' + (c.fail ? c.fail + ' com problema' : c.warn ? c.warn + ' de atenção' : 'Funcionando') + '</span></div>';
+    }).join('') : '<div class="empty" style="padding:28px 20px"><b>Nenhum cliente com funil ativo</b>O monitor começa a conferir quando um funil é publicado e ligado.</div>';
+    document.querySelectorAll('.sd-cl').forEach(el => el.onclick = () => { ws = +el.dataset.ws; const u = new URL(location.href); u.searchParams.set('ws', ws); history.replaceState(null, '', u); detail(); });
+  }
+
+  function hero(cls, title, sub, runs) {
+    const icon = cls === 'ok' ? '✓' : cls === 'att' ? '!' : '×';
+    let h = '<div class="sd-hero"><div class="sd-dot ' + cls + '">' + icon + '</div><div class="grow"><h2>' + esc(title) + '</h2><p>' + esc(sub) + '</p></div>' +
+      (ws ? '<button class="btn sm" id="run">Conferir agora</button><button class="btn sm" id="run-pix" title="Gera uma cobrança Pix de R$ 1 no gateway (não pagar)">Testar Pix agora</button>' : '') + '</div>';
+    if (runs && runs.length) {
+      h += '<div class="sd-strip-lbl"><span>Últimas 24 h (cada barra = uma conferência)</span><span>' + hora(runs[0].at) + ' → ' + hora(runs[runs.length - 1].at) + '</span></div>' +
+        '<div class="sd-strip">' + runs.slice(-180).map(r => '<i class="' + (r.fail ? 'bad' : r.warn ? 'att' : '') + '" title="' + esc(hora(r.at)) + (r.fail ? ' · ' + r.fail + ' problema(s)' : r.warn ? ' · atenção' : ' · tudo ok') + '"></i>').join('') + '</div>';
+    }
+    $('#hero').innerHTML = h;
+    if (ws) {
+      $('#run').onclick = () => run(false);
+      $('#run-pix').onclick = () => run(true);
+    }
+  }
+
+  async function run(pix) {
+    const b = pix ? $('#run-pix') : $('#run');
+    b.disabled = true; b.textContent = 'Conferindo…';
+    try { await v2.api(API, { method: 'POST', body: { action: 'run', ws, pix } }); v2.toast('Conferência concluída.'); }
+    catch (e) { v2.toast(e.message); }
+    detail();
+  }
+
+  async function detail() {
+    const d = await v2.api(API + '?ws=' + ws);
+    const ch = d.checks || [];
+    const bad = ch.filter(c => c.status === 'fail').length, att = ch.filter(c => c.status === 'warn').length;
+    const lr = d.last_run;
+    $('#sub').textContent = (d.name ? d.name + ' · ' : '') + 'conferência automática a cada 2 minutos.';
+    hero(bad ? 'bad' : att ? 'att' : 'ok',
+      !ch.length ? 'Aguardando a primeira conferência' : bad ? bad + ' conferência(s) com problema' : att ? 'Funcionando, com pontos de atenção' : 'Tudo funcionando',
+      lr ? 'Última conferência ' + ago(lr.at) + ' (' + hora(lr.at) + '), levou ' + (lr.ms / 1000).toFixed(1).replace('.', ',') + ' s. Problemas viram alerta crítico em Alertas.' : 'O monitor roda sozinho a cada 2 minutos.',
+      d.runs);
+    $('#list').innerHTML = ch.length ? ch.map(c => {
+      const s = ST[c.status] || ST.ok;
+      const since = c.status !== 'ok' && c.since ? ' · desde ' + hora(c.since) + ' (' + ago(c.since) + ')' : '';
+      return '<div class="sd-row"><span class="st ' + s[0] + '">' + s[1] + '</span><div class="main"><div class="ttl">' + esc(c.label) + '</div><div class="det">' + esc(c.message) + '</div>' +
+        '<div class="meta">Conferido ' + ago(c.checked_at) + since + (c.detail && c.detail.url ? ' · ' + esc(c.detail.url) : '') + '</div></div></div>';
+    }).join('') : '<div class="empty" style="padding:28px 20px"><b>Sem conferências ainda</b>Clique em "Conferir agora" ou aguarde até 2 minutos.</div>';
+  }
+
+  async function tick() {
+    try { ws ? await detail() : await overview(); }
+    catch (e) { $('#list').innerHTML = '<div class="empty" style="padding:28px 20px"><b>Não foi possível carregar</b>' + esc(e.message) + '</div>'; }
+    clearTimeout(timer);
+    timer = setTimeout(tick, 30000); // a tela se atualiza sozinha
+  }
+  tick();
+});
+</script>
+</body>
+</html>

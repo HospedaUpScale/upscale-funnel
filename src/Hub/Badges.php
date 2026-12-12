@@ -16,6 +16,7 @@ final class Badges
     public const SOURCES = [
         'alerts' => ['table' => 'alerts', 'status' => ['aberto']],       // migration 0047 (aberto|visto|resolvido)
         'errors' => ['table' => 'error_groups', 'status' => ['novo']],   // migration 0048 (novo|investigando|resolvido|ignorado)
+        'health' => ['table' => 'health_checks', 'status' => ['fail']],  // migration 0057 (ok|warn|fail): conferências com problema
     ];
 
     public static function count(PDO $pdo, array $auth): array

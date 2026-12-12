@@ -158,7 +158,7 @@ class AccessTest extends TestCase
         // Independe das migrations das frentes 5 e 6: sem as tabelas, conta 0.
         $pdo->exec('DROP TABLE IF EXISTS alerts');
         $pdo->exec('DROP TABLE IF EXISTS error_groups');
-        $this->assertEquals(['alerts' => 0, 'errors' => 0], Badges::count($pdo, ['role' => 'super_admin']));
+        $this->assertEquals(['alerts' => 0, 'errors' => 0, 'health' => 0], Badges::count($pdo, ['role' => 'super_admin']));
         $this->assertFalse(Badges::tableExists($pdo, 'alerts; DROP TABLE users'));
 
         $pdo->exec("CREATE TABLE alerts (id INTEGER PRIMARY KEY, workspace_id INTEGER, status TEXT)");
@@ -169,8 +169,8 @@ class AccessTest extends TestCase
         $team->setRole(2, 'account_manager');
         $team->assign([2], [20], 'add');
 
-        $this->assertEquals(['alerts' => 3, 'errors' => 2], Badges::count($pdo, ['role' => 'super_admin']));
-        $this->assertEquals(['alerts' => 2, 'errors' => 1], Badges::count($pdo, ['role' => 'account_manager', 'user_id' => 2]));
-        $this->assertEquals(['alerts' => 0, 'errors' => 0], Badges::count($pdo, ['role' => 'operator', 'user_id' => 3]));
+        $this->assertEquals(['alerts' => 3, 'errors' => 2, 'health' => 0], Badges::count($pdo, ['role' => 'super_admin']));
+        $this->assertEquals(['alerts' => 2, 'errors' => 1, 'health' => 0], Badges::count($pdo, ['role' => 'account_manager', 'user_id' => 2]));
+        $this->assertEquals(['alerts' => 0, 'errors' => 0, 'health' => 0], Badges::count($pdo, ['role' => 'operator', 'user_id' => 3]));
     }
 }
