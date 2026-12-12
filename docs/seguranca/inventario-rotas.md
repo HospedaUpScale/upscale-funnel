@@ -11,7 +11,7 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 1. `api/pix-status.php` era pública pelo número sequencial da transação. **Corrigido**: os detalhes (cotas, números, horário) só saem com a chave devolvida pelo `pix-upsell` ou com o token do card ligado ao pedido; sem eles, só pago/pendente/vencido, com limite de 40 consultas por minuto por IP.
 2. As rotas marcadas "só AdminAuth" comparam o papel direto no código, sem a matriz de permissões do `Access` (gestor de contas, operador). É o alvo da tarefa 2.2.
 3. 28 rotas dispensam login quando `APP_ENV=local`. Produção nunca pode subir com `APP_ENV=local`.
-4. `api/bootstrap.php` responde `Access-Control-Allow-Origin: *` para toda a API (tarefa 2.6).
+4. CORS: `api/admin/*` só aceita o próprio domínio e não abre em iframe (**corrigido**); as rotas do comprador e das integrações seguem com `Access-Control-Allow-Origin: *`, porque as páginas de oferta rodam nos domínios dos clientes.
 5. `api/v1/offer.php` aceita `workspace_id` na URL e devolve a oferta ativa de qualquer cliente (dado público da oferta; risco baixo).
 
 ## Rotas

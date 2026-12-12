@@ -102,10 +102,29 @@ if (!$workspace) {
     JsonResponse::error('Workspace not found or inactive', 404);
 }
 
-// 4. Handle CORS
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Api-Token, Token, X-Admin-Token, X-Debug-Workspace, X-Workspace');
+// 4. CORS e cabeçalhos de segurança
+// O painel (hub) chama a API do admin no mesmo domínio: /api/admin/* não libera chamadas de outros
+// sites nem pode ser aberta dentro de iframe. As rotas do comprador e das integrações seguem abertas (*),
+// porque são chamadas pelas páginas de oferta nos domínios dos clientes e pelas rifas.
+$apiPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+$isAdminApi = str_starts_with($apiPath, '/api/admin/');
+if ($isAdminApi) {
+    header_remove('Access-Control-Allow-Origin');
+    header('X-Frame-Options: DENY');
+    header("Content-Security-Policy: frame-ancestors 'none'");
+    header('Referrer-Policy: no-referrer');
+    header('Cache-Control: no-store');
+} else {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Api-Token, Token, X-Admin-Token, X-Debug-Workspace, X-Workspace');
+}
+header('X-Content-Type-Options: nosniff');
+$isHttps = (($_SERVER['HTTPS'] ?? '') === 'on') || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+if ($isHttps) {
+    // Sem includeSubDomains: os domínios próprios dos clientes podem ter subdomínios fora do upScale.
+    header('Strict-Transport-Security: max-age=15552000');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     while (ob_get_level() > 0) {

@@ -15,6 +15,16 @@ if ($request->method() !== 'POST') {
     JsonResponse::error('Method not allowed. Use POST.', 405);
 }
 
+// Cada Pix gerado é uma cobrança no gateway: limite por IP contra geração em massa.
+// 30 por minuto cobre com folga um comprador (ou vários atrás do mesmo IP de operadora).
+$pixLimiter = new \App\Security\RateLimiter();
+$pixLimitKey = 'pix-upsell:' . \App\Security\ClientIp::get();
+if ($pixLimiter->isTooManyAttempts($pixLimitKey, (int)(getenv('PIX_UPSELL_PER_MINUTE') ?: 30), 60)) {
+    header('Retry-After: ' . max(1, $pixLimiter->availableIn($pixLimitKey, 60)));
+    JsonResponse::error('Muitos Pix gerados em pouco tempo. Aguarde um instante e tente de novo.', 429);
+}
+$pixLimiter->hit($pixLimitKey);
+
 $input = $request->all();
 \App\Errors\Recorder::watch($pdo, $workspace->id, 'server_pix', ['offer_id' => (int)($input['offer_id'] ?? 0) ?: null, 'session_key' => (string)($input['token'] ?? '')]); // Central de erros: registra se gerar este Pix falhar
 

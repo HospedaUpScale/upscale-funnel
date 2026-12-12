@@ -97,6 +97,7 @@ class SecurityHardeningTest extends TestCase
             'ADMIN_PASSWORD'   => self::ADMIN_PASSWORD,
             'POSTBACK_SECRET'  => self::POSTBACK_SECRET,
             'LOG_DIR'          => self::$logDir,
+            'PIX_UPSELL_PER_MINUTE' => '1000',
         ]);
     }
 
@@ -598,6 +599,47 @@ class SecurityHardeningTest extends TestCase
             $this->assertEquals(200, $ok, 'Quem tem a chave segue consultando.');
         } finally {
             $limiter->clear('pix-status:anon:127.0.0.1');
+        }
+    }
+
+    /** @return array<string,string> cabeçalhos (nome em minúsculas) da resposta */
+    private function headersOf(string $method, string $path, array $headers = []): array
+    {
+        $ctx = stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", array_merge(['Host: 127.0.0.1'], $headers)), 'ignore_errors' => true, 'timeout' => 10]]);
+        @file_get_contents(self::$baseUrl . $path, false, $ctx);
+        $out = [];
+        foreach ($http_response_header ?? [] as $h) {
+            if (str_contains($h, ':')) { [$k, $v] = explode(':', $h, 2); $out[strtolower(trim($k))] = trim($v); }
+        }
+        return $out;
+    }
+
+    public function testAdminApiIsSameOriginOnlyAndNeverFramed(): void
+    {
+        $admin = $this->headersOf('GET', '/api/admin/auth-status.php', ['Origin: https://site-malicioso.example']);
+        $this->assertFalse(isset($admin['access-control-allow-origin']), 'API do painel não libera outros sites.');
+        $this->assertEquals('DENY', $admin['x-frame-options'] ?? '');
+        $this->assertEquals('no-store', $admin['cache-control'] ?? '');
+        $pre = $this->headersOf('OPTIONS', '/api/admin/workspaces.php', ['Origin: https://site-malicioso.example', 'Access-Control-Request-Method: POST']);
+        $this->assertFalse(isset($pre['access-control-allow-origin']), 'Preflight do admin também não libera.');
+
+        $public = $this->headersOf('GET', '/api/pix-status.php', ['Host: sec-a']);
+        $this->assertEquals('*', $public['access-control-allow-origin'] ?? '', 'Rotas do comprador seguem abertas para os domínios dos clientes.');
+        $this->assertEquals('nosniff', $public['x-content-type-options'] ?? '');
+        $https = $this->headersOf('GET', '/api/pix-status.php', ['Host: sec-a', 'X-Forwarded-Proto: https']);
+        $this->assertStringContains('max-age=', $https['strict-transport-security'] ?? '');
+    }
+
+    public function testPixGenerationIsRateLimitedPerIp(): void
+    {
+        $limiter = new \App\Security\RateLimiter();
+        $key = 'pix-upsell:127.0.0.1';
+        try {
+            for ($i = 0; $i < 1000; $i++) $limiter->hit($key);
+            [$status] = $this->http('POST', '/api/pix-upsell.php', ['offer_id' => 1], ['Host: sec-a']);
+            $this->assertEquals(429, $status, 'Geração de Pix em massa a partir do mesmo IP é barrada.');
+        } finally {
+            $limiter->clear($key);
         }
     }
 
