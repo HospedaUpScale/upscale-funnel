@@ -120,4 +120,36 @@ class RaffleEventsTest extends TestCase
             proc_terminate($srv);
         }
     }
+
+    public function testEventNamesInAnyFormat(): void
+    {
+        $cases = ['order.paid' => 'order.paid', 'ORDER_PAID' => 'order.paid', 'order:paid' => 'order.paid', 'orderPaid' => 'order.paid',
+            'order/paid' => 'order.paid', 'pedido.pago' => 'order.paid', 'order.approved' => 'order.paid', 'Order Paid' => 'order.paid',
+            'order.created' => 'order.create', 'ORDER_CREATE' => 'order.create', 'order.expired' => 'order.expired', 'order.cancelled' => 'order.expired',
+            'user.created' => 'user.create', 'USER_CREATE' => 'user.create', 'webhook.test' => 'test', 'PING' => 'test'];
+        foreach ($cases as $in => $out) $this->assertEquals($out, RaffleEvents::normalizeEvent($in), $in);
+    }
+
+    public function testEventFoundInOtherFieldsHeaderOrStatus(): void
+    {
+        $ev = new RaffleEvents(self::$pdo);
+        $base = $this->paid('ord_fmt_1')['data'];
+        $r = $ev->handle(self::$ws, ['type' => 'ORDER_PAID', 'data' => $base]);
+        $this->assertEquals('success', $r['status'], 'type em maiúsculas');
+        $r = $ev->handle(self::$ws, ['data' => $base + []], 'order.paid');
+        $this->assertEquals('success', $r['status'], 'nome no cabeçalho');
+        $r = $ev->handle(self::$ws, ['order' => ['id' => 'ord_fmt_2', 'status' => 'paid', 'total' => 10, 'product' => ['id' => 'prod_216']]]);
+        $this->assertEquals('order.paid', $r['event'], 'sem nome: pelo status do pedido');
+        $this->assertEquals('ord_fmt_2', $r['order_id']);
+        $r = $ev->handle(self::$ws, [['event' => 'order.paid', 'data' => ['id' => 'ord_fmt_3', 'total' => 5]]]);
+        $this->assertEquals('success', $r['status'], 'lista com um evento');
+        $r = $ev->handle(self::$ws, ['event' => 'webhook.test']);
+        $this->assertEquals('ok', $r['status'], 'teste do painel');
+        $r = $ev->handle(self::$ws, ['event' => 'product.updated', 'data' => ['id' => 1]]);
+        $this->assertEquals('ignored', $r['status']);
+        $this->assertEquals('product.updated', $r['received_event']);
+        $this->assertTrue(in_array('event', $r['received_keys'], true), 'mostra os campos recebidos para ajustar');
+        $r = $ev->handle(self::$ws, ['name' => 'Maria Silva', 'type' => 'pix', 'event' => 'order.paid', 'data' => ['id' => 'ord_fmt_4', 'total' => 1]]);
+        $this->assertEquals('success', $r['status'], 'nome do comprador não vira evento');
+    }
 }
