@@ -27,6 +27,33 @@ if (!$order || (int)$order['workspace_id'] !== $workspace->id) {
     JsonResponse::error('Transaction not found in this workspace', 404);
 }
 
+// Quem pode ver os detalhes desta compra (cotas, números reservados, horário do pagamento):
+// quem gerou o Pix (chave devolvida pelo pix-upsell) ou o card do comprador ligado a este pedido.
+// Sem isso (ex.: página antiga em cache), a resposta diz só se está pago, pendente ou vencido.
+$statusKey = $request->get('key');
+$authorized = \App\Support\PixStatusKey::valid($txId, is_string($statusKey) ? $statusKey : null);
+if (!$authorized && is_string($cardToken) && $cardToken !== '') {
+    try {
+        $stCard = $pdo->prepare('SELECT 1 FROM order_access_tokens WHERE token = ? AND workspace_id = ?
+                                 AND (upsell_order_id = ? OR external_order_id = ?) LIMIT 1');
+        $stCard->execute([$cardToken, $workspace->id, (int)$order['id'], (string)($order['external_order_id'] ?? '')]);
+        $authorized = (bool)$stCard->fetchColumn();
+        $stCard->closeCursor();
+    } catch (\PDOException $e) {
+        $authorized = false;
+    }
+}
+
+// Limite por IP: a página consulta a cada 3 s (20 por minuto por comprador). Consulta sem chave tem limite menor.
+$limiter = new \App\Security\RateLimiter();
+$limitKey = 'pix-status:' . ($authorized ? 'ok:' : 'anon:') . \App\Security\ClientIp::get();
+$limitMax = $authorized ? 300 : 40;
+if ($limiter->isTooManyAttempts($limitKey, $limitMax, 60)) {
+    header('Retry-After: ' . max(1, $limiter->availableIn($limitKey, 60)));
+    JsonResponse::error('Muitas consultas. Tente de novo em instantes.', 429);
+}
+$limiter->hit($limitKey);
+
 $currentStatus = $tx['status'];
 $now = time();
 
@@ -69,6 +96,9 @@ if ($currentStatus === 'paid') {
     // Reserva das cotas extras para o card mostrar (quantidade e números que a rifa reservou).
     $offerRow = !empty($order['offer_id']) ? (new \App\Repositories\OfferRepository($pdo))->find((int)$order['offer_id'], $workspace->id) : null;
     $reserva = \App\Support\PaymentSettlement::reservation($pdo, $orderRepo->find((int)$order['id']) ?: $order, $offerRow);
+    if (!$authorized) {
+        JsonResponse::send(['status' => 'success', 'transaction_status' => 'paid', 'paid' => true]);
+    }
     JsonResponse::send([
         'status'             => 'success',
         'transaction_status' => 'paid',

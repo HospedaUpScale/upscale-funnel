@@ -2,13 +2,13 @@
 
 Gerado por `php scripts/routes-inventory.php` a partir do código (heurística, sem executar nada). Serve de base para a tarefa 2.2 do plano (um único guard por rota). Regere depois de mudar rotas.
 
-Resumo: 73 rotas · 35 ok · 25 só AdminAuth · 13 públicas · 0 do admin sem autenticação.
+Resumo: 73 rotas · 36 ok · 25 só AdminAuth · 12 públicas · 0 do admin sem autenticação.
 
 Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão** = permissões do `Access` conferidas (papel = compara o papel direto no código) · **Escopo** = limita ao cliente de quem chama · **Local** = sem login quando `APP_ENV=local` · **Escreve** = aceita POST/corpo.
 
 ## Observações da revisão (12/12/2026)
 
-1. `api/pix-status.php` é pública: basta o número da transação (sequencial) e o domínio do cliente para ver o status, as cotas e os números reservados de qualquer compra daquele cliente. Cada consulta de Pix FastSoft pendente também chama a API da FastSoft. Correção sugerida: exigir o token do card do comprador (tarefa 2.2) e limitar requisições (2.6).
+1. `api/pix-status.php` era pública pelo número sequencial da transação. **Corrigido**: os detalhes (cotas, números, horário) só saem com a chave devolvida pelo `pix-upsell` ou com o token do card ligado ao pedido; sem eles, só pago/pendente/vencido, com limite de 40 consultas por minuto por IP.
 2. As rotas marcadas "só AdminAuth" comparam o papel direto no código, sem a matriz de permissões do `Access` (gestor de contas, operador). É o alvo da tarefa 2.2.
 3. 28 rotas dispensam login quando `APP_ENV=local`. Produção nunca pode subir com `APP_ENV=local`.
 4. `api/bootstrap.php` responde `Access-Control-Allow-Origin: *` para toda a API (tarefa 2.6).
@@ -66,7 +66,7 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 | `api/health.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
 | `api/index.php` | token de API do cliente | — | — | — | sim | ok |
 | `api/order-context.php` | token do card do comprador | — | — | — | sim | ok |
-| `api/pix-status.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
+| `api/pix-status.php` | token do card do comprador | — | — | — | — | ok |
 | `api/pix-test-pay.php` | token admin (AdminAuth), token do card do comprador | papel | — | — | sim | ok |
 | `api/pix-upsell.php` | token do card do comprador | — | — | — | sim | ok |
 | `api/track.php` | nenhuma | — | — | — | sim | pública (conferir se é de propósito) |

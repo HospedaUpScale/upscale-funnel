@@ -2450,6 +2450,7 @@
   /* ══ CHECKOUT PIX NATIVO 1-CLIQUE ══ */
   var pollingTimer = null;
   var currentTxId = null;
+  var currentStatusKey = '';
 
   $('btn-cta').addEventListener('click', function (e) {
     e.preventDefault();
@@ -2506,6 +2507,7 @@
       }
 
       currentTxId = data.transaction_id;
+      currentStatusKey = data.status_key || '';
       avisarRifa('pix_gerado', { transacao: data.transaction_id });
       prepararModalPix(data.pix);
       $('pix-qr-img').src = data.pix.qr_base64;
@@ -2566,7 +2568,7 @@
     if (pollingTimer) clearInterval(pollingTimer);
     var confirmado = false;
     function consultar() {
-      fetch('api/pix-status.php?tx_id=' + txId + (param(['token']) ? '&token=' + encodeURIComponent(param(['token'])) : ''))
+      fetch('api/pix-status.php?tx_id=' + txId + (param(['token']) ? '&token=' + encodeURIComponent(param(['token'])) : '') + (currentStatusKey ? '&key=' + encodeURIComponent(currentStatusKey) : ''))
         .then(function (r) { return r.json(); })
         .then(function (res) {
           if (res.status === 'success' && res.paid && !confirmado && txId === currentTxId) {
