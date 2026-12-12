@@ -2036,6 +2036,7 @@
     }
 
     if (d.legacy_checkout_url) CONFIG.legacyUrl = d.legacy_checkout_url;
+    CONFIG.voltarRifa = d.return_to_raffle === true;
     CONFIG.nextUrl = typeof d.next_url === 'string' && /^\/[og]\/[a-z0-9-]+(?:\?|$)/i.test(d.next_url) ? d.next_url : '';
     CONFIG.liveUrl = typeof d.live_url === 'string' && /^\/l\/[a-z0-9-]+(?:\?|$)/i.test(d.live_url) ? d.live_url : '';
     if (d.checkout_mode) CONFIG.checkoutMode = d.checkout_mode;
@@ -2664,6 +2665,23 @@
           mostrarReserva.irLive = setTimeout(function () { try { window.top.location.href = seguir.href; } catch (e) { location.href = seguir.href; } }, 4500);
         }
       }
+    }
+    // Funil "um passo por compra": sem lista de números aqui. Os números ficam no site da rifa,
+    // para onde o comprador volta sozinho em alguns segundos (ou pelo botão).
+    if (CONFIG.voltarRifa && !destino) {
+      box.replaceChildren();
+      box.hidden = true;
+      $('reserva-nota').textContent = CONFIG.backUrl ? 'Levando você para os seus números no site…' : 'Seus números aparecem na sua área de títulos do site.';
+      if (CONFIG.backUrl && !dentroDaRifa()) {
+        $('reserva-ver').hidden = false;
+        $('reserva-ver').textContent = 'VER MEUS NÚMEROS NO SITE';
+        if (!isEditorPreview) {
+          clearTimeout(mostrarReserva.irRifa);
+          mostrarReserva.irRifa = setTimeout(voltarParaRifa, 3500);
+        }
+      }
+    } else if (box) {
+      box.hidden = false;
     }
     $('view-reserva').classList.add('on');
     clearInterval(lx.timer);

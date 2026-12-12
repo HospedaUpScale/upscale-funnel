@@ -41,23 +41,45 @@ class OfferFlowPerPurchaseTest extends TestCase
         $this->assertFalse(OfferFlow::normalizeRules(null)['per_purchase']);
     }
 
-    public function testPriorPurchasesCountsPaidOrdersOfSameBuyer(): void
+    private function db(): PDO
     {
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec('CREATE TABLE order_access_tokens (workspace_id INT, external_order_id TEXT, customer_cpf TEXT, customer_phone TEXT, is_paid INT)');
-        $ins = $pdo->prepare('INSERT INTO order_access_tokens VALUES (?, ?, ?, ?, ?)');
-        $this->assertEquals(0, OfferFlow::priorPurchases($pdo, 4, '12345678901', '5562999990000', 'A1'), 'Primeira compra');
-        $ins->execute([4, 'A1', '12345678901', '5562999990000', 1]);
-        $ins->execute([4, 'A1', '12345678901', '5562999990000', 1]); // webhook repetido
-        $this->assertEquals(0, OfferFlow::priorPurchases($pdo, 4, '12345678901', '5562999990000', 'A1'), 'O próprio pedido reenviado não conta');
-        $this->assertEquals(1, OfferFlow::priorPurchases($pdo, 4, '12345678901', '5562999990000', 'A2'), 'Segunda compra');
-        $ins->execute([4, 'X9', '', '5562999990000', 0]); // pendente não conta
-        $ins->execute([5, 'Z1', '12345678901', '', 1]);   // outro cliente do upScale não conta
-        $ins->execute([4, 'B1', '98765432100', '', 1]);   // outra pessoa não conta
-        $this->assertEquals(1, OfferFlow::priorPurchases($pdo, 4, '12345678901', '5562999990000', 'A2'));
-        $ins->execute([4, 'A2', '12345678901', '5562999990000', 1]);
-        $this->assertEquals(2, OfferFlow::priorPurchases($pdo, 4, '12345678901', '5562999990000', 'A3'), 'Terceira compra');
-        $this->assertEquals(2, OfferFlow::priorPurchases($pdo, 4, '', '(62) 99999-0000', 'T1'), 'Sem CPF reconhece pelo telefone, em qualquer formato');
+        $pdo->exec('CREATE TABLE order_access_tokens (workspace_id INT, external_order_id TEXT, customer_cpf TEXT, customer_phone TEXT, is_paid INT, created_at TIMESTAMP)');
+        return $pdo;
+    }
+
+    private function add(PDO $pdo, int $ws, string $order, string $cpf, string $phone, int $paid, int $minutesAgo): void
+    {
+        $pdo->prepare("INSERT INTO order_access_tokens VALUES (?, ?, ?, ?, ?, datetime('now', ?))")
+            ->execute([$ws, $order, $cpf, $phone, $paid, '-' . $minutesAgo . ' minutes']);
+    }
+
+    public function testStepFollowsPaidPurchasesOfSameBuyer(): void
+    {
+        $pdo = $this->db();
+        $cpf = '12345678901'; $tel = '5562999990000';
+        $this->assertEquals(0, OfferFlow::purchaseStep($pdo, 4, $cpf, $tel, 'A1'), 'Primeira compra: passo 1');
+        $this->add($pdo, 4, 'A1', $cpf, $tel, 1, 0);
+        $this->assertEquals(0, OfferFlow::purchaseStep($pdo, 4, $cpf, $tel, 'A1'), 'O próprio pedido reenviado não conta');
+        $this->add($pdo, 4, 'X9', $cpf, $tel, 0, 300); // pendente não conta
+        $this->add($pdo, 5, 'Z1', $cpf, $tel, 1, 300); // outro cliente do upScale não conta
+        $this->add($pdo, 4, 'B1', '98765432100', '', 1, 300); // outra pessoa não conta
+        $this->assertTrue(OfferFlow::purchaseStep($pdo, 4, $cpf, $tel, 'A2') === null, 'Comprou de novo em menos de 20 min: sem oferta');
+    }
+
+    public function testTwentyMinuteWindow(): void
+    {
+        $pdo = $this->db();
+        $cpf = '12345678901'; $tel = '5562999990000';
+        $this->add($pdo, 4, 'A1', $cpf, $tel, 1, 25);
+        $this->assertEquals(1, OfferFlow::purchaseStep($pdo, 4, $cpf, $tel, 'A2'), '25 min depois: passo 2');
+        $this->add($pdo, 4, 'A2', $cpf, $tel, 1, 15); // 10 min depois da A1: mesma rodada
+        $this->assertTrue(OfferFlow::purchaseStep($pdo, 4, $cpf, $tel, 'A3') === null, '15 min depois da última: sem oferta');
+        $pdo->exec("UPDATE order_access_tokens SET created_at = datetime(created_at, '-60 minutes')");
+        $this->assertEquals(1, OfferFlow::purchaseStep($pdo, 4, $cpf, $tel, 'A3'), 'Compras a menos de 20 min entre si contam como uma rodada: ainda passo 2');
+        $this->add($pdo, 4, 'A3', $cpf, $tel, 1, 30);
+        $this->assertEquals(2, OfferFlow::purchaseStep($pdo, 4, $cpf, $tel, 'A4'), 'Terceira rodada: passo 3 (sem passo → sem oferta)');
+        $this->assertEquals(2, OfferFlow::purchaseStep($pdo, 4, '', '(62) 99999-0000', 'T1'), 'Sem CPF reconhece pelo telefone, em qualquer formato');
     }
 }
