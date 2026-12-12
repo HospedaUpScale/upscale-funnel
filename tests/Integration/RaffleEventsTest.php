@@ -145,11 +145,38 @@ class RaffleEventsTest extends TestCase
         $this->assertEquals('success', $r['status'], 'lista com um evento');
         $r = $ev->handle(self::$ws, ['event' => 'webhook.test']);
         $this->assertEquals('ok', $r['status'], 'teste do painel');
-        $r = $ev->handle(self::$ws, ['event' => 'product.updated', 'data' => ['id' => 1]]);
+        $r = $ev->handle(self::$ws, ['event' => 'refund.requested', 'data' => ['id' => 1]]);
         $this->assertEquals('ignored', $r['status']);
-        $this->assertEquals('product.updated', $r['received_event']);
+        $this->assertEquals('refund.requested', $r['received_event']);
         $this->assertTrue(in_array('event', $r['received_keys'], true), 'mostra os campos recebidos para ajustar');
         $r = $ev->handle(self::$ws, ['name' => 'Maria Silva', 'type' => 'pix', 'event' => 'order.paid', 'data' => ['id' => 'ord_fmt_4', 'total' => 1]]);
         $this->assertEquals('success', $r['status'], 'nome do comprador não vira evento');
+    }
+
+    public function testIntegrationActivatedAndCampaignSync(): void
+    {
+        $ev = new RaffleEvents(self::$pdo);
+        $r = $ev->handle(self::$ws, ['event' => 'integration.activated', 'data' => []]);
+        $this->assertEquals('ok', $r['status']);
+        $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'acao_999', 'title' => 'AÇÃO Nº 999', 'price' => '0,49', 'status' => 'active']]);
+        $this->assertEquals('success', $r['status']);
+        $this->assertEquals('created', $r['campaign']);
+        $id = $r['campaign_id'];
+        $row = self::$pdo->query('SELECT * FROM campaigns WHERE id = ' . (int)$id)->fetch();
+        $this->assertEquals('acao_999', $row['external_campaign_id']);
+        $this->assertEquals(0.49, (float)$row['ticket_price']);
+        $r = $ev->handle(self::$ws, ['event' => 'CAMPAIGN_UPDATED', 'data' => ['campaign' => ['id' => 'acao_999', 'name' => 'AÇÃO Nº 999 (nova)', 'status' => 'finished']]]);
+        $this->assertEquals('updated', $r['campaign']);
+        $this->assertEquals($id, $r['campaign_id'], 'mesma campanha, não duplica');
+        $row = self::$pdo->query('SELECT * FROM campaigns WHERE id = ' . (int)$id)->fetch();
+        $this->assertEquals('ended', $row['status']);
+        $this->assertEquals('AÇÃO Nº 999 (nova)', $row['title']);
+        // Venda que chegou antes da campanha passa a contar nela
+        $ev->handle(self::$ws, ['event' => 'order.paid', 'data' => ['id' => 'ord_c1', 'total' => 3, 'product' => ['id' => 'acao_777']]]);
+        $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'acao_777', 'title' => 'Ação 777']]);
+        $this->assertEquals($r['campaign_id'], (int)$this->sale('ord_c1')[0]['campaign_id']);
+        // Campanha que já tem ação não troca de ação
+        $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'outra', 'title' => 'AÇÃO Nº 216']]);
+        $this->assertEquals('created', $r['campaign'], 'AÇÃO Nº 216 já está ligada a prod_216: cria outra');
     }
 }

@@ -16,7 +16,7 @@ use PDO;
  */
 final class RaffleEvents
 {
-    public const EVENTS = ['order.create', 'order.paid', 'order.expired', 'user.create'];
+    public const EVENTS = ['integration.activated', 'campaign.create', 'campaign.update', 'order.create', 'order.paid', 'order.expired', 'user.create'];
 
     public function __construct(private PDO $pdo, private string $provider = 'sorteamos') {}
 
@@ -37,6 +37,12 @@ final class RaffleEvents
         if ($event === '' || !in_array($event, self::EVENTS, true)) {
             return ['status' => 'ignored', 'event' => $event, 'received_event' => $received, 'reason' => 'evento não usado pelo upScale',
                 'accepted_events' => self::EVENTS, 'received_keys' => array_slice(array_map('strval', array_keys($payload)), 0, 30)];
+        }
+        if ($event === 'integration.activated' || $event === 'integration.active') {
+            return ['status' => 'ok', 'event' => 'integration.activated', 'received_event' => $received, 'reason' => 'integração ativada: o endereço e o token estão certos'];
+        }
+        if ($event === 'campaign.create' || $event === 'campaign.update') {
+            return $this->syncCampaign($wsId, $data, $event, $received);
         }
         if ($event === 'user.create') {
             return ['status' => 'ignored', 'event' => $event, 'reason' => 'cadastro de comprador não é guardado'];
@@ -109,6 +115,57 @@ final class RaffleEvents
         return ['status' => 'success', 'event' => $event, 'order_id' => $orderId, 'sale_status' => $status, 'campaign_id' => $row['campaign_id']];
     }
 
+    /**
+     * campaign.create / campaign.update: cria ou atualiza a campanha do cliente com os dados da ação
+     * na rifa (id, título, preço da cota, situação). Liga pelo id da ação (external_campaign_id).
+     * Uma campanha do upScale que já tem funil só é ligada a uma ação nova se ainda não tiver ação
+     * (id vazio) e tiver o mesmo título; senão cria uma campanha nova. Nunca troca a ação de uma campanha.
+     */
+    private function syncCampaign(int $wsId, array $data, string $event, string $received): array
+    {
+        $c = is_array($data['campaign'] ?? null) ? $data['campaign'] : (is_array($data['product'] ?? null) ? $data['product'] : $data);
+        $extId = self::str($c['id'] ?? $c['campaign_id'] ?? $c['product_id'] ?? $c['acao_id'] ?? $data['campaign_id'] ?? $data['product_id'] ?? null, 100);
+        $title = self::str($c['title'] ?? $c['name'] ?? $c['titulo'] ?? $c['nome'] ?? null, 190);
+        if ($extId === null) return ['status' => 'ignored', 'event' => $event, 'received_event' => $received, 'reason' => 'campanha sem id'];
+        $priceRaw = $c['price'] ?? $c['quota_price'] ?? $c['ticket_price'] ?? $c['unit_price'] ?? $c['valor_cota'] ?? $c['valor'] ?? null;
+        $price = $priceRaw === null || is_array($priceRaw) ? null : self::money($priceRaw);
+        $stRaw = strtolower(trim((string)($c['status'] ?? '')));
+        $status = match (true) {
+            in_array($stRaw, ['finished', 'ended', 'closed', 'encerrada', 'finalizada', 'drawn', 'sorteada'], true) => 'ended',
+            in_array($stRaw, ['draft', 'rascunho'], true) => 'draft',
+            in_array($stRaw, ['inactive', 'paused', 'pausada', 'inativa', 'disabled'], true) => 'inactive',
+            default => 'active',
+        };
+
+        $st = $this->pdo->prepare('SELECT id, title FROM campaigns WHERE workspace_id = ? AND external_campaign_id = ? ORDER BY id LIMIT 1');
+        $st->execute([$wsId, $extId]);
+        $id = (int)($st->fetchColumn() ?: 0);
+        if (!$id && $title !== null) {
+            $st = $this->pdo->prepare("SELECT id FROM campaigns WHERE workspace_id = ? AND (external_campaign_id IS NULL OR external_campaign_id = '') AND LOWER(title) = LOWER(?) ORDER BY id LIMIT 1");
+            $st->execute([$wsId, $title]);
+            $id = (int)($st->fetchColumn() ?: 0);
+        }
+        if ($id) {
+            $sets = ['external_campaign_id = ?', 'status = ?', 'updated_at = CURRENT_TIMESTAMP'];
+            $vals = [$extId, $status];
+            if ($title !== null) { $sets[] = 'title = ?'; $vals[] = $title; }
+            if ($price !== null && $price > 0) { $sets[] = 'ticket_price = ?'; $vals[] = $price; }
+            $vals[] = $id;
+            $this->pdo->prepare('UPDATE campaigns SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+            $action = 'updated';
+        } else {
+            $this->pdo->prepare('INSERT INTO campaigns (workspace_id, external_platform, external_campaign_id, title, ticket_price, status) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([$wsId, $this->provider, $extId, $title ?? ('Ação ' . $extId), $price ?? 0, $status]);
+            $id = (int)$this->pdo->lastInsertId();
+            $action = 'created';
+        }
+        // Vendas da ação que chegaram antes da campanha existir passam a contar nela.
+        try {
+            $this->pdo->prepare('UPDATE raffle_sales SET campaign_id = ? WHERE workspace_id = ? AND product_id = ? AND campaign_id IS NULL')->execute([$id, $wsId, $extId]);
+        } catch (\PDOException $e) {}
+        return ['status' => 'success', 'event' => $event, 'received_event' => $received, 'campaign' => $action, 'campaign_id' => $id, 'raffle_campaign_id' => $extId];
+    }
+
     /** Onde estão os dados do pedido: data, order, payload, pedido ou a própria raiz. */
     public static function dataOf(array $payload): array
     {
@@ -158,6 +215,11 @@ final class RaffleEvents
         $verb = implode('.', array_slice($parts, 1));
         $isOrder = in_array($subject, ['order', 'orders', 'pedido', 'pedidos', 'compra', 'payment', 'pagamento', 'sale', 'venda'], true);
         $isUser = in_array($subject, ['user', 'users', 'usuario', 'customer', 'cliente'], true);
+        $isCampaign = in_array($subject, ['campaign', 'campaigns', 'campanha', 'product', 'produto', 'acao', 'rifa', 'raffle'], true);
+        $isIntegration = in_array($subject, ['integration', 'integracao', 'app', 'webhook'], true);
+        if ($isIntegration && in_array($verb, ['activated', 'active', 'activate', 'ativada', 'ativado', 'ativar', 'enabled', 'installed', 'connected'], true)) return 'integration.activated';
+        if ($isCampaign && in_array($verb, ['create', 'created', 'criada', 'criado', 'new', 'nova', 'published', 'publicada', 'sync', 'synced'], true)) return 'campaign.create';
+        if ($isCampaign && in_array($verb, ['update', 'updated', 'atualizada', 'atualizado', 'edited', 'changed', 'finished', 'ended', 'encerrada', 'closed'], true)) return 'campaign.update';
         $paid = ['paid', 'pago', 'approved', 'aprovado', 'completed', 'confirmed', 'confirmado', 'payed', 'payment.approved', 'status.paid', 'succeeded'];
         $created = ['create', 'created', 'criado', 'novo', 'new', 'pending', 'pendente', 'generated', 'gerado'];
         $expired = ['expired', 'expire', 'expirado', 'canceled', 'cancelled', 'cancelado', 'refused', 'recusado'];
