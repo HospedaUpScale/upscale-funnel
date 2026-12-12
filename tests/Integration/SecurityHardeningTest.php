@@ -229,7 +229,7 @@ class SecurityHardeningTest extends TestCase
             $this->assertEquals(5, $paidData['quotas_awarded']);
             $this->assertStringContains('Pagamento de teste aprovado', $paidData['message']);
             $this->assertEquals('paid', $this->txStatus($pix['transaction_id']));
-            [, $status] = $this->http('GET', '/api/pix-status.php?tx_id=' . $pix['transaction_id'], null, ['Host: sec-a']);
+            [, $status] = $this->http('GET', '/api/pix-status.php?tx_id=' . $pix['transaction_id'] . '&key=' . $pix['status_key'], null, ['Host: sec-a']);
             $this->assertTrue($status['paid']);
             // Reserva para o card: quantidade da oferta (sem rifa avisada, sem números).
             $this->assertEquals(5, $status['quotas']);
@@ -274,18 +274,22 @@ class SecurityHardeningTest extends TestCase
         self::$pdo->prepare("INSERT INTO upsell_offers (workspace_id, title, price, quota_count, slug, is_active, is_published, published_config) VALUES (?, 'Oferta auto', 9, 7, ?, 1, 1, ?)")
             ->execute([$wsId, 'pix-auto-' . bin2hex(random_bytes(4)), json_encode(['title' => 'Oferta auto', 'price' => 9, 'quota_count' => 7])]);
         $offerId = (int)self::$pdo->lastInsertId();
-        $novoPix = function () use ($offerId) {
+        $keys = [];
+        $novoPix = function () use ($offerId, &$keys) {
             [, $sale] = $this->http('POST', '/api/v1/webhook.php', ['order_id' => 'pa_' . bin2hex(random_bytes(4)), 'amount' => 20, 'status' => 'paid', 'customer' => ['name' => 'Comprador Auto']],
                 ['Authorization: Bearer ' . self::$ws['sec-a']['api_token']]);
             [$status, $data] = $this->http('POST', '/api/pix-upsell.php', ['offer_id' => $offerId, 'token' => $sale['token']], ['Host: sec-a']);
             $this->assertEquals(201, $status);
+            $keys[(int)$data['transaction_id']] = (string)$data['status_key'];
             return $data;
         };
         // Faz de conta que o Pix foi gerado há $s segundos (o vencimento anda junto).
         $envelhecer = function (int $txId, int $s) {
             self::$pdo->prepare('UPDATE transactions SET expires_at = ? WHERE id = ?')->execute([date('Y-m-d H:i:s', time() + 15 * 60 - $s), $txId]);
         };
-        $consultar = fn(int $txId) => $this->http('GET', '/api/pix-status.php?tx_id=' . $txId, null, ['Host: sec-a'])[1];
+        $consultar = function (int $txId) use (&$keys) {
+            return $this->http('GET', '/api/pix-status.php?tx_id=' . $txId . '&key=' . ($keys[$txId] ?? ''), null, ['Host: sec-a'])[1];
+        };
         try {
             // Só valem 0, 5, 15 e 30 segundos.
             [, $bad] = $this->http('POST', $hook, ['action' => 'pix_test', 'enabled' => true, 'auto_seconds' => 7, 'workspace_id' => $wsId], $adminA);
@@ -553,6 +557,47 @@ class SecurityHardeningTest extends TestCase
             $this->assertEquals('paid', $this->txStatus($p['tx']['id']));
         } finally {
             self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$wsId]);
+        }
+    }
+
+    public function testPixStatusDetailsNeedTheKeyOrTheBuyerCard(): void
+    {
+        $wsId = self::$ws['sec-a']['id'];
+        self::$pdo->prepare("INSERT INTO upsell_offers (workspace_id, title, price, quota_count, slug, is_active, is_published, published_config) VALUES (?, 'Oferta chave', 9, 3, ?, 1, 1, ?)")
+            ->execute([$wsId, 'pix-key-' . bin2hex(random_bytes(4)), json_encode(['title' => 'Oferta chave', 'price' => 9, 'quota_count' => 3])]);
+        $offerId = (int)self::$pdo->lastInsertId();
+        [, $sale] = $this->http('POST', '/api/v1/webhook.php', ['order_id' => 'pk_' . bin2hex(random_bytes(4)), 'amount' => 20, 'status' => 'paid', 'customer' => ['name' => 'Comprador Chave']],
+            ['Authorization: Bearer ' . self::$ws['sec-a']['api_token']]);
+        [$st, $pix] = $this->http('POST', '/api/pix-upsell.php', ['offer_id' => $offerId, 'token' => $sale['token']], ['Host: sec-a']);
+        $this->assertEquals(201, $st);
+        $this->assertEquals(32, strlen((string)($pix['status_key'] ?? '')), 'O Pix devolve a chave de consulta.');
+        $tx = (int)$pix['transaction_id'];
+        $txRow = (new TransactionRepository(self::$pdo))->find($tx);
+        $orderRow = (new OrderRepository(self::$pdo))->find((int)$txRow['order_id']);
+        $this->assertTrue(\App\Support\PaymentSettlement::settle(self::$pdo, [], $orderRow, $txRow, 'manual_test')['settled']);
+        $get = fn(string $q) => $this->http('GET', '/api/pix-status.php?tx_id=' . $tx . $q, null, ['Host: sec-a']);
+
+        [, $anon] = $get('');
+        $this->assertTrue($anon['paid'], 'Página antiga sem chave ainda vê que pagou.');
+        $this->assertFalse(array_key_exists('tickets', $anon) || array_key_exists('quotas', $anon), 'Sem chave, nada de cotas nem números.');
+        [, $wrong] = $get('&key=' . str_repeat('0', 32));
+        $this->assertFalse(array_key_exists('quotas', $wrong), 'Chave errada é igual a sem chave.');
+        [, $other] = $get('&token=tok_que_nao_existe');
+        $this->assertFalse(array_key_exists('quotas', $other));
+        [, $withKey] = $get('&key=' . $pix['status_key']);
+        $this->assertEquals(3, $withKey['quotas']);
+        [, $withCard] = $get('&token=' . urlencode($sale['token']));
+        $this->assertEquals(3, $withCard['quotas'], 'O card do comprador ligado ao pedido também vê.');
+
+        $limiter = new \App\Security\RateLimiter();
+        try {
+            $last = 0;
+            for ($i = 0; $i < 45 && $last !== 429; $i++) [$last] = $get('');
+            $this->assertEquals(429, $last, 'Consulta sem chave tem limite por IP.');
+            [$ok] = $get('&key=' . $pix['status_key']);
+            $this->assertEquals(200, $ok, 'Quem tem a chave segue consultando.');
+        } finally {
+            $limiter->clear('pix-status:anon:127.0.0.1');
         }
     }
 

@@ -99,9 +99,10 @@ final class RouteInventory
             . "**Local** = sem login quando `APP_ENV=local` · **Escreve** = aceita POST/corpo.\n\n";
         $local = count(array_filter($rows, fn($r) => $r['local_bypass']));
         $md .= "## Observações da revisão (12/12/2026)\n\n"
-            . "1. `api/pix-status.php` é pública: basta o número da transação (sequencial) e o domínio do cliente para ver o status, "
-            . "as cotas e os números reservados de qualquer compra daquele cliente. Cada consulta de Pix FastSoft pendente também "
-            . "chama a API da FastSoft. Correção sugerida: exigir o token do card do comprador (tarefa 2.2) e limitar requisições (2.6).\n"
+            . "1. `api/pix-status.php` era pública pelo número sequencial da transação. **Corrigido**: os detalhes (cotas, números, "
+            . "horário) só saem com a chave devolvida pelo `pix-upsell` ou com o token do card ligado ao pedido; sem eles, só "
+            . "pago/pendente/vencido, com limite de 40 consultas por minuto por IP.
+"
             . "2. As rotas marcadas \"só AdminAuth\" comparam o papel direto no código, sem a matriz de permissões do `Access` "
             . "(gestor de contas, operador). É o alvo da tarefa 2.2.\n"
             . "3. $local rotas dispensam login quando `APP_ENV=local`. Produção nunca pode subir com `APP_ENV=local`.\n"

@@ -76,6 +76,7 @@ if ($cardToken && !empty($cardToken['upsell_order_id'])) {
             'reused'         => true,
             'order_id'       => (int)$prevOrder['id'],
             'transaction_id' => (int)$prevTx['id'],
+            'status_key'     => \App\Support\PixStatusKey::for((int)$prevTx['id']),
             'pix'            => [
                 'copy_paste' => $prevTx['pix_copy_paste'],
                 'qr_base64'  => $prevTx['pix_qr_base64'],
@@ -229,6 +230,8 @@ JsonResponse::send([
     'status'         => 'success',
     'order_id'       => $order['id'],
     'transaction_id' => $transaction['id'],
+    // Chave para consultar o status deste Pix (api/pix-status.php): sem ela a consulta é limitada.
+    'status_key'     => \App\Support\PixStatusKey::for((int)$transaction['id']),
     'pix'            => [
         'copy_paste' => $charge->copyPaste,
         'qr_base64'  => $charge->qrBase64,

@@ -249,7 +249,7 @@ body.mini .full{visibility:hidden}
 (function () {
   'use strict';
   var B = window.__LIVE__, $ = function (id) { return document.getElementById(id); };
-  var oferta = null, qtd = 0, skew = 0, txAtual = null, poll = null, tick = null, ytFrame = null, videoEl = null, beats = 0, vistos = {};
+  var oferta = null, qtd = 0, skew = 0, txAtual = null, txKey = '', poll = null, tick = null, ytFrame = null, videoEl = null, beats = 0, vistos = {};
   var body = document.body;
   function moeda(n) { return 'R$ ' + Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(',00', ''); }
   function int(n) { return Number(n || 0).toLocaleString('pt-BR'); }
@@ -441,7 +441,7 @@ body.mini .full{visibility:hidden}
       .then(function (d) {
         btn.disabled = false; $('cta-t').textContent = txt;
         if (d.status !== 'success' || !d.pix) { $('note').hidden = false; $('note').textContent = d.message || 'Não foi possível gerar o Pix. Tente de novo.'; return; }
-        txAtual = d.transaction_id;
+        txAtual = d.transaction_id; txKey = d.status_key || '';
         $('pix-qr').src = d.pix.qr_base64; $('pix-code').value = d.pix.copy_paste;
         $('pix-t').textContent = 'Pague ' + moeda(d.pix.amount) + ' no Pix';
         $('pix-teste').hidden = !d.test_mode; $('pix-sim').disabled = false; $('pix-sim-msg').textContent = '';
@@ -453,7 +453,7 @@ body.mini .full{visibility:hidden}
   function verificar() {
     if (!txAtual) return;
     var tx = txAtual;
-    fetch('/api/pix-status.php?tx_id=' + tx + '&token=' + encodeURIComponent(B.token))
+    fetch('/api/pix-status.php?tx_id=' + tx + '&token=' + encodeURIComponent(B.token) + (txKey ? '&key=' + encodeURIComponent(txKey) : ''))
       .then(function (r) { return r.json(); })
       .then(function (res) { if (res.status === 'success' && res.paid && tx === txAtual) { txAtual = null; clearInterval(poll); aprovado(res.quotas); } })
       .catch(function () {});
