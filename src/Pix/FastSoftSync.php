@@ -22,30 +22,31 @@ final class FastSoftSync
         if (($tx['gateway'] ?? '') !== FastSoftGateway::PROVIDER) {
             return ['status' => (string)$tx['status'], 'settled' => false, 'reason' => 'not_fastsoft'];
         }
-        if ($tx['status'] === 'paid') return ['status' => 'paid', 'settled' => false];
+        // Pix já pago só é reconsultado pelo aviso do gateway (é ele que avisa estorno/contestação).
+        // A consulta da oferta (fastsoft_poll) não gasta chamada à API com Pix já pago.
+        if ($tx['status'] === 'paid' && $source !== 'fastsoft_webhook') return ['status' => 'paid', 'settled' => false];
 
         $remote = $gateway->fetch((string)$tx['gateway_tx_id']);
         if (!$remote) return ['status' => (string)$tx['status'], 'settled' => false, 'reason' => 'not_found'];
 
         $status = FastSoftGateway::normalize((string)($remote['status'] ?? ''));
         if ($status === 'paid') {
+            if ($tx['status'] === 'paid') return ['status' => 'paid', 'settled' => false];
             $paid = $gateway->paidAmount($remote);
             if ($paid + 0.009 < (float)$tx['amount']) {
                 return ['status' => 'pending', 'settled' => false, 'reason' => 'amount_mismatch'];
             }
-            // Aceita pending ou expired (pagou no último segundo): a cobrança foi paga de verdade.
-            $claim = $pdo->prepare("UPDATE transactions SET status = 'paid', paid_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('pending','expired')");
-            $claim->execute([(int)$tx['id']]);
-            if ($claim->rowCount() !== 1) return ['status' => 'paid', 'settled' => false];
             $order = (new OrderRepository($pdo))->find((int)$tx['order_id']);
-            if (!$order) return ['status' => 'paid', 'settled' => false, 'reason' => 'order_missing'];
-            PaymentSettlement::settle($pdo, $config, $order, $tx, $source, [
+            if (!$order) return ['status' => (string)$tx['status'], 'settled' => false, 'reason' => 'order_missing'];
+            // Aceita pending ou expired (pagou no último segundo): a cobrança foi paga de verdade.
+            // A troca para pago é atômica dentro do settle: aviso e consulta ao mesmo tempo liquidam uma vez só.
+            $r = PaymentSettlement::settle($pdo, $config, $order, $tx, $source, [
                 'gateway' => FastSoftGateway::PROVIDER,
                 'gateway_tx_id' => (string)$tx['gateway_tx_id'],
                 'gateway_paid_amount' => $paid,
                 'paid_at_gateway' => $remote['paidAt'] ?? null,
             ]);
-            return ['status' => 'paid', 'settled' => true];
+            return ['status' => 'paid', 'settled' => (bool)$r['settled']];
         }
         if ($status === 'refunded' && $tx['status'] === 'paid') {
             // A tabela não tem status de estorno: avisa na Central de erros para a equipe tratar com a rifa.

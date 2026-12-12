@@ -3,6 +3,7 @@
  * Confirma manualmente um Pix de TESTE (gateway de demonstração) pelo painel: botão "Confirmar".
  * Segue o mesmo caminho de um pagamento real (cotas, evento e aviso para a rifa).
  * Pix de gateway real não pode ser confirmado à mão: o gateway é quem confirma.
+ * Só funciona com o Pix de teste ligado no cliente do pedido.
  * POST {order_id}
  */
 
@@ -50,10 +51,19 @@ if ($transaction['status'] === 'paid') {
 if (!\App\Support\PixTestMode::isTestTransaction($transaction)) {
     JsonResponse::error('Este Pix é de um gateway real: a confirmação vem do próprio gateway.', 409);
 }
+// Sem gateway configurado, o Pix de demonstração usa a chave Pix real do cliente e o comprador pode
+// pagar de verdade: confirmar à mão liberaria cotas sem nenhuma prova de recebimento. Por isso a
+// confirmação manual só vale enquanto o Pix de teste estiver ligado no cliente do pedido.
+if (!\App\Support\PixTestMode::active($pdo, (int)$order['workspace_id'])) {
+    JsonResponse::error('A confirmação manual só funciona com o Pix de teste ligado neste cliente (Webhooks → Pix de teste).', 403);
+}
 
 $result = PaymentSettlement::settle($pdo, $config, $order, $transaction, 'manual_test', [
     'confirmed_by' => $auth['user_id'] ?? null,
 ]);
+if (!$result['settled']) {
+    JsonResponse::success(['message' => 'Este Pix já estava pago.', 'order_id' => (int)$order['id']]);
+}
 
 $avisoRifa = is_array($result['postback_delivery'])
     ? ($result['postback_delivery']['delivered'] ? ' Rifa avisada (cotas pagas).' : ' Aviso à rifa falhou (HTTP ' . $result['postback_delivery']['status_code'] . ').')

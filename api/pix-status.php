@@ -39,13 +39,10 @@ if ($currentStatus === 'pending' && \App\Support\PixTestMode::isTestTransaction(
     $vence = !empty($tx['expires_at']) ? strtotime((string)$tx['expires_at']) : 0;
     $criado = $vence > 0 ? $vence - (int)($config['pix']['expiry_minutes'] ?? 15) * 60 : 0;
     if ($auto > 0 && $criado > 0 && $now - $criado >= $auto && ($vence === 0 || $now < $vence)) {
-        $claim = $pdo->prepare("UPDATE transactions SET status = 'paid', paid_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'");
-        $claim->execute([$txId]);
-        if ($claim->rowCount() === 1) {
-            \App\Support\PaymentSettlement::settle($pdo, $config, $order, $tx, 'pix_test', ['simulated' => true, 'auto' => true]);
-            $tx = $txRepo->find($txId) ?: $tx;
-            $currentStatus = $tx['status'];
-        }
+        // A troca para pago é atômica dentro do settle (só a primeira consulta liquida).
+        \App\Support\PaymentSettlement::settle($pdo, $config, $order, $tx, 'pix_test', ['simulated' => true, 'auto' => true]);
+        $tx = $txRepo->find($txId) ?: $tx;
+        $currentStatus = $tx['status'];
     }
 }
 

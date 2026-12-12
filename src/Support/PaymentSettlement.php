@@ -11,26 +11,33 @@ use PDO;
 
 /**
  * Liquidação de um Pix do upsell: marca pago, registra o evento e avisa a rifa (cotas pagas).
- * Usada pelo webhook do gateway e pela confirmação manual de Pix de teste no painel.
+ * Único caminho de baixa: aviso do gateway, consulta ao gateway, Pix de teste e confirmação manual.
+ *
+ * A troca pending/expired → paid, o pedido pago e o evento pix_paid acontecem numa só transação
+ * de banco e só uma vez: se duas confirmações chegam juntas (aviso + consulta, clique duplo), só a
+ * primeira liquida; as outras recebem settled=false e não avisam a rifa de novo.
  */
 class PaymentSettlement
 {
+    /** Estados de onde um Pix pode ser liquidado (expired: pago no último segundo, confirmado pelo gateway). */
+    public const CLAIMABLE = ['pending', 'expired'];
+
+    /**
+     * @return array{settled:bool, already_paid?:bool, quotas_awarded:int|null, customer:array|null,
+     *               postback_delivery:mixed, reservation:array|null}
+     */
     public static function settle(PDO $pdo, array $config, array $order, array $transaction, string $source, array $meta = []): array
     {
         $workspaceId = (int)$order['workspace_id'];
-        $txRepo = new TransactionRepository($pdo);
         $orderRepo = new OrderRepository($pdo);
         $eventRepo = new ConversionEventRepository($pdo);
 
-        $txRepo->markPaid((int)$transaction['id']);
-        $orderRepo->markPaid((int)$order['id']);
-        UpsellConversion::markPaid($pdo, $order);
-        $eventRepo->log($workspaceId, (int)$order['id'], 'pix_paid', array_merge([
-            'transaction_id' => (int)$transaction['id'],
-            'gateway'        => $transaction['gateway'] ?? 'webhook',
-            'amount'         => (float)$transaction['amount'],
-            'source'         => $source,
-        ], $meta));
+        if (!self::claim($pdo, $order, $transaction, $source, $meta)) {
+            return [
+                'settled' => false, 'already_paid' => true, 'quotas_awarded' => null,
+                'customer' => null, 'postback_delivery' => null, 'reservation' => null,
+            ];
+        }
 
         $customer = !empty($order['customer_id']) ? (new CustomerRepository($pdo))->find((int)$order['customer_id']) : null;
         $offer = !empty($order['offer_id']) ? (new OfferRepository($pdo))->find((int)$order['offer_id'], $workspaceId) : null;
@@ -77,11 +84,44 @@ class PaymentSettlement
         });
 
         return [
+            'settled'           => true,
             'quotas_awarded'    => $payload['quotas_awarded'],
             'customer'          => ['name' => $customer['name'] ?? null, 'phone' => $customer['phone'] ?? null],
             'postback_delivery' => $result,
             'reservation'       => $reservation,
         ];
+    }
+
+    /**
+     * Baixa atômica: transação paga, pedido pago, card convertido e evento pix_paid, tudo ou nada.
+     * Devolve false quando outra confirmação já liquidou este Pix (nada é gravado de novo).
+     */
+    public static function claim(PDO $pdo, array $order, array $transaction, string $source, array $meta = []): bool
+    {
+        $own = !$pdo->inTransaction();
+        if ($own) $pdo->beginTransaction();
+        try {
+            $in = implode(',', array_fill(0, count(self::CLAIMABLE), '?'));
+            $st = $pdo->prepare("UPDATE transactions SET status = 'paid', paid_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ($in)");
+            $st->execute(array_merge([(int)$transaction['id']], self::CLAIMABLE));
+            if ($st->rowCount() !== 1) {
+                if ($own) $pdo->rollBack();
+                return false;
+            }
+            (new OrderRepository($pdo))->markPaid((int)$order['id']);
+            UpsellConversion::markPaid($pdo, $order);
+            (new ConversionEventRepository($pdo))->log((int)$order['workspace_id'], (int)$order['id'], 'pix_paid', array_merge([
+                'transaction_id' => (int)$transaction['id'],
+                'gateway'        => $transaction['gateway'] ?? 'webhook',
+                'amount'         => (float)$transaction['amount'],
+                'source'         => $source,
+            ], $meta));
+            if ($own) $pdo->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($own && $pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
     }
 
     public static function saveReservation(PDO $pdo, int $orderId, array $reservation): void

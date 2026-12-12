@@ -66,6 +66,10 @@ if ($tx['status'] === 'expired' || (!empty($tx['expires_at']) && strtotime($tx['
 }
 
 $result = PaymentSettlement::settle($pdo, $config, $order, $tx, 'pix_test', ['simulated' => true]);
+if (!$result['settled']) {
+    // Outra confirmação (clique duplo, confirmação automática) liquidou este Pix primeiro.
+    JsonResponse::success(['paid' => true, 'message' => 'Este Pix já estava pago.']);
+}
 
 $entrega = $result['postback_delivery'];
 if (is_array($entrega)) {
