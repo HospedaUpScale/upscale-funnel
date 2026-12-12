@@ -1,0 +1,63 @@
+# CI do upScale: roda a cada PR e a cada push em dev/main.
+# - testes: suíte completa (SQLite) + teste de concorrência da baixa do Pix também em MySQL 8
+# - imagem: lint de todo PHP, sintaxe do start.sh, build da imagem e "nginx -t" dentro dela
+#   (o incidente do PR #60 foi um nginx.conf inválido que só apareceu em produção)
+# Para bloquear merge com CI vermelho, o dono do repositório marca estes jobs como obrigatórios
+# na proteção da branch main (Settings > Branches).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: php:8.3-cli
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+        options: >-
+          --health-cmd="mysqladmin ping -uroot -pci-only-password --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      APP_ENV: production
+      DB_DRIVER: sqlite
+      TEST_MYSQL_HOST: mysql
+      TEST_MYSQL_USER: root
+      TEST_MYSQL_PASSWORD: ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extensões PHP
+        run: docker-php-ext-install pdo_mysql
+      - name: Migrações (SQLite)
+        run: php scripts/migrate.php
+      - name: Testes
+        run: php scripts/test.php
+
+  imagem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint de todo o PHP
+        run: |
+          docker run --rm -v "$PWD:/app" -w /app php:8.3-cli sh -c \
+            'find . -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 -P4 php -l > /tmp/lint.txt 2>&1; s=$?; grep -v "^No syntax errors" /tmp/lint.txt; exit $s'
+      - name: Sintaxe do start.sh
+        run: sh -n deploy/start.sh
+      - name: Build da imagem
+        run: docker build -t upscale-ci .
+      - name: nginx -t dentro da imagem
+        run: docker run --rm --entrypoint nginx upscale-ci -t
