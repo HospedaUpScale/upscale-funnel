@@ -45,7 +45,7 @@
   function api(url) {
     if (window.v2 && v2.api) return v2.api(url);
     var t = ''; try { t = localStorage.getItem('upscale_admin_token') || ''; } catch (e) {}
-    return fetch(url, { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' }).then(function (r) { return r.json(); });
+    return fetch(url, { headers: t ? { Authorization: 'Bearer ' + t } : {}, credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); });
   }
   function initials(g, it) {
     var w = String(it.title || '').replace(/^Pedido\s+/, '').trim();

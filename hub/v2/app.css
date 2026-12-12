@@ -97,6 +97,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .v2-user { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--side-2); }
 .v2-user b { display: block; font-size: 13px; font-weight: 600; color: #fff; }
 .v2-user span { font-size: 11.5px; color: var(--side-muted); }
+.v2-out { display: block; margin-top: 2px; }
+.v2-out button { background: none; border: 0; padding: 0; font: inherit; font-size: 11.5px; color: var(--side-muted); text-decoration: underline; cursor: pointer; }
+.v2-out button:hover { color: #fff; }
+.m-out { margin: 18px 0 4px; text-align: center; }
+.m-out button { color: var(--muted, inherit); }
 .avatar { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--side-act); color: #fff; }
 .v2-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .v2-top { height: var(--top-h); flex: none; position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 0 28px; background: color-mix(in srgb, var(--surf) 78%, transparent); backdrop-filter: saturate(150%) blur(18px); border-bottom: 1px solid var(--line); }

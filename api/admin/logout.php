@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../bootstrap.php';
 
 use App\Auth\AdminAuth;
+use App\Auth\AdminCookie;
 use App\Auth\AuthSessionRepository;
 use App\Http\JsonResponse;
 
@@ -18,5 +19,6 @@ if ($token) {
         // Logout é best-effort: o token local é descartado de qualquer forma.
     }
 }
+AdminCookie::clear();
 
 JsonResponse::send(['status' => 'success']);

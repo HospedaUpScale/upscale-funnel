@@ -709,6 +709,81 @@ class SecurityHardeningTest extends TestCase
         $this->assertEquals('super_admin', $auth['auth']['role'] ?? null, 'A sessão master deve ser reconhecida como super_admin.');
     }
 
+    /** @return array{0:int,1:?array,2:string[]} status, JSON e cabeçalhos crus da resposta */
+    private function httpWithHeaders(string $method, string $path, ?array $json, array $headers): array
+    {
+        $ctx = stream_context_create(['http' => [
+            'method' => $method, 'ignore_errors' => true, 'timeout' => 10,
+            'header' => implode("\r\n", array_merge(['Content-Type: application/json', 'Host: 127.0.0.1'], $headers)),
+            'content' => $json !== null ? json_encode($json) : '',
+        ]]);
+        $body = @file_get_contents(self::$baseUrl . $path, false, $ctx);
+        $status = 0;
+        foreach ($http_response_header ?? [] as $h) {
+            if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) $status = (int)$m[1];
+        }
+        return [$status, json_decode((string)$body, true), $http_response_header ?? []];
+    }
+
+    private static function cookieFrom(array $rawHeaders): ?array
+    {
+        foreach ($rawHeaders as $h) {
+            if (stripos($h, 'Set-Cookie: upscale_admin=') === 0) {
+                $line = substr($h, strlen('Set-Cookie: '));
+                $value = explode(';', substr($line, strlen('upscale_admin=')))[0];
+                return ['value' => urldecode($value), 'line' => $line];
+            }
+        }
+        return null;
+    }
+
+    public function testPanelSessionLivesInHttpOnlyCookieAndCanBeEndedEverywhere(): void
+    {
+        $email = 'cookie.' . bin2hex(random_bytes(3)) . '@example.test';
+        self::$pdo->prepare("INSERT INTO users (name, email, password_hash) VALUES ('Cookie', ?, ?)")->execute([$email, password_hash('senha-do-cookie-123', PASSWORD_DEFAULT)]);
+        $uid = (int)self::$pdo->lastInsertId();
+        self::$pdo->prepare("INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES (?, ?, 'merchant_admin')")->execute([self::$ws['sec-a']['id'], $uid]);
+        $ip = fn() => 'X-Forwarded-For: 10.7.0.' . random_int(1, 250);
+
+        // Painel novo: o token não volta no JSON; vai num cookie HttpOnly + SameSite=Strict só para /api/.
+        [$st, $d, $h] = $this->httpWithHeaders('POST', '/api/admin/login.php', ['type' => 'client', 'username' => $email, 'password' => 'senha-do-cookie-123', 'session' => 'cookie'], [$ip()]);
+        $this->assertEquals(200, $st);
+        $this->assertTrue(empty($d['token']), 'Com sessão em cookie, o token não aparece para o JavaScript.');
+        $c = self::cookieFrom($h);
+        $this->assertTrue($c !== null && $c['value'] !== '', 'O login grava o cookie da sessão.');
+        $this->assertStringContains('HttpOnly', $c['line']);
+        $this->assertStringContains('SameSite=Strict', $c['line']);
+        $this->assertStringContains('path=/api/', strtolower($c['line']));
+        $cookie = 'Cookie: upscale_admin=' . $c['value'];
+
+        [$st] = $this->httpWithHeaders('GET', '/api/admin/auth-status.php', null, [$cookie]);
+        $this->assertEquals(200, $st, 'Leitura com o cookie funciona.');
+        // Escrita com o cookie exige o cabeçalho do painel (formulário de outro site não consegue enviar).
+        [$st] = $this->httpWithHeaders('POST', '/api/admin/sessions.php', ['action' => 'revoke_all'], [$cookie]);
+        $this->assertEquals(401, $st, 'POST só com o cookie é recusado.');
+
+        // Segundo login (outro aparelho) + painel antigo passando a sessão para o cookie.
+        [, $d2] = $this->httpWithHeaders('POST', '/api/admin/login.php', ['type' => 'client', 'username' => $email, 'password' => 'senha-do-cookie-123'], [$ip()]);
+        $this->assertTrue(!empty($d2['token']), 'Painel antigo continua recebendo o token.');
+        [$st, , $h2] = $this->httpWithHeaders('POST', '/api/admin/sessions.php', ['action' => 'adopt'], ['Authorization: Bearer ' . $d2['token'], 'X-Requested-With: upscale-hub']);
+        $this->assertEquals(200, $st);
+        $this->assertEquals($d2['token'], self::cookieFrom($h2)['value'] ?? null, 'A sessão antiga vai para o cookie.');
+        [$st] = $this->httpWithHeaders('POST', '/api/admin/sessions.php', ['action' => 'adopt'], ['Authorization: Bearer ' . self::SUPER_TOKEN, 'X-Requested-With: upscale-hub']);
+        $this->assertTrue($st >= 400, 'O token fixo master nunca vai para cookie.');
+
+        [$st, $n] = $this->httpWithHeaders('GET', '/api/admin/sessions.php', null, [$cookie]);
+        $this->assertEquals(200, $st);
+        $this->assertEquals(2, $n['active'] ?? null, 'Duas sessões abertas (dois aparelhos).');
+
+        // "Sair de todos": derruba as duas sessões e apaga o cookie.
+        [$st, $r, $h3] = $this->httpWithHeaders('POST', '/api/admin/sessions.php', ['action' => 'revoke_all'], [$cookie, 'X-Requested-With: upscale-hub']);
+        $this->assertEquals(200, $st);
+        $this->assertEquals(2, $r['ended'] ?? null);
+        $this->assertStringContains('Max-Age=0', self::cookieFrom($h3)['line'] ?? '', 'O cookie é apagado.');
+        $this->assertEquals(401, $this->httpWithHeaders('GET', '/api/admin/auth-status.php', null, [$cookie])[0]);
+        $this->assertEquals(401, $this->httpWithHeaders('GET', '/api/admin/auth-status.php', null, ['Authorization: Bearer ' . $d2['token']])[0]);
+    }
+
     public function testRemovingOrEditingAUserEndsTheirAccessRightAway(): void
     {
         $master = ['Authorization: Bearer ' . self::SUPER_TOKEN];

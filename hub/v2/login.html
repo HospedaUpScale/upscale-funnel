@@ -97,8 +97,10 @@
   function err(el, msg, ok) { el.textContent = msg || ''; el.classList.toggle('on', !!msg); el.classList.toggle('lg-ok', !!ok); }
 
   // Já logado? segue direto.
-  try { if (localStorage.getItem('upscale_admin_token') && !location.hash) {
-    fetch('/api/admin/auth-status.php', { headers: { Authorization: 'Bearer ' + localStorage.getItem('upscale_admin_token') } }).then(function (r) { if (r.ok) location.replace(next); });
+  // (a sessão está no cookie HttpOnly; o token antigo em localStorage ainda vale até passar para o cookie)
+  try { if ((localStorage.getItem('upscale_admin_session') === '1' || localStorage.getItem('upscale_admin_token')) && !location.hash) {
+    var old = localStorage.getItem('upscale_admin_token');
+    fetch('/api/admin/auth-status.php', { headers: old ? { Authorization: 'Bearer ' + old } : {}, credentials: 'same-origin' }).then(function (r) { if (r.ok) location.replace(next); });
   } } catch (e) {}
 
   var type = 'master';
@@ -112,9 +114,11 @@
     e.preventDefault(); var u = $('lg-u').value.trim(), p = $('lg-p').value, b = $('lg-go');
     if (!u || !p) { err($('lg-err'), 'Preencha o e-mail e a senha.'); return; }
     b.disabled = true; b.textContent = 'Entrando…'; err($('lg-err'), '');
-    post('/api/admin/login.php', { type: type, username: u, password: p }).then(function (d) {
-      if (d.status === 'success' && d.token) {
-        localStorage.setItem('upscale_admin_token', d.token);
+    post('/api/admin/login.php', { type: type, username: u, password: p, session: 'cookie' }).then(function (d) {
+      if (d.status === 'success') {
+        // Sessão no cookie HttpOnly (o token não volta para a página); aqui só a marca de que há login.
+        localStorage.removeItem('upscale_admin_token');
+        localStorage.setItem('upscale_admin_session', '1');
         localStorage.setItem('upscale_login_type', d.login_type || type);
         if (d.user) localStorage.setItem('upscale_user', JSON.stringify(d.user));
         var to = d.redirect && /^\/hub\/v2\//.test(d.redirect) ? d.redirect : next;

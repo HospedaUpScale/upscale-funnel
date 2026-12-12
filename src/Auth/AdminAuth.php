@@ -149,9 +149,16 @@ class AdminAuth
         }
 
         // Só cabeçalho: token na URL fica em logs de acesso, histórico e Referer.
-        return $headers['X-Admin-Token']
+        $header = $headers['X-Admin-Token']
             ?? $headers['x-admin-token']
             ?? $_SERVER['HTTP_X_ADMIN_TOKEN']
             ?? null;
+        if ($header !== null && trim((string) $header) !== '') {
+            return $header;
+        }
+
+        // Sessão do painel em cookie HttpOnly (escrita exige o cabeçalho do painel: ver AdminCookie).
+        $cookie = AdminCookie::read();
+        return ($cookie !== null && AdminCookie::writeAllowed()) ? $cookie : null;
     }
 }
