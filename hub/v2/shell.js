@@ -69,6 +69,35 @@
     var p = all ? api('/api/admin/sessions.php', { method: 'POST', body: { action: 'revoke_all' } }) : api('/api/admin/logout.php', { method: 'POST', body: {} });
     return p.catch(function () {}).then(function () { forget(); location.href = '/hub/v2/login.html'; });
   }
+  // Verificação em duas etapas (app autenticador) do próprio usuário.
+  function twoFactor() {
+    var A = '/api/admin/two-factor.php';
+    var codeField = '<label class="field" style="margin-top:12px">Código de 6 dígitos do app<input id="tf-code" inputmode="numeric" autocomplete="one-time-code" maxlength="12"></label>';
+    api(A).then(function (st) {
+      if (st.enabled) {
+        modal({ title: 'Verificação em duas etapas: ativa', ok: 'Desativar',
+          body: '<p class="muted" style="margin:0">O login pede o código do app autenticador. Códigos de recuperação restantes: <b>' + st.recovery_left + '</b>.</p>' +
+            '<p class="muted" style="font-size:13px">Para desativar, digite um código do app (ou um de recuperação).</p>' + codeField,
+          onOk: function (m) { return api(A, { method: 'POST', body: { action: 'disable', code: m.querySelector('#tf-code').value } }).then(function () { toast('Verificação em duas etapas desativada.'); }); } });
+        return;
+      }
+      api(A, { method: 'POST', body: { action: 'start' } }).then(function (r) {
+        modal({ title: 'Ativar verificação em duas etapas', ok: 'Ativar',
+          body: '<p class="muted" style="margin:0 0 10px">1. No app autenticador (Google Authenticator, Authy, 1Password…), leia o QR ou digite a chave.</p>' +
+            '<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><img src="' + esc(r.qr_svg) + '" alt="QR da verificação em duas etapas" width="160" height="160" style="background:#fff;border-radius:8px">' +
+            '<code style="word-break:break-all;font-size:12.5px;max-width:220px">' + esc(r.secret.replace(/(.{4})/g, '$1 ').trim()) + '</code></div>' +
+            '<p class="muted" style="margin:12px 0 0">2. Digite o código que o app mostra agora.</p>' + codeField,
+          onOk: function (m) {
+            return api(A, { method: 'POST', body: { action: 'confirm', code: m.querySelector('#tf-code').value } }).then(function (c) {
+              modal({ title: 'Guarde seus códigos de recuperação',
+                body: '<p class="muted" style="margin:0 0 10px">Cada um entra uma vez, se você perder o celular. Eles não aparecem de novo: copie para um lugar seguro.</p>' +
+                  '<pre style="font-size:14px;line-height:1.7;margin:0">' + esc(c.recovery_codes.join('\n')) + '</pre>' });
+            });
+          } });
+      });
+    }).catch(function (e) { toast(e.message); });
+  }
+
   // Login antigo (token legível em localStorage): passa a sessão para o cookie e apaga a cópia.
   function adopt() {
     if (!token()) return Promise.resolve();
@@ -140,7 +169,7 @@
       '<aside class="v2-side"><div class="v2-brand"><img src="/hub/v2/img/logo-upscale-white.svg" alt="upScale"></div>' +
       '<div style="font-size:11.5px;color:var(--side-muted);padding:0 8px;margin-top:-14px">Agência' + (me.client_count ? ' · ' + me.client_count + ' clientes' : '') + '</div>' + nav +
       '<div class="v2-user"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span>' +
-      '<span class="v2-out"><button type="button" data-out="1">Sair</button> · <button type="button" data-out="all" title="Encerra o login em todos os navegadores e aparelhos">Sair de todos</button></span></div></div></aside>' +
+      '<span class="v2-out"><button type="button" data-out="1">Sair</button> · <button type="button" data-out="all" title="Encerra o login em todos os navegadores e aparelhos">Sair de todos</button> · <button type="button" data-out="2fa" title="Verificação em duas etapas">2 etapas</button></span></div></div></aside>' +
       '<div class="v2-body"><header class="v2-top"><img class="m-logo" src="/hub/v2/img/logo-upscale.svg" alt="upScale"><b class="m-title">' + esc(body.dataset.title || document.title) + '</b><div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
       '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
       '<button class="icon-btn" type="button" id="v2-theme"></button></header></div>';
@@ -166,7 +195,7 @@
           var n = badgeOf(i);
           return '<a href="' + i.href + '"' + (i.id === page ? ' class="on"' : '') + '>' + svg(i.icon) + '<span>' + esc(i.label) + '</span>' + (n ? '<i>' + n + '</i>' : '') + '</a>';
         }).join('') + '</div>';
-      }).join('') + '<div class="v2-out m-out"><button type="button" data-out="1">Sair</button> · <button type="button" data-out="all">Sair de todos os aparelhos</button></div></div>';
+      }).join('') + '<div class="v2-out m-out"><button type="button" data-out="1">Sair</button> · <button type="button" data-out="all">Sair de todos os aparelhos</button> · <button type="button" data-out="2fa">Verificação em 2 etapas</button></div></div>';
     var openSheet = function () { sheet.hidden = false; requestAnimationFrame(function () { sheet.classList.add('open'); }); document.documentElement.classList.add('m-lock'); };
     var closeSheet = function () { sheet.classList.remove('open'); document.documentElement.classList.remove('m-lock'); setTimeout(function () { sheet.hidden = true; }, 220); };
     tabbar.querySelector('#m-more').addEventListener('click', openSheet);
@@ -175,6 +204,7 @@
     [wrap, sheet].forEach(function (el) {
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-out]'); if (!b) return;
+        if (b.dataset.out === '2fa') { twoFactor(); return; }
         var all = b.dataset.out === 'all';
         if (all && !confirm('Encerrar o login em todos os navegadores e aparelhos (inclusive este)?')) return;
         logout(all);

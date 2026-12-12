@@ -2,7 +2,7 @@
 
 Gerado por `php scripts/routes-inventory.php` a partir do código (heurística, sem executar nada). Serve de base para a tarefa 2.2 do plano (um único guard por rota). Regere depois de mudar rotas.
 
-Resumo: 74 rotas · 37 ok · 25 só AdminAuth · 12 públicas · 0 do admin sem autenticação.
+Resumo: 75 rotas · 38 ok · 25 só AdminAuth · 12 públicas · 0 do admin sem autenticação.
 
 Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão** = permissões do `Access` conferidas (papel = compara o papel direto no código) · **Escopo** = limita ao cliente de quem chama · **Local** = sem login quando `APP_ENV=local` · **Escreve** = aceita POST/corpo.
 
@@ -40,6 +40,7 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 | `api/admin/sale-push.php` | token admin (AdminAuth) | — | — | — | sim | só AdminAuth: sem a matriz de permissões do Access |
 | `api/admin/sessions.php` | login do painel (Access) | — | — | — | sim | ok |
 | `api/admin/super-dashboard.php` | token admin (AdminAuth) | papel | — | sim | sim | só AdminAuth: sem a matriz de permissões do Access |
+| `api/admin/two-factor.php` | login do painel (Access) | — | — | — | sim | ok |
 | `api/admin/upload.php` | token admin (AdminAuth) | papel | sim | sim | sim | só AdminAuth: sem a matriz de permissões do Access |
 | `api/admin/users.php` | token admin (AdminAuth) | papel | sim | sim | sim | só AdminAuth: sem a matriz de permissões do Access |
 | `api/admin/v2/alertas.php` | login do painel (Access), token admin (AdminAuth) | `alerts.manage` | sim | sim | sim | ok |
