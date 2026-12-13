@@ -35,6 +35,16 @@
   .pt-reason { white-space: normal; font-size: 12.5px; color: var(--ink-2); max-width: 300px; }
   .pt-sec[hidden] { display: none; }
   .pt-month { height: 34px; border-radius: 999px; }
+  #pt-live-card { margin-bottom: 16px; }
+  .pt-live { padding: 18px 22px; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 18px; align-items: center; }
+  .pt-live .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pos-dot, #22c55e); box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: ptpulse 1.6s infinite; }
+  @keyframes ptpulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 70% { box-shadow: 0 0 0 10px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+  .pt-live .lbl { font-size: 13px; color: var(--ink-3); } .pt-live .lbl b { color: var(--ink-1, inherit); }
+  .pt-live .val { font-size: 34px; font-weight: 700; grid-column: 1 / -1; letter-spacing: -.02em; transition: color .4s; }
+  .pt-live .val.up { color: var(--pos, #16a34a); }
+  .pt-live .meta { font-size: 12.5px; color: var(--ink-3); grid-column: 1 / -1; }
+  .pt-live-c { display: flex; justify-content: space-between; gap: 12px; padding: 10px 22px; border-top: 1px solid var(--line-2); font-size: 13.5px; }
+  .pt-live-c small { color: var(--ink-3); display: block; font-size: 12px; }
   @media (max-width: 700px) { .pt-hero { grid-column: 1 / -1; border-right: 0; } .pt-hero .val { font-size: 32px; } .pt-bar, .pt-tabs { padding-left: 16px; padding-right: 16px; } .pt-hide-sm { display: none; } .pt-who { border-left: 0; padding-left: 0; } }
 </style>
 </head>
@@ -148,6 +158,7 @@ v2.ready(async function (me) {
     return paidBanners() +
       '<div class="page-head"><div><h1>Olá, ' + esc(d.partner.name) + '</h1><p>Você ganha ' + pctTxt(d.partner.pct) + ' ' + (d.partner.base === 'client_gmv' ? 'sobre o faturamento dos seus clientes' : 'sobre o que a upScale recebe dos seus clientes') + '.</p></div>' +
       '<div class="actions"><input type="month" class="input pt-month" id="pt-month" value="' + esc(month) + '" aria-label="Mês"></div></div>' +
+      '<section class="card" id="pt-live-card">' + liveHtml() + '</section>' +
       '<section class="card kpis">' +
       '<div class="kpi hero pt-hero"><div class="lbl">Disponível para receber</div><div class="val num">' + brl(s.available) + '</div><div class="sub">próximo repasse ' + v2.date(n.date) + (n.amount > 0 ? ' · ' + brl(n.amount) : '') + '</div></div>' +
       '<div class="kpi"><div class="lbl">Previsto</div><div class="val num">' + brl(s.forecast) + '</div><div class="sub">faturas que o cliente ainda vai pagar</div></div>' +
@@ -156,6 +167,30 @@ v2.ready(async function (me) {
       '<p class="pt-note">Só entra no disponível o que o cliente já pagou à upScale. Repasse ' + esc(n.label.toLowerCase()) + '.</p>' +
       '<div class="row"><div class="grow">' + clientesCard(false) + '</div><div class="side">' + repassesCard(true) + '</div></div>';
   }
+
+  // Ao vivo: ganho de hoje, atualizado a cada 20 s.
+  var live = null, liveTimer = null, lastToday = null;
+  function liveHtml() {
+    if (!live) return '<div class="pt-live"><span class="dot"></span><span class="lbl"><b>Ao vivo</b> · hoje</span><span></span><div class="val num"><span class="skel" style="display:inline-block;width:160px;height:30px"></span></div></div>';
+    var up = lastToday !== null && live.today > lastToday;
+    var h = '<div class="pt-live"><span class="dot"></span><span class="lbl"><b>Ao vivo</b> · sua parte hoje</span><span class="lbl">atualizado ' + new Date(live.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '</span>' +
+      '<div class="val num' + (up ? ' up' : '') + '">' + brl(live.today) + '</div>' +
+      '<div class="meta">Cresce a cada venda paga nas páginas dos seus clientes. Fica disponível no fechamento do dia (madrugada).' + (live.open > live.today + 0.004 ? ' Em aberto desde o último fechamento: <b class="num">' + brl(live.open) + '</b>.' : '') + '</div></div>';
+    return h + (live.clients || []).map(function (c) {
+      return '<div class="pt-live-c"><div>' + esc(c.name) + '<small>' + c.today_sales + (c.today_sales === 1 ? ' venda' : ' vendas') + ' hoje · ' + brl(c.today_client_sales) + ' nas páginas · upScale ' + brl(c.today_upscale) + '</small></div><b class="num">' + brl(c.today_share) + '</b></div>';
+    }).join('');
+  }
+  async function pollLive() {
+    clearTimeout(liveTimer);
+    try {
+      var r = await v2.api(withP(API + '?view=live'));
+      lastToday = live ? live.today : null; live = r.live;
+      var el = document.getElementById('pt-live-card'); if (el) el.innerHTML = liveHtml();
+    } catch (e) {}
+    liveTimer = setTimeout(pollLive, document.hidden ? 60000 : 20000);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pollLive(); });
+  pollLive();
 
   function clientesCard(full) {
     var c = d.clients || [];
