@@ -56,7 +56,7 @@ class AlertsEngineTest extends TestCase
     public function testSeedsRulesAndTurnsOffRulesWhoseTableIsMissing(): void
     {
         $sum = $this->engine()->run();
-        $this->assertEquals(8, (int)$this->pdo->query('SELECT COUNT(*) FROM alert_rules')->fetchColumn());
+        $this->assertEquals(9, (int)$this->pdo->query('SELECT COUNT(*) FROM alert_rules')->fetchColumn());
         $this->assertEquals('sem_dados', $sum['rules']['sem_contato']['status'], 'Sem client_notes (frente 3) a regra se desliga sozinha');
         $this->assertStringContains('client_notes', $sum['rules']['sem_contato']['message']);
         foreach (['pix_falhando', 'webhook_parado', 'pagina_fora', 'fatura_vencida', 'pix_teste_ligado', 'queda_faturamento', 'aceite_baixo'] as $k) {
@@ -95,6 +95,33 @@ class AlertsEngineTest extends TestCase
         $this->assertEquals(1, $sum['resolved']);
         $this->assertEquals('resolvido', $a[0]['status']);
         $this->assertEquals(Engine::SYSTEM, $a[0]['resolved_by']);
+    }
+
+    public function testRaffleQuotasNotConfirmedAlertsTheTeamOnTheFirstFailure(): void
+    {
+        $this->applyMigration('0061');
+        $ws = $this->ws('Rifa fora do ar');
+        $ok = $this->ws('Rifa em dia');
+        $ins = $this->pdo->prepare("INSERT INTO postback_outbox (workspace_id, order_id, status, attempts, next_attempt_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $now = gmdate('Y-m-d H:i:s');
+        $ins->execute([$ws, 1, 'pending', 1, $now, $now, $now]);    // primeira falha
+        $ins->execute([$ws, 2, 'gave_up', 40, $now, $now, $now]);   // passou dos 3 dias
+        $ins->execute([$ok, 3, 'delivered', 1, $now, $now, $now]);
+        $ins->execute([$ok, 4, 'pending', 0, $now, $now, $now]);    // ainda nem tentou: não é falha
+        $sent = [];
+        $n = new Notifier(['alerts' => ['alerts_webhook_url' => 'https://time.example/hook']], function ($url, $body) use (&$sent) { $sent[] = $body; return true; });
+        $this->engine([], $n)->run(null, ['cotas_sem_confirmacao_rifa']);
+        $a = $this->alerts('cotas_sem_confirmacao_rifa');
+        $this->assertEquals(1, count($a), 'Só o cliente com falha.');
+        $this->assertEquals($ws, (int)$a[0]['workspace_id']);
+        $this->assertEquals('critico', $a[0]['severity']);
+        $this->assertStringContains('2 pedidos', $a[0]['detail']);
+        $this->assertStringContains('Reenviar cotas à rifa', $a[0]['detail']);
+        $this->assertEquals(1, count($sent), 'Crítico vai para o canal do time.');
+        // A rifa confirmou tudo: o alerta resolve sozinho.
+        $this->pdo->exec("UPDATE postback_outbox SET status = 'delivered'");
+        $this->engine([], $n)->run(null, ['cotas_sem_confirmacao_rifa']);
+        $this->assertEquals('resolvido', $this->alerts('cotas_sem_confirmacao_rifa')[0]['status']);
     }
 
     public function testPixTestModeOnForTooLong(): void

@@ -45,6 +45,7 @@ class Engine
         return [
             new Rules\PixFailingRule(),
             new Rules\RaffleWebhookStoppedRule(),
+            new Rules\RaffleQuotasNotConfirmedRule(),
             new Rules\PageDownRule(),
             new Rules\AcceptanceBelowPortfolioRule(),
             new Rules\RevenueDropRule(),
