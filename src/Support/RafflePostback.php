@@ -10,11 +10,17 @@ use PDO;
  * Destino: postback_url do workspace (Configurações → Webhooks) ou, para ofertas antigas,
  * delivery_webhook_url da oferta. Assinatura: HMAC-SHA256 do corpo JSON com POSTBACK_SECRET,
  * enviado no cabeçalho X-Upscale-Signature: sha256=<hex>. Até 3 tentativas; sucesso = HTTP 2xx.
+ *
+ * Segundo destino opcional, por workspace: painel Bring Marketing (bringTarget). Recebe o mesmo aviso,
+ * sem o campo legado `signature`, assinado com a chave do workspace (guardada cifrada).
  */
 class RafflePostback
 {
     /** Texto fixo assinado na verificação da integração, para a rifa conferir se o segredo é o mesmo. */
     public const PROBE = 'upscale:postback-probe';
+
+    /** Uso da cifra (Sealed) da chave do destino Bring Marketing. */
+    public const BRING_SEAL = 'bring-postback';
 
     /**
      * Venda da rifa (order_access_tokens) de onde saiu este Pix do upsell.
@@ -111,6 +117,39 @@ class RafflePostback
         return ['url' => self::destination($pdo, (int)$order['workspace_id'], $offer), 'key' => null];
     }
 
+    /**
+     * Configuração do destino Bring Marketing do workspace (para o painel e para o envio).
+     * Null quando o banco ainda não tem a migração 0061 ou o workspace não existe.
+     * @return array{url: ?string, enabled: bool, has_secret: bool, secret: ?string}|null
+     */
+    public static function bringSettings(PDO $pdo, int $workspaceId): ?array
+    {
+        try {
+            $st = $pdo->prepare('SELECT bring_postback_url, bring_postback_secret_sealed, bring_postback_enabled FROM workspaces WHERE id = ?');
+            $st->execute([$workspaceId]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+        } catch (\PDOException $e) {
+            return null; // banco sem a migração 0061
+        }
+        if (!$row) return null;
+        $sealed = (string)($row['bring_postback_secret_sealed'] ?? '');
+        $secret = $sealed !== '' ? Sealed::open($sealed, self::BRING_SEAL) : null;
+        return [
+            'url'        => ($row['bring_postback_url'] ?? '') !== '' ? (string)$row['bring_postback_url'] : null,
+            'enabled'    => (bool)(int)($row['bring_postback_enabled'] ?? 0),
+            'has_secret' => $secret !== null && $secret !== '',
+            'secret'     => $secret !== '' ? $secret : null,
+        ];
+    }
+
+    /** Destino Bring Marketing do workspace: ['url' => ..., 'secret' => ...] ou null se desligado/incompleto. */
+    public static function bringTarget(PDO $pdo, int $workspaceId): ?array
+    {
+        $s = self::bringSettings($pdo, $workspaceId);
+        if (!$s || !$s['enabled'] || !$s['url'] || !$s['secret']) return null;
+        return ['url' => $s['url'], 'secret' => $s['secret']];
+    }
+
     /** Endereço de retorno aceito na venda: https público (http/localhost só com APP_ENV=local). */
     public static function isAllowedCallback(string $url, bool $local = false): bool
     {
@@ -180,9 +219,11 @@ class RafflePostback
     /**
      * Envia com até 3 tentativas. Devolve o resultado para registro.
      * Com $bearer (chave do retorno automático): Authorization: Bearer <chave> e assinatura HMAC com a mesma chave.
+     * $maxAttempts menor só para o botão "Testar envio" (resposta rápida no painel).
      */
-    public static function send(string $url, array $payload, string $secret, ?string $bearer = null): array
+    public static function send(string $url, array $payload, string $secret, ?string $bearer = null, int $maxAttempts = 3): array
     {
+        $maxAttempts = max(1, min(3, $maxAttempts));
         $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $headers = ['Content-Type: application/json', 'User-Agent: upScale-Postback/1.0', 'X-Upscale-Event: ' . $payload['event']];
         if ($bearer !== null && $bearer !== '') {
@@ -206,7 +247,7 @@ class RafflePostback
             $last = ['delivered' => $code >= 200 && $code < 300, 'attempts' => $i, 'status_code' => $code, 'response' => mb_substr((string)($resp ?: $err), 0, 300),
                 // Corpo inteiro (até 200 KB) para ler os números que a rifa reservou; não vai para o log.
                 'body' => is_string($resp) ? substr($resp, 0, 200000) : ''];
-            if ($last['delivered'] || ($code >= 400 && $code < 500 && $code !== 408 && $code !== 429)) break;
+            if ($last['delivered'] || ($code >= 400 && $code < 500 && $code !== 408 && $code !== 429) || $i >= $maxAttempts) break;
             if ($i < 3) usleep($i * 1000000);
         }
         return $last;

@@ -62,6 +62,72 @@ if ($request->method() === 'POST') {
         }
         JsonResponse::send(['status' => 'success', 'postback_url' => $url ?: null, 'message' => $url ? 'Endereço de retorno da rifa salvo.' : 'Endereço de retorno removido.']);
     }
+    // Segundo destino do aviso de cotas pagas: painel Bring Marketing (URL e chave por workspace).
+    // A chave só é gravada (cifrada) e nunca volta para o navegador; vazia = mantém a atual.
+    if ($action === 'save_bring_postback') {
+        $in = $request->all();
+        $url = trim((string)($in['bring_postback_url'] ?? ''));
+        $secretIn = trim((string)($in['bring_postback_secret'] ?? ''));
+        $enabled = filter_var($in['bring_postback_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $localEnv = ($config['app_env'] ?? 'production') === 'local';
+        if ($url !== '' && (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https://#i', $url)
+            || !\App\Support\RafflePostback::isAllowedCallback($url, $localEnv))) {
+            JsonResponse::error('Informe o endereço do Bring completo começando com https:// (sem localhost nem IP interno).', 422);
+        }
+        if ($secretIn !== '' && (strlen($secretIn) < 16 || strlen($secretIn) > 200)) {
+            JsonResponse::error('A chave do Bring precisa ter de 16 a 200 caracteres.', 422);
+        }
+        $current = \App\Support\RafflePostback::bringSettings($pdo, $targetWsId);
+        if ($current === null) {
+            JsonResponse::error('Faça o deploy para liberar este campo (migração 0061).', 503);
+        }
+        $hasSecret = $secretIn !== '' || $current['has_secret'];
+        if ($enabled && ($url === '' || !$hasSecret)) {
+            JsonResponse::error('Para ligar o envio ao Bring, preencha o endereço e a chave.', 422);
+        }
+        try {
+            if ($secretIn !== '') {
+                $pdo->prepare('UPDATE workspaces SET bring_postback_url = ?, bring_postback_secret_sealed = ?, bring_postback_enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+                    ->execute([$url ?: null, \App\Support\Sealed::seal($secretIn, \App\Support\RafflePostback::BRING_SEAL), $enabled ? 1 : 0, $targetWsId]);
+            } else {
+                $pdo->prepare('UPDATE workspaces SET bring_postback_url = ?, bring_postback_enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+                    ->execute([$url ?: null, $enabled ? 1 : 0, $targetWsId]);
+            }
+        } catch (\PDOException $e) {
+            JsonResponse::error('Faça o deploy para liberar este campo (migração 0061).', 503);
+        }
+        JsonResponse::send([
+            'status'                    => 'success',
+            'bring_postback_url'        => $url ?: null,
+            'bring_postback_enabled'    => $enabled,
+            'bring_postback_has_secret' => $hasSecret,
+            'message'                   => $enabled ? 'Envio ao Bring Marketing ligado.' : 'Dados do Bring Marketing salvos (envio desligado).',
+        ]);
+    }
+    // Testa o destino Bring salvo: envia {"event":"upscale.ping"} assinado e devolve o código HTTP.
+    if ($action === 'test_bring_postback') {
+        $bring = \App\Support\RafflePostback::bringSettings($pdo, $targetWsId);
+        if ($bring === null) {
+            JsonResponse::error('Faça o deploy para liberar este campo (migração 0061).', 503);
+        }
+        if (!$bring['url'] || !$bring['secret']) {
+            JsonResponse::error('Salve o endereço e a chave do Bring antes de testar.', 422);
+        }
+        $localEnv = ($config['app_env'] ?? 'production') === 'local';
+        if (!$localEnv && (!\App\Support\RafflePostback::isAllowedCallback($bring['url']) || !\App\Support\RafflePostback::resolvesPublic($bring['url']))) {
+            JsonResponse::error('O endereço do Bring não é público.', 422);
+        }
+        $r = \App\Support\RafflePostback::send($bring['url'], ['event' => 'upscale.ping'], $bring['secret'], null, 1);
+        $code = (int)$r['status_code'];
+        $msg = match (true) {
+            $r['delivered']  => 'O Bring recebeu o teste (HTTP ' . $code . ').',
+            $code === 401    => 'O Bring recusou a chave (HTTP 401). Confira a chave gerada no painel Bring.',
+            $code === 404    => 'O Bring respondeu 404: confira o endereço e se o recebimento está ligado no painel Bring.',
+            $code === 0      => 'Não foi possível conectar ao endereço do Bring.',
+            default          => 'O Bring respondeu HTTP ' . $code . '.',
+        };
+        JsonResponse::send(['status' => 'success', 'delivered' => (bool)$r['delivered'], 'status_code' => $code, 'message' => $msg]);
+    }
     // Pix de teste: liga por 24 horas (desliga sozinho) ou desliga na hora.
     if ($action === 'pix_test') {
         $enabled = filter_var($request->all()['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -117,10 +183,16 @@ try {
     $postbackUrl = $stPb->fetchColumn() ?: null;
 } catch (\PDOException $e) {
 }
+// Destino Bring Marketing: só leitura (a chave nunca sai daqui, só se existe).
+$bringCfg = \App\Support\RafflePostback::bringSettings($pdo, $targetWsId);
 JsonResponse::send([
     'status'       => 'success',
     'workspace_id' => $targetWsId,
     'postback_url' => $postbackUrl,
+    'bring_postback_url'        => $bringCfg['url'] ?? null,
+    'bring_postback_enabled'    => (bool)($bringCfg['enabled'] ?? false),
+    'bring_postback_has_secret' => (bool)($bringCfg['has_secret'] ?? false),
+    'bring_postback_available'  => $bringCfg !== null,
     'has_own_domain' => $ownDomain !== null,
     'postback_signed' => (string)($config['postback_secret'] ?? '') !== '',
     'pix_test_until' => \App\Support\PixTestMode::untilIso($pdo, $targetWsId),

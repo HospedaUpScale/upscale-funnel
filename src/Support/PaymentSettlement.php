@@ -68,12 +68,27 @@ class PaymentSettlement
         }
 
         $simulated = in_array($source, ['pix_test', 'manual_test'], true);
-        register_shutdown_function(static function () use ($pdo, $order, $workspaceId, $transaction, $simulated) {
+        // Segundo destino (painel Bring Marketing): só pagamento de verdade — Pix simulado viraria receita falsa.
+        $bring = null;
+        if (!$simulated) {
+            try {
+                $bring = RafflePostback::bringTarget($pdo, $workspaceId);
+            } catch (\Throwable $e) {
+                $bring = null;
+            }
+        }
+        $offerId = isset($offer['id']) ? (int)$offer['id'] : null;
+        register_shutdown_function(static function () use ($pdo, $config, $order, $workspaceId, $transaction, $simulated, $bring, $payload, $offerId) {
             if (function_exists('fastcgi_finish_request')) {
                 ignore_user_abort(true);
                 fastcgi_finish_request();
             }
-            SalePush::send($pdo, (int) $order['id'], $workspaceId, (float) $transaction['amount'], $simulated);
+            try {
+                SalePush::send($pdo, (int) $order['id'], $workspaceId, (float) $transaction['amount'], $simulated);
+            } finally {
+                // Depois da resposta ao comprador e da rifa: falha no Bring não atrasa nem desfaz nada.
+                if ($bring) self::notifyBring($pdo, $config, $workspaceId, (int) $order['id'], $offerId, $payload, $bring);
+            }
         });
 
         return [
@@ -82,6 +97,36 @@ class PaymentSettlement
             'postback_delivery' => $result,
             'reservation'       => $reservation,
         ];
+    }
+
+    /**
+     * Envia ao Bring Marketing o mesmo aviso que foi para a rifa (sem o campo legado `signature`),
+     * assinado com a chave do workspace, e registra o evento `postback_bring` (só o host, sem o corpo).
+     * Nunca lança: devolve o resultado do envio, ou null se algo falhou antes dele.
+     * @param array{url: string, secret: string} $bring destino de RafflePostback::bringTarget()
+     */
+    public static function notifyBring(PDO $pdo, array $config, int $workspaceId, int $orderId, ?int $offerId, array $payload, array $bring): ?array
+    {
+        try {
+            $local = ($config['app_env'] ?? 'production') === 'local';
+            unset($payload['signature']);
+            if (!$local && !RafflePostback::resolvesPublic($bring['url'])) {
+                $result = ['delivered' => false, 'attempts' => 0, 'status_code' => 0, 'response' => 'Endereço do Bring não é público.'];
+            } else {
+                $result = RafflePostback::send($bring['url'], $payload, $bring['secret'], null);
+                unset($result['body']);
+            }
+        } catch (\Throwable $e) {
+            $result = ['delivered' => false, 'attempts' => 0, 'status_code' => 0, 'response' => 'Falha ao enviar ao Bring.'];
+        }
+        try {
+            (new ConversionEventRepository($pdo))->log($workspaceId, $orderId, 'postback_bring', [
+                'url'    => parse_url($bring['url'], PHP_URL_HOST),
+                'result' => $result,
+            ], ['offer_id' => $offerId]);
+        } catch (\Throwable $e) {
+        }
+        return $result;
     }
 
     public static function saveReservation(PDO $pdo, int $orderId, array $reservation): void

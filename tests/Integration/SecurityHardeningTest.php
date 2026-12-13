@@ -835,6 +835,47 @@ class SecurityHardeningTest extends TestCase
         $this->assertEquals('*******4321', $w['customer_phone']);
     }
 
+    /** Destino Bring Marketing (produção): só quem administra o workspace, só endereço público, chave nunca devolvida. */
+    public function testBringPostbackStaysScopedAndPublicInProduction(): void
+    {
+        $wsId = self::$ws['sec-b']['id'];
+        $hook = '/api/admin/webhook-info.php?workspace_id=' . $wsId;
+        $admin = ['Authorization: Bearer adm_' . self::$ws['sec-b']['api_token']];
+        $foreign = ['Authorization: Bearer adm_' . self::$ws['sec-a']['api_token']];
+        $secret = 'chave-bring-producao-' . bin2hex(random_bytes(6));
+        $save = fn(string $url, array $h, string $key = '') => $this->http('POST', $hook,
+            ['action' => 'save_bring_postback', 'bring_postback_url' => $url, 'bring_postback_secret' => $key ?: $secret, 'bring_postback_enabled' => true], $h);
+
+        [$anon] = $this->http('POST', $hook, ['action' => 'save_bring_postback', 'bring_postback_url' => 'https://bring.exemplo.com/w']);
+        $this->assertEquals(401, $anon);
+        [$anonTest] = $this->http('POST', $hook, ['action' => 'test_bring_postback']);
+        $this->assertEquals(401, $anonTest);
+        [$other] = $save('https://bring.exemplo.com/w', $foreign);
+        $this->assertEquals(403, $other, 'Admin de outro workspace não altera.');
+        [$otherTest] = $this->http('POST', $hook, ['action' => 'test_bring_postback'], $foreign);
+        $this->assertEquals(403, $otherTest);
+        foreach (['https://127.0.0.1/w', 'https://localhost/w', 'https://10.1.2.3/w', 'https://192.168.0.10/w', 'http://bring.exemplo.com/w'] as $bad) {
+            [$st] = $save($bad, $admin);
+            $this->assertEquals(422, $st, 'Destino Bring recusado: ' . $bad);
+        }
+        try {
+            [$ok, , $raw] = $save('https://bring.exemplo.com/webhooks/providers/upscale/1', $admin);
+            $this->assertEquals(200, $ok);
+            $this->assertFalse(str_contains($raw, $secret));
+            [, $info, $rawGet] = $this->http('GET', $hook, null, $admin);
+            $this->assertTrue($info['bring_postback_has_secret']);
+            $this->assertFalse(str_contains($rawGet, $secret), 'A chave nunca volta no GET.');
+
+            // Endereço que passou a apontar para a rede interna: o teste do painel não envia.
+            self::$pdo->prepare('UPDATE workspaces SET bring_postback_url = ? WHERE id = ?')->execute(['https://127.0.0.1/w', $wsId]);
+            [$testSt, $testData] = $this->http('POST', $hook, ['action' => 'test_bring_postback'], $admin);
+            $this->assertEquals(422, $testSt);
+            $this->assertStringContains('não é público', $testData['message']);
+        } finally {
+            self::$pdo->prepare('UPDATE workspaces SET bring_postback_url = NULL, bring_postback_secret_sealed = NULL, bring_postback_enabled = 0 WHERE id = ?')->execute([$wsId]);
+        }
+    }
+
     public function testLoginPausesAnAccountAfterTooManyWrongPasswords(): void
     {
         $email = 'forca.' . bin2hex(random_bytes(3)) . '@example.test';
