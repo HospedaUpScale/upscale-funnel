@@ -185,7 +185,7 @@ v2.ready(function (me) {
       (c.domain ? '<a href="https://' + esc(c.domain) + '" target="_blank" rel="noopener">' + esc(c.domain) + '</a>' : '<span>' + esc(c.type_label) + '</span>') +
       '<span>Gestor ' + mgr + '</span><span>Estágio ' + stage + '</span><span>Cliente desde <b>' + since(c.since) + '</b></span></div></div>' +
       '<div class="actions"><span class="cf-score" title="Saúde de 0 a 100"><span class="st ' + c.health.level + '">' + esc(c.health.label) + '</span><span class="num">' + c.health.score + '</span></span>' +
-      '<button class="btn" type="button" id="cf-task">Nova tarefa</button><a class="btn pri" href="/hub/v2/funil.html?ws=' + c.id + '">Abrir workspace</a></div></div>';
+      '<a class="btn" href="/hub/v2/implantar.html?ws=' + c.id + '">Implantação</a><button class="btn" type="button" id="cf-task">Nova tarefa</button><a class="btn pri" href="/hub/v2/funil.html?ws=' + c.id + '">Abrir workspace</a></div></div>';
     document.getElementById('cf-task').onclick = newTask;
     var ms = document.getElementById('cf-mgr');
     if (ms) ms.onchange = async function () { try { var r = await post({ action: 'manager', manager_user_id: ms.value ? +ms.value : null }); v2.toast(r.message); load(); } catch (e) { v2.toast(e.message); } };

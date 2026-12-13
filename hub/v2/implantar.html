@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Implantar cliente · upScale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=Urbanist:wght@600;700&display=swap">
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  #page [hidden] { display: none !important; }
+  .im-form { padding: 20px; display: grid; gap: 16px; }
+  .im-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .im-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+  .im-hint { font-size: 12.5px; color: var(--ink-3); margin: 4px 0 0; }
+  .im-hint b { color: var(--ink-1, inherit); font-family: var(--mono, monospace); font-weight: 600; }
+  .im-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 0 20px 20px; }
+  .im-prog { display: flex; align-items: center; gap: 14px; padding: 18px 20px; }
+  .im-prog .bar { flex: 1; height: 8px; border-radius: 99px; background: var(--surf-2); overflow: hidden; }
+  .im-prog .bar i { display: block; height: 100%; background: var(--pos-dot); border-radius: 99px; transition: width .4s; }
+  .im-prog b { font-size: 14px; white-space: nowrap; }
+  .im-step { display: flex; gap: 14px; align-items: flex-start; padding: 14px 20px; border-top: 1px solid var(--line-2); }
+  .im-step .ck { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surf-2); color: var(--ink-3); }
+  .im-step.ok .ck { background: var(--pos-soft); color: var(--pos); }
+  .im-step .main { flex: 1; min-width: 0; }
+  .im-step .ttl { font-weight: 600; font-size: 14px; }
+  .im-step .det { font-size: 13px; color: var(--ink-2); margin-top: 2px; overflow-wrap: anywhere; }
+  .im-step .who { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; margin-top: 3px; }
+  .im-msg { margin: 0 20px; padding: 14px 16px; border-radius: 12px; background: var(--surf-2); font: 13px/1.6 var(--mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto; }
+  .im-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px 20px; }
+  .im-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line-2); border-top: 1px solid var(--line-2); }
+  .im-facts div { background: var(--surf, #fff); padding: 12px 20px; }
+  .im-facts small { display: block; font-size: 11.5px; color: var(--ink-3); }
+  .im-facts b { font-size: 14px; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    .im-two, .im-three { grid-template-columns: 1fr; }
+    .im-facts { grid-template-columns: 1fr 1fr; }
+    .im-step { padding: 14px 16px; } .im-msg { margin: 0 16px; } .im-actions { padding: 14px 16px 18px; }
+    .im-actions .btn { flex: 1; justify-content: center; } .im-msg { max-height: none; } .im-step .who { display: none; }
+  }
+</style>
+</head>
+<body data-page="clientes" data-crumb="Clientes" data-title="Implantar cliente">
+<main class="v2-main" id="page">
+  <div class="page-head">
+    <div><h1 id="h1">Implantar cliente</h1><p id="sub">Cadastra o cliente com tudo pronto e gera a mensagem para a plataforma da rifa fazer o apontamento e a integração.</p></div>
+    <div class="actions" id="head-actions"></div>
+  </div>
+
+  <section class="card" id="form-card" hidden>
+    <form class="im-form" id="f" novalidate>
+      <div class="im-two">
+        <label class="field">Nome do cliente<input name="name" placeholder="Ex.: Betinho do Grau" required></label>
+        <label class="field">Plataforma da rifa<select name="platform" id="f-platform"></select></label>
+      </div>
+      <div>
+        <label class="field">Site da rifa do cliente<input name="site" id="f-site" placeholder="betinhodograu.com.br" autocomplete="off"></label>
+        <p class="im-hint" id="f-sub-hint">As ofertas vão sair em <b id="f-offer">oferta.seusite.com.br</b>. <a href="#" id="f-edit-sub">Trocar</a></p>
+        <label class="field" id="f-offer-wrap" hidden style="margin-top:10px">Subdomínio das ofertas<input name="offer_domain" id="f-offer-input" placeholder="oferta.betinhodograu.com.br"></label>
+      </div>
+      <div class="im-three">
+        <label class="field">Comissão upScale (%)<input name="commission_pct" type="number" min="1" max="100" step="0.5" value="25"></label>
+        <label class="field">Como recebe<select name="collection_method"><option value="split">Split no gateway (a cada Pix)</option><option value="invoice">Fatura para o cliente</option></select></label>
+        <label class="field">Fechamento<select name="billing_cycle"><option value="daily">Diário</option><option value="weekly">Semanal</option><option value="end_of_action">Fim da ação</option></select></label>
+      </div>
+      <div class="im-three">
+        <label class="field">Parceiro<select name="partner_id" id="f-partner"><option value="">Nenhum</option></select></label>
+        <label class="field">Contato no cliente<input name="contact_name" placeholder="Nome"></label>
+        <label class="field">WhatsApp do contato<input name="contact_whatsapp" type="tel" placeholder="(62) 99999-9999"></label>
+      </div>
+    </form>
+    <div class="im-foot"><a class="btn" href="/hub/v2/clientes.html">Cancelar</a><button class="btn pri" type="button" id="f-go">Criar e gerar kit</button></div>
+  </section>
+
+  <div id="kit" hidden>
+    <section class="card">
+      <div class="im-prog"><div class="bar"><i id="k-bar" style="width:0"></i></div><b id="k-count"></b><button class="btn sm" type="button" id="k-check">Conferir agora</button></div>
+      <div class="im-facts" id="k-facts"></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Mensagem para a plataforma</h2></div>
+      <p class="im-hint" style="padding:0 20px 10px;margin:0">Copie e mande no WhatsApp de quem cuida do site do cliente. Ela tem o apontamento do domínio e o que configurar na integração.</p>
+      <div class="im-msg" id="k-msg"></div>
+      <div class="im-actions">
+        <button class="btn pri" type="button" id="k-copy">Copiar mensagem</button>
+        <a class="btn" id="k-wa" target="_blank" rel="noopener">Abrir no WhatsApp</a>
+        <button class="btn" type="button" id="k-token">Gerar token novo</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Etapas</h2><a class="btn sm" id="k-ficha">Abrir ficha do cliente</a></div>
+      <div id="k-steps"></div>
+    </section>
+  </div>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(async (me) => {
+  const API = '/api/admin/v2/implantacao.php';
+  const $ = (s) => document.querySelector(s);
+  const esc = v2.esc;
+  const qs = new URLSearchParams(location.search);
+  let ws = +qs.get('ws') || 0, kit = null, timer = null;
+
+  if (me.role !== 'super_admin') { $('#sub').textContent = 'Só o master implanta clientes.'; return; }
+
+  function host(v) {
+    v = String(v || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].replace(/\.$/, '');
+    return v.replace(/^www\./, '');
+  }
+  function offerOf(site) { const h = host(site); return h ? (h.indexOf('oferta.') === 0 ? h : 'oferta.' + h) : ''; }
+
+  async function form() {
+    $('#form-card').hidden = false;
+    try {
+      const o = await v2.api(API + '?options=1');
+      $('#f-platform').innerHTML = o.platforms.map(p => '<option value="' + p.id + '">' + esc(p.label) + '</option>').join('');
+      $('#f-partner').innerHTML = '<option value="">Nenhum</option>' + o.partners.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('');
+      const sort = o.partners.find(p => /sorteamos/i.test(p.name));
+      const sync = () => { if (sort && $('#f-platform').value === 'sorteamos') $('#f-partner').value = String(sort.id); };
+      $('#f-platform').onchange = sync; sync();
+    } catch (e) { v2.toast(e.message); }
+    const upd = () => { $('#f-offer').textContent = offerOf($('#f-site').value) || 'oferta.seusite.com.br'; };
+    $('#f-site').oninput = upd;
+    $('#f-edit-sub').onclick = (e) => { e.preventDefault(); $('#f-offer-wrap').hidden = false; $('#f-offer-input').value = offerOf($('#f-site').value); $('#f-offer-input').focus(); };
+    $('#f-go').onclick = create;
+  }
+
+  async function create() {
+    const f = $('#f'), b = $('#f-go');
+    const body = Object.fromEntries(new FormData(f).entries());
+    body.action = 'create';
+    if (!body.name.trim()) return v2.toast('Informe o nome do cliente.');
+    if (!body.offer_domain && !host(body.site)) return v2.toast('Informe o site da rifa do cliente.');
+    b.disabled = true; b.textContent = 'Criando…';
+    try {
+      const d = await v2.api(API, { method: 'POST', body });
+      ws = d.workspace_id; history.replaceState(null, '', '?ws=' + ws);
+      $('#form-card').hidden = true; show(d.kit); v2.toast('Cliente criado. Mande a mensagem para a plataforma.');
+      check();
+    } catch (e) { v2.toast(e.message); b.disabled = false; b.textContent = 'Criar e gerar kit'; }
+  }
+
+  function show(k) {
+    kit = k; $('#kit').hidden = false;
+    $('#h1').textContent = 'Implantação · ' + k.name;
+    $('#sub').textContent = k.platform_label + ' · ofertas em ' + k.offer_domain;
+    $('#k-bar').style.width = Math.round(100 * k.done / k.total) + '%';
+    $('#k-count').textContent = k.done + ' de ' + k.total + ' etapas';
+    const pl = k.plan || {};
+    $('#k-facts').innerHTML = [
+      ['Comissão', (pl.pct || 0).toLocaleString('pt-BR') + '% · ' + (pl.collection_method === 'split' ? 'split' : 'fatura')],
+      ['Parceiro', k.partner ? k.partner.name + (k.partner.pct ? ' · ' + (+k.partner.pct).toLocaleString('pt-BR') + '%' : '') : 'Nenhum'],
+      ['ID da campanha', k.campaign_id ? '#' + k.campaign_id : '—'],
+      ['Subdomínio', k.offer_domain],
+    ].map(([a, b]) => '<div><small>' + a + '</small><b>' + esc(b) + '</b></div>').join('');
+    $('#k-msg').textContent = k.message;
+    $('#k-wa').href = 'https://wa.me/?text=' + encodeURIComponent(k.message);
+    $('#k-token').textContent = k.token_available ? 'Gerar token novo' : 'Gerar token';
+    $('#k-ficha').href = '/hub/v2/cliente.html?id=' + k.workspace_id;
+    $('#k-steps').innerHTML = k.steps.map((s, i) =>
+      '<div class="im-step' + (s.ok ? ' ok' : '') + '"><span class="ck">' + (s.ok ? '✓' : i + 1) + '</span><div class="main"><div class="ttl">' + esc(s.title) + '</div><div class="det">' + esc(s.detail) + '</div></div><span class="who">' + esc(s.who) + '</span></div>').join('');
+  }
+
+  async function check() {
+    const b = $('#k-check'); b.disabled = true; b.textContent = 'Conferindo…';
+    try { show((await v2.api(API + '?id=' + ws)).kit); } catch (e) { v2.toast(e.message); }
+    b.disabled = false; b.textContent = 'Conferir agora';
+    clearTimeout(timer); if (kit && kit.done < kit.total) timer = setTimeout(check, 60000);
+  }
+
+  $('#k-check').onclick = check;
+  $('#k-copy').onclick = async () => { try { await navigator.clipboard.writeText(kit.message); v2.toast('Mensagem copiada.'); } catch (e) { v2.toast('Selecione e copie a mensagem.'); } };
+  $('#k-token').onclick = async () => {
+    if (kit.token_available && !confirm('Gerar um token novo? O token atual para de funcionar e a plataforma vai precisar do novo.')) return;
+    try { const d = await v2.api(API, { method: 'POST', body: { action: 'rotate_token', workspace_id: ws } }); show(d.kit); v2.toast(d.message); } catch (e) { v2.toast(e.message); }
+  };
+
+  if (ws) { $('#kit').hidden = false; check(); } else form();
+});
+</script>
+</body>
+</html>
