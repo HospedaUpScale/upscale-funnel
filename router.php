@@ -6,6 +6,11 @@
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $file = __DIR__ . $uri;
 
+if ($uri === '/hub/v2/login.html' || preg_match('#^/(admin|entrar)(/|$)#', $uri)) {
+    require __DIR__ . '/gate.php';
+    return;
+}
+
 if ($uri === '/') {
     require __DIR__ . '/funnel.php';
     return;

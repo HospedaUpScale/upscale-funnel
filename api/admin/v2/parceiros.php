@@ -112,7 +112,7 @@ try {
     switch ($action) {
         case 'signup_link':
             $t = Signups::token($pdo, $pid, !empty($in['renew']));
-            JsonResponse::send(['status' => 'success', 'link' => Signups::link($t)]);
+            JsonResponse::send(['status' => 'success', 'link' => Signups::link($t), 'login_link' => Signups::loginLink($t)]);
         case 'signup_accept':
             $r = Signups::accept($pdo, $pid, (int)($in['signup_id'] ?? 0), $userId);
             JsonResponse::send(['status' => 'success'] + $r);

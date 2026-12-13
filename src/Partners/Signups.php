@@ -18,6 +18,12 @@ final class Signups
         return '/hub/v2/cadastro-parceiro.html?t=' . $token;
     }
 
+    /** Link de entrada do parceiro (abre o login, que fica escondido para os outros). */
+    public static function loginLink(string $token): string
+    {
+        return '/entrar/' . $token;
+    }
+
     /** Devolve o token do link do parceiro, criando um na primeira vez (ou um novo com $renew). */
     public static function token(PDO $pdo, int $partnerId, bool $renew = false): string
     {
