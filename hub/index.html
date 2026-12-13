@@ -3290,6 +3290,26 @@
             </div>
           </div>
 
+          <!-- Bring Marketing: segundo destino do aviso de cotas pagas (receita de upsell no painel Bring) -->
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header-clean">
+              <h3 class="card-title-clean">Bring Marketing · opcional</h3>
+              <span class="badge badge-neutral" id="bring-postback-badge" style="font-size:11px;">Desligado</span>
+            </div>
+            <p class="card-subtitle-clean" style="margin-bottom:12px;">Manda o mesmo aviso de cotas pagas para o painel do Bring Marketing, para a receita de upsell, downsell e live aparecer lá ligada à venda da rifa. Copie a URL do webhook e a chave no painel Bring (cliente → Integrações → upScale) e cole aqui. Salve antes de testar. Pix de teste não é enviado ao Bring.</p>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <input type="url" class="form-input" id="bring-postback-url" placeholder="https://api-do-bring/webhooks/providers/upscale/..." style="font-family:var(--font-mono);">
+              <input type="password" class="form-input" id="bring-postback-secret" placeholder="Chave gerada no painel Bring" autocomplete="new-password" style="font-family:var(--font-mono);">
+              <span id="bring-postback-secret-info" style="font-size:12px; color:var(--text-muted);"></span>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <label style="display:flex; gap:8px; align-items:center; font-size:13px; cursor:pointer;"><input type="checkbox" id="bring-postback-enabled" style="accent-color:var(--primary);"> Enviar ao Bring</label>
+                <span style="flex:1;"></span>
+                <button type="button" class="btn-secondary" id="bring-postback-test" onclick="testarBringPostback()">Testar envio</button>
+                <button type="button" class="btn-primary" onclick="salvarBringPostback()">Salvar</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Pix de teste: simular o pagamento na própria oferta -->
           <div class="card" style="margin-bottom:16px;">
             <div class="card-header-clean">
@@ -7021,6 +7041,7 @@
       var sb = document.getElementById('postback-sign-badge');
       if (sb) { sb.textContent = data.postback_signed ? 'Assinado (POSTBACK_SECRET)' : 'Retorno automático pela venda'; sb.className = 'badge ' + (data.postback_signed ? 'badge-success' : 'badge-neutral'); }
       mostrarPixTeste(data.pix_test_until || null, data.pix_test_auto || 0);
+      mostrarBringPostback(data);
       box.innerHTML = (data.endpoints || []).map(function(ep) {
         var queryUrl = ep.auth_query || '';
         var copyQuery = queryUrl ? `<button type="button" class="btn-secondary" style="font-size:12px; padding:6px 10px;" onclick="copiarUrlComToken('${queryUrl.replace(/'/g, "\\'")}')">Copiar URL com ?token=</button>` : '';
@@ -7058,6 +7079,59 @@
     })
     .then(function(d) { showToast(d.message || (d.status === 'success' ? 'Salvo.' : 'Não foi possível salvar.'), d.status === 'success' ? 'success' : 'error'); })
     .catch(function(e) { showToast('Erro: ' + e.message, 'error'); });
+  }
+
+  // Bring Marketing: a chave nunca volta do servidor; o campo vazio mantém a chave salva.
+  function mostrarBringPostback(d) {
+    var url = document.getElementById('bring-postback-url');
+    if (!url) return;
+    url.value = d.bring_postback_url || '';
+    document.getElementById('bring-postback-secret').value = '';
+    document.getElementById('bring-postback-enabled').checked = !!d.bring_postback_enabled;
+    document.getElementById('bring-postback-secret-info').textContent = d.bring_postback_has_secret
+      ? 'Chave salva. Deixe o campo vazio para manter a atual.'
+      : 'Nenhuma chave salva.';
+    var badge = document.getElementById('bring-postback-badge');
+    badge.textContent = d.bring_postback_enabled ? 'Ligado' : 'Desligado';
+    badge.className = 'badge ' + (d.bring_postback_enabled ? 'badge-success' : 'badge-neutral');
+  }
+
+  function salvarBringPostback() {
+    // Sem os dados deste workspace carregados, o campo pode estar vazio e apagaria o endereço salvo.
+    if (webhooksCarregadosWs !== (currentWsId || 1)) {
+      carregarWebhooks();
+      showToast('Carregando os dados deste workspace. Confira os campos e clique em Salvar de novo.', 'error');
+      return;
+    }
+    apiFetch('../api/admin/webhook-info.php?workspace_id=' + (currentWsId || 1), {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'save_bring_postback',
+        bring_postback_url: (document.getElementById('bring-postback-url').value || '').trim(),
+        bring_postback_secret: (document.getElementById('bring-postback-secret').value || '').trim(),
+        bring_postback_enabled: document.getElementById('bring-postback-enabled').checked,
+        workspace_id: currentWsId || 1
+      })
+    })
+    .then(function(d) {
+      showToast(d.message || (d.status === 'success' ? 'Salvo.' : 'Não foi possível salvar.'), d.status === 'success' ? 'success' : 'error');
+      if (d.status === 'success') mostrarBringPostback(d);
+    })
+    .catch(function(e) { showToast('Erro: ' + e.message, 'error'); });
+  }
+
+  function testarBringPostback() {
+    var btn = document.getElementById('bring-postback-test');
+    btn.disabled = true;
+    apiFetch('../api/admin/webhook-info.php?workspace_id=' + (currentWsId || 1), {
+      method: 'POST',
+      body: JSON.stringify({ action: 'test_bring_postback', workspace_id: currentWsId || 1 })
+    })
+    .then(function(d) {
+      showToast(d.message || 'Teste concluído.', d.status === 'success' && d.delivered ? 'success' : 'error');
+    })
+    .catch(function(e) { showToast('Erro: ' + e.message, 'error'); })
+    .then(function() { btn.disabled = false; });
   }
 
   // Pix de teste: liga por 24 horas ou desliga. O estado vem do servidor (webhook-info).
