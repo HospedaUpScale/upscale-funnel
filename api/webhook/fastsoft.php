@@ -66,7 +66,7 @@ try {
     $gateway = new FastSoftGateway($creds);
     $r = FastSoftSync::sync($pdo, $config, $gateway, $tx, 'fastsoft_webhook');
 } catch (GatewayException $e) {
-    \App\Errors\Recorder::server($pdo, $wsId, 'pix_error', 'FastSoft: falha ao reconsultar o pagamento — ' . $e->getMessage(), ['transaction_id' => (int)$tx['id']], 'tx:' . $tx['id']);
+    \App\Errors\Recorder::server($pdo, $wsId, 'gateway_query', 'FastSoft: falha ao reconsultar o pagamento — ' . $e->getMessage(), ['transaction_id' => (int)$tx['id']], 'tx:' . $tx['id']);
     // 503 faz a FastSoft tentar de novo mais tarde.
     fastsoft_out(503, ['status' => 'retry', 'message' => 'Não foi possível confirmar agora.']);
 }
