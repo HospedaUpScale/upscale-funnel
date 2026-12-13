@@ -34,7 +34,7 @@ find /var/www/html/storage -type f -exec chmod 664 {} \;
 #   a cada minuto ......... live-tick (roteiro da live)
 #   a cada 2 minutos ...... metrics-run (números do painel), alerts-run (alertas), monitor (Saúde)
 #   1x por dia (07:30 UTC)  errors-cleanup
-#   1x por dia (06:20 UTC)  split-run (fecha como pago o período dos clientes com split; alimenta os parceiros)
+#   1x por dia (03:00 UTC = 00:00 Brasília)  split-run (fecha como pago o período dos clientes com split; alimenta os parceiros)
 # Cobrança (billing-run, billing-reminders) e repasse de parceiros (partners-run) NÃO rodam
 # sozinhos: mandam mensagem/cobrança para clientes e ficam para ligar quando forem decididos.
 # Cada script tem trava própria; o log de cada um guarda só as últimas 2000 linhas.
@@ -55,8 +55,8 @@ find /var/www/html/storage -type f -exec chmod 664 {} \;
         if [ "$(date -u +%H%M)" \> "0729" ] && [ "$(cat $L/.errors-cleanup 2>/dev/null)" != "$TODAY" ]; then
             run errors-cleanup.php && echo "$TODAY" > $L/.errors-cleanup
         fi
-        # Fechamento dos clientes com split (03:20 em Brasília): só registra como pago, não cobra ninguém.
-        if [ "$(date -u +%H%M)" \> "0619" ] && [ "$(cat $L/.split-run 2>/dev/null)" != "$TODAY" ]; then
+        # Fechamento dos clientes com split à meia-noite de Brasília (03:00 UTC): fecha o dia que acabou; só registra como pago.
+        if [ "$(date -u +%H%M)" \> "0259" ] && [ "$(cat $L/.split-run 2>/dev/null)" != "$TODAY" ]; then
             run split-run.php && echo "$TODAY" > $L/.split-run
         fi
         i=$((i + 1))

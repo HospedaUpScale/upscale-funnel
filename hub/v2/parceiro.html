@@ -175,7 +175,7 @@ v2.ready(async function (me) {
     var up = lastToday !== null && live.today > lastToday;
     var h = '<div class="pt-live"><span class="dot"></span><span class="lbl"><b>Ao vivo</b> · sua parte hoje</span><span class="lbl">atualizado ' + new Date(live.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '</span>' +
       '<div class="val num' + (up ? ' up' : '') + '">' + brl(live.today) + '</div>' +
-      '<div class="meta">Cresce a cada venda paga nas páginas dos seus clientes. Fica disponível no fechamento do dia (madrugada).' + (live.open > live.today + 0.004 ? ' Em aberto desde o último fechamento: <b class="num">' + brl(live.open) + '</b>.' : '') + '</div></div>';
+      '<div class="meta">Cresce a cada venda paga nas páginas dos seus clientes. Fica disponível à meia-noite, quando o dia fecha.' + (live.open > live.today + 0.004 ? ' Em aberto desde o último fechamento: <b class="num">' + brl(live.open) + '</b>.' : '') + '</div></div>';
     return h + (live.clients || []).map(function (c) {
       return '<div class="pt-live-c"><div>' + esc(c.name) + '<small>' + c.today_sales + (c.today_sales === 1 ? ' venda' : ' vendas') + ' hoje · ' + brl(c.today_client_sales) + ' nas páginas · upScale ' + brl(c.today_upscale) + '</small></div><b class="num">' + brl(c.today_share) + '</b></div>';
     }).join('');
