@@ -147,35 +147,72 @@ final class ClientOnboarding
             return null;
         }
         if (!$r || empty($r['api_token_sealed'])) return null;
-        $t = self::open((string)$r['api_token_sealed']);
-        return ($t !== null && hash_equals((string)$r['api_token_hash'], hash('sha256', $t))) ? $t : null;
+        [$t, $primary] = self::open((string)$r['api_token_sealed']);
+        if ($t === null || !hash_equals((string)$r['api_token_hash'], hash('sha256', $t))) return null;
+        if (!$primary) self::saveToken($pdo, $wsId, $t); // lido com uma chave antiga: passa para a chave atual
+        return $t;
     }
 
-    private static function key(): string
+    /**
+     * Recifra com a chave atual todos os tokens guardados com uma chave antiga (roda a cada start do container).
+     * Preparação para desligar o SUPER_ADMIN_TOKEN (decisão do CTO, 13/12/2026): a chave dos tokens era a
+     * primeira variável preenchida entre APP_KEY, POSTBACK_SECRET, SUPER_ADMIN_TOKEN e DB_PASSWORD; trocar ou
+     * apagar uma delas deixava os tokens ilegíveis. Agora a leitura tenta todas e a gravação usa a primeira.
+     * Ordem segura: 1) definir APP_KEY, 2) reiniciar (recifra tudo), 3) só então tirar o SUPER_ADMIN_TOKEN.
+     * @return array{total:int, current:int, resealed:int, unreadable:int}
+     */
+    public static function resealAll(PDO $pdo): array
     {
-        $E = '\\App\\Support\\Env';
-        $k = '';
-        foreach (['APP_KEY', 'POSTBACK_SECRET', 'SUPER_ADMIN_TOKEN', 'DB_PASSWORD'] as $n) {
-            $k = (string)(class_exists($E) ? $E::get($n, '') : (getenv($n) ?: ''));
-            if ($k !== '') break;
+        $out = ['total' => 0, 'current' => 0, 'resealed' => 0, 'unreadable' => 0];
+        try {
+            $rows = $pdo->query("SELECT id, api_token_sealed, api_token_hash FROM workspaces WHERE api_token_sealed IS NOT NULL AND api_token_sealed <> ''")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\PDOException $e) {
+            return $out;
         }
-        if ($k === '') $k = 'upscale-local';
-        return hash('sha256', 'onboarding-token|' . $k, true);
+        foreach ($rows as $r) {
+            $out['total']++;
+            [$t, $primary] = self::open((string)$r['api_token_sealed']);
+            if ($t === null || !hash_equals((string)$r['api_token_hash'], hash('sha256', $t))) { $out['unreadable']++; continue; }
+            if ($primary) { $out['current']++; continue; }
+            self::saveToken($pdo, (int)$r['id'], $t);
+            $out['resealed']++;
+        }
+        return $out;
+    }
+
+    /** Variáveis que já serviram de chave, na ordem de preferência (a primeira preenchida cifra; todas leem). */
+    private const KEY_SOURCES = ['APP_KEY', 'POSTBACK_SECRET', 'SUPER_ADMIN_TOKEN', 'DB_PASSWORD'];
+
+    /** @return string[] chaves derivadas; [0] é a atual */
+    private static function keys(): array
+    {
+        $E = '\App\Support\Env';
+        $keys = [];
+        foreach (self::KEY_SOURCES as $n) {
+            $k = (string)(class_exists($E) ? $E::get($n, '') : (getenv($n) ?: ''));
+            if ($k !== '') $keys[] = hash('sha256', 'onboarding-token|' . $k, true);
+        }
+        $keys[] = hash('sha256', 'onboarding-token|upscale-local', true);
+        return array_values(array_unique($keys));
     }
 
     private static function seal(string $plain): string
     {
         $iv = random_bytes(12);
-        $ct = openssl_encrypt($plain, 'aes-256-gcm', self::key(), OPENSSL_RAW_DATA, $iv, $tag);
+        $ct = openssl_encrypt($plain, 'aes-256-gcm', self::keys()[0], OPENSSL_RAW_DATA, $iv, $tag);
         return base64_encode($iv . $tag . $ct);
     }
 
-    private static function open(string $sealed): ?string
+    /** @return array{0:?string, 1:bool} texto e se foi lido com a chave atual (AES-GCM recusa chave errada) */
+    private static function open(string $sealed): array
     {
         $b = base64_decode($sealed, true);
-        if ($b === false || strlen($b) < 29) return null;
-        $p = openssl_decrypt(substr($b, 28), 'aes-256-gcm', self::key(), OPENSSL_RAW_DATA, substr($b, 0, 12), substr($b, 12, 16));
-        return $p === false ? null : $p;
+        if ($b === false || strlen($b) < 29) return [null, false];
+        foreach (self::keys() as $i => $key) {
+            $p = openssl_decrypt(substr($b, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($b, 0, 12), substr($b, 12, 16));
+            if ($p !== false) return [$p, $i === 0];
+        }
+        return [null, false];
     }
 
     /** Mensagem pronta para a plataforma da rifa (WhatsApp): só o apontamento do domínio. */
