@@ -12,9 +12,9 @@ use PDO;
  *   de avisar a rifa, o aviso não se perde.
  * - O aviso sai na hora (PaymentSettlement). Se a rifa não confirmar, scripts/postback-run.php
  *   reenvia com espera crescente (1, 2, 4, 8... minutos, até 1 hora entre tentativas).
- * - Depois de MAX_ATTEMPTS sem sucesso, desiste e abre alerta crítico na Central de erros.
- *   O prazo comercial para creditar as cotas ainda não foi definido (questionário do sócio, pergunta 9):
- *   ajuste POSTBACK_MAX_ATTEMPTS no ambiente quando for decidido.
+ * - Regra do CTO (13/12/2026, pergunta 3): alerta na Central de erros já na PRIMEIRA falha; insiste por até
+ *   3 dias desde o pagamento (POSTBACK_GIVE_UP_HOURS, padrão 72) e então desiste com alerta crítico.
+ *   O botão "Reenviar cotas à rifa" (Central de erros) reabre e envia na hora, mesmo depois de desistir.
  * - Todo envio leva Idempotency-Key = "upscale-order-<id>": a mesma chave em todos os reenvios do
  *   mesmo pedido, para a rifa poder ignorar repetições.
  *
@@ -22,16 +22,53 @@ use PDO;
  */
 final class PostbackOutbox
 {
-    public const DEFAULT_MAX_ATTEMPTS = 24;
+    /** Insiste por até 3 dias (cobre fim de semana) desde o pagamento. */
+    public const DEFAULT_GIVE_UP_HOURS = 72;
     /** Primeira espera depois da baixa: dá tempo ao envio imediato antes de o reenvio poder pegar a linha. */
     public const FIRST_DELAY_SECONDS = 120;
     /** Linha presa em "sending" há mais que isso (processo caiu no meio): volta para a fila. */
     public const STALE_LOCK_SECONDS = 600;
 
-    public static function maxAttempts(): int
+    public static function giveUpHours(): int
     {
-        $v = (int)(getenv('POSTBACK_MAX_ATTEMPTS') ?: 0);
-        return $v > 0 ? $v : self::DEFAULT_MAX_ATTEMPTS;
+        $v = (int)(getenv('POSTBACK_GIVE_UP_HOURS') ?: 0);
+        return $v > 0 ? $v : self::DEFAULT_GIVE_UP_HOURS;
+    }
+
+    /**
+     * Reenvio manual (botão "Reenviar cotas à rifa"): volta a linha para a fila, inclusive depois de desistir
+     * ou sem endereço de retorno (que pode ter sido configurado depois). Não mexe em linha já entregue.
+     */
+    public static function reopen(PDO $pdo, int $orderId): bool
+    {
+        $now = self::now();
+        $st = $pdo->prepare("UPDATE postback_outbox SET status = 'pending', locked_at = NULL, next_attempt_at = ?, updated_at = ?
+                              WHERE order_id = ? AND status IN ('pending', 'gave_up', 'no_url')");
+        $st->execute([$now, $now, $orderId]);
+        return $st->rowCount() === 1;
+    }
+
+    /**
+     * Avisos ainda sem confirmação da rifa (pendentes, desistidos ou sem endereço), mais recentes primeiro.
+     * @param int[]|null $workspaceIds null = todos
+     */
+    public static function undelivered(PDO $pdo, ?array $workspaceIds, int $limit = 100): array
+    {
+        $where = "p.status IN ('pending', 'sending', 'gave_up', 'no_url')";
+        $args = [];
+        if ($workspaceIds !== null) {
+            if (!$workspaceIds) return [];
+            $where .= ' AND p.workspace_id IN (' . implode(',', array_fill(0, count($workspaceIds), '?')) . ')';
+            $args = array_map('intval', $workspaceIds);
+        }
+        $st = $pdo->prepare("SELECT p.order_id, p.workspace_id, p.status, p.attempts, p.last_status_code, p.last_error,
+                                    p.next_attempt_at, p.created_at, o.external_order_id, o.total_amount
+                               FROM postback_outbox p JOIN orders o ON o.id = p.order_id
+                              WHERE $where ORDER BY p.created_at DESC LIMIT " . max(1, min(500, $limit)));
+        $st->execute($args);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        $st->closeCursor();
+        return $rows;
     }
 
     public static function idempotencyKey(int $orderId): string
@@ -105,7 +142,8 @@ final class PostbackOutbox
                 ->execute([$attempts, $code, $now, $now, $orderId]);
             return 'delivered';
         }
-        if ($attempts >= self::maxAttempts()) {
+        $age = time() - (int)strtotime((string)$row['created_at'] . ' UTC');
+        if ($age >= self::giveUpHours() * 3600) {
             $pdo->prepare("UPDATE postback_outbox SET status = 'gave_up', attempts = ?, locked_at = NULL, last_status_code = ?, last_error = ?, updated_at = ? WHERE order_id = ?")
                 ->execute([$attempts, $code, $error, $now, $orderId]);
             return 'gave_up';

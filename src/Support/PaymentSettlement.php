@@ -124,11 +124,15 @@ class PaymentSettlement
                 $outbox = PostbackOutbox::record($pdo, $orderId, $result);
             } catch (\PDOException $e) {
             }
+            $httpStatus = is_array($result) ? ($result['status_code'] ?? null) : null;
             if ($outbox === 'gave_up') {
-                \App\Errors\Recorder::server($pdo, $workspaceId, 'raffle_notify', 'A rifa não confirmou o aviso de cotas pagas depois de todas as tentativas: precisa de ação manual', [
-                    'order_id' => $orderId, 'offer_id' => $offer['id'] ?? null,
-                    'http_status' => is_array($result) ? ($result['status_code'] ?? null) : null,
-                    'tentativas' => PostbackOutbox::maxAttempts(),
+                \App\Errors\Recorder::server($pdo, $workspaceId, 'raffle_notify', 'A rifa não confirmou o aviso de cotas pagas depois de ' . PostbackOutbox::giveUpHours() . ' h de tentativas: use "Reenviar cotas à rifa" ou credite na rifa', [
+                    'order_id' => $orderId, 'offer_id' => $offer['id'] ?? null, 'http_status' => $httpStatus,
+                ], 'order:' . $orderId);
+            } elseif ($outbox === 'pending' && (int)(PostbackOutbox::find($pdo, $orderId)['attempts'] ?? 0) === 1) {
+                // Regra do CTO: avisar a equipe já na primeira falha (o sistema segue reenviando sozinho).
+                \App\Errors\Recorder::server($pdo, $workspaceId, 'raffle_notify', 'A rifa não confirmou o aviso de cotas pagas: o sistema vai reenviar por até ' . PostbackOutbox::giveUpHours() . ' h', [
+                    'order_id' => $orderId, 'offer_id' => $offer['id'] ?? null, 'http_status' => $httpStatus,
                 ], 'order:' . $orderId);
             }
         }
@@ -138,6 +142,28 @@ class PaymentSettlement
             'customer' => ['name' => $customer['name'] ?? null, 'phone' => $customer['phone'] ?? null],
             'outbox' => $outbox,
         ];
+    }
+
+    /**
+     * Botão "Reenviar cotas à rifa": reabre o aviso do pedido (mesmo depois de desistir) e envia agora.
+     * @return array{ok:bool, status:string, message:string}
+     */
+    public static function resendNow(PDO $pdo, array $config, int $orderId): array
+    {
+        if (!self::outboxReady($pdo)) return ['ok' => false, 'status' => 'unavailable', 'message' => 'Fila de avisos indisponível.'];
+        $row = PostbackOutbox::find($pdo, $orderId);
+        if (!$row) return ['ok' => false, 'status' => 'missing', 'message' => 'Este pedido não tem aviso de cotas para a rifa.'];
+        if ($row['status'] === 'delivered') return ['ok' => true, 'status' => 'delivered', 'message' => 'A rifa já confirmou as cotas deste pedido.'];
+        if ($row['status'] === 'sending') return ['ok' => false, 'status' => 'sending', 'message' => 'O aviso está sendo enviado agora. Tente de novo em 1 minuto.'];
+        PostbackOutbox::reopen($pdo, $orderId);
+        $d = self::deliver($pdo, $config, $orderId, true);
+        $status = (string)($d['outbox'] ?? 'pending');
+        $msg = [
+            'delivered' => 'A rifa confirmou as cotas.',
+            'no_url'    => 'Nenhum endereço de retorno da rifa configurado para este cliente.',
+            'gave_up'   => 'A rifa recusou de novo. Credite as cotas direto na plataforma da rifa.',
+        ][$status] ?? 'A rifa não confirmou; o sistema segue tentando sozinho.';
+        return ['ok' => $status === 'delivered', 'status' => $status, 'message' => $msg];
     }
 
     /**

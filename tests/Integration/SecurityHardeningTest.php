@@ -486,6 +486,24 @@ class SecurityHardeningTest extends TestCase
         $this->assertTrue($after > $before, 'Quem ainda chama fica registrado na Central de erros.');
     }
 
+    public function testRaffleResendButtonRespectsWorkspaceAccess(): void
+    {
+        // "Reenviar cotas à rifa" (decisão do CTO): só quem enxerga o cliente do pedido.
+        $p = $this->pendingOrder('sec-a');
+        $route = '/api/admin/v2/rifa-avisos.php';
+        $this->assertEquals(401, $this->http('GET', $route)[0], 'Sem login, nada.');
+        $this->assertEquals(401, $this->http('POST', $route, ['order_id' => $p['order']['id']])[0]);
+        [$other] = $this->http('POST', $route, ['order_id' => $p['order']['id']],
+            ['Authorization: Bearer adm_' . self::$ws['sec-b']['api_token'], 'X-Requested-With: upscale-hub']);
+        $this->assertEquals(403, $other, 'Outro cliente não reenvia o aviso de um pedido que não é dele.');
+        [$st, $list] = $this->http('GET', $route . '?workspace_id=' . self::$ws['sec-a']['id'], null, ['Authorization: Bearer ' . self::SUPER_TOKEN]);
+        $this->assertEquals(200, $st);
+        $this->assertTrue(is_array($list['orders'] ?? null) && (int)$list['give_up_hours'] === 72);
+        [$st2, $res] = $this->http('POST', $route, ['order_id' => $p['order']['id']], ['Authorization: Bearer ' . self::SUPER_TOKEN, 'X-Requested-With: upscale-hub']);
+        $this->assertEquals(404, $st2, 'Pedido sem pagamento não tem aviso a reenviar.');
+        $this->assertEquals('missing', $res['result'] ?? null);
+    }
+
     public function testManualConfirmationRequiresPixTestMode(): void
     {
         $wsId = self::$ws['sec-a']['id'];
