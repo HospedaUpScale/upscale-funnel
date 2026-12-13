@@ -333,6 +333,14 @@ class Partners
         $st = $pdo->prepare("SELECT id, status, due_date, amount, period_end FROM billing_invoices WHERE workspace_id = ? AND status <> 'cancelled' ORDER BY period_end DESC, id DESC LIMIT 1");
         $st->execute([$workspaceId]);
         $i = $st->fetch(PDO::FETCH_ASSOC);
+        try {
+            $cm = $pdo->prepare('SELECT collection_method FROM billing_accounts WHERE workspace_id = ?');
+            $cm->execute([$workspaceId]);
+            if ($cm->fetchColumn() === 'split') {
+                // Recebe por split no gateway: a parte da upScale já entra a cada Pix.
+                return ['state' => 'split', 'label' => 'Recebido no Pix', 'invoice_id' => $i ? (int)$i['id'] : null];
+            }
+        } catch (\PDOException $e) {}
         if (!$i) return ['state' => 'none', 'label' => 'Sem fatura', 'invoice_id' => null];
         if ($i['status'] === 'paid') return ['state' => 'paid', 'label' => 'Pagou', 'invoice_id' => (int)$i['id']];
         $late = !empty($i['due_date']) && $i['due_date'] < Ledger::today();
@@ -370,6 +378,45 @@ class Partners
                 'available' => $byStatus['disponivel'] ?? 0.0,
             ];
         }
+        return $out;
+    }
+
+    /**
+     * Ao vivo: o que o parceiro já ganhou no período ainda aberto (desde o último fechamento até agora),
+     * calculado das vendas pagas nas páginas. Vira "disponível" quando o período fecha.
+     * @return array{date:string, updated_at:string, today:float, open:float, clients:array}
+     */
+    public static function live(PDO $pdo, int $partnerId): array
+    {
+        $today = Ledger::today();
+        $st = $pdo->prepare('SELECT pc.workspace_id, pc.share_pct, pc.valid_from, w.name FROM partner_clients pc JOIN workspaces w ON w.id = pc.workspace_id
+            WHERE pc.partner_id = ? AND pc.active = 1 AND pc.valid_from <= ? ORDER BY w.name');
+        $st->execute([$partnerId, $today]);
+        $last = $pdo->prepare("SELECT MAX(period_end) FROM billing_invoices WHERE workspace_id = ? AND status <> 'cancelled'");
+        $out = ['date' => $today, 'updated_at' => gmdate('c'), 'today' => 0.0, 'open' => 0.0, 'clients' => []];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $ws = (int)$r['workspace_id'];
+            $rule = Ledger::ruleFor($pdo, $partnerId, $ws, $today);
+            if (!$rule) continue;
+            $last->execute([$ws]);
+            $closed = (string)($last->fetchColumn() ?: '');
+            $from = max((string)$r['valid_from'], $closed !== '' ? date('Y-m-d', strtotime($closed . ' +1 day')) : (string)$r['valid_from']);
+            if ($from > $today) $from = $today;
+            $share = fn(array $pv) => Ledger::compute($rule['base'] === 'client_gmv' ? (float)$pv['upsell_revenue'] : (float)$pv['amount'], $rule['pct'], (float)$r['share_pct']);
+            $pToday = \App\Billing\Billing::preview($pdo, $ws, $today, $today);
+            $pOpen = $from === $today ? $pToday : \App\Billing\Billing::preview($pdo, $ws, $from, $today);
+            $c = [
+                'workspace_id' => $ws, 'name' => (string)$r['name'], 'open_from' => $from,
+                'today_sales' => (int)$pToday['sales_count'], 'today_client_sales' => round((float)$pToday['upsell_revenue'], 2),
+                'today_upscale' => round((float)$pToday['amount'], 2), 'today_share' => $share($pToday),
+                'open_share' => $share($pOpen),
+            ];
+            $out['today'] += $c['today_share'];
+            $out['open'] += $c['open_share'];
+            $out['clients'][] = $c;
+        }
+        $out['today'] = round($out['today'], 2);
+        $out['open'] = round($out['open'], 2);
         return $out;
     }
 

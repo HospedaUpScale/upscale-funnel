@@ -185,10 +185,10 @@ final class RaffleEvents
             $this->pdo->prepare('UPDATE campaigns SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
             $action = 'updated';
         } else {
-            $this->pdo->prepare('INSERT INTO campaigns (workspace_id, external_platform, external_campaign_id, title, ticket_price, status) VALUES (?, ?, ?, ?, ?, ?)')
-                ->execute([$wsId, $this->provider, $extId, $title ?? ('Ação ' . $extId), $price ?? 0, $status]);
-            $id = (int)$this->pdo->lastInsertId();
-            $action = 'created';
+            // Ação que a equipe não ligou a nenhuma campanha: não cria campanha vazia (o comprador cairia na
+            // oferta de outra ação). Sem campaign_id na resposta, a rifa não mostra o botão da oferta nela.
+            return ['status' => 'ignored', 'event' => $event, 'received_event' => $received, 'raffle_campaign_id' => $extId,
+                'reason' => 'ação ainda não usada no upScale: a equipe liga a campanha pelo painel'];
         }
         // Vendas da ação que chegaram antes da campanha existir passam a contar nela.
         try {

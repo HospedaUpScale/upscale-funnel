@@ -207,6 +207,9 @@ v2.ready(async function (me) {
     view.querySelectorAll('[data-resolve]').forEach(function (b) { b.onclick = function () { resolve(+b.dataset.resolve); }; });
     view.querySelectorAll('[data-sendlink]').forEach(function (b) { b.onclick = function () { sendLink(+b.dataset.sendlink); }; });
     var aa = $('pa-add-access'); if (aa) aa.onclick = addAccess;
+    var sl = $('pa-signup-link'); if (sl) sl.onclick = signupLink;
+    document.querySelectorAll('[data-sgok]').forEach(function (b) { b.onclick = function () { decideSignup(+b.dataset.sgok, true, b); }; });
+    document.querySelectorAll('[data-sgno]').forEach(function (b) { b.onclick = function () { decideSignup(+b.dataset.sgno, false, b); }; });
   }
 
   function clientsHtml() {
@@ -250,10 +253,14 @@ v2.ready(async function (me) {
   }
 
   function accessHtml() {
-    var l = cur.logins || [];
-    return '<section class="card"><div class="card-h"><h2>Acesso ao painel</h2><button class="btn sm more" type="button" id="pa-add-access">Adicionar</button></div>' +
+    var l = cur.logins || [], sg = cur.signups || [];
+    return '<section class="card"><div class="card-h"><h2>Acesso</h2><div style="display:flex;gap:6px"><button class="btn sm" type="button" id="pa-signup-link">Link de cadastro</button><button class="btn sm more" type="button" id="pa-add-access">Adicionar</button></div></div>' +
+      (sg.length ? '<div class="card-b" style="padding-bottom:0"><p class="pa-hint" style="margin:0 0 8px"><b>' + sg.length + (sg.length > 1 ? ' pedidos' : ' pedido') + ' de cadastro aguardando</b></p></div><div class="pa-list">' + sg.map(function (u) {
+        return '<div><span class="avatar" style="background:var(--warn-soft,#FFF4D6);color:var(--warn,#9A6700)">' + esc(ini(u.name)) + '</span><div style="min-width:0"><b>' + esc(u.name) + '</b><small>' + esc(u.email) + (u.phone ? ' · ' + esc(u.phone.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')) : '') + ' · ' + v2.date(u.created_at) + '</small></div>' +
+          '<div style="display:flex;gap:6px"><button class="btn sm" type="button" data-sgno="' + u.id + '">Recusar</button><button class="btn sm pri" type="button" data-sgok="' + u.id + '">Aceitar</button></div></div>';
+      }).join('') + '</div>' : '') +
       (l.length ? '<div class="pa-list">' + l.map(function (u) { return '<div><span class="avatar" style="background:var(--chip);color:var(--ink-2)">' + esc(ini(u.name || u.email)) + '</span><div style="min-width:0"><b>' + esc(u.name || u.email) + '</b><small>' + esc(u.email) + '</small></div><button class="btn sm" type="button" data-sendlink="' + u.id + '">Enviar link de senha</button></div>'; }).join('') + '</div>'
-        : '<div class="card-b"><p class="pa-hint">Ninguém acessa o painel deste parceiro ainda. Adicione um e-mail: a pessoa recebe um convite para criar a própria senha.</p></div>') + '</section>';
+        : sg.length ? '' : '<div class="card-b"><p class="pa-hint">Ninguém acessa o painel deste parceiro ainda. Mande o link de cadastro (a pessoa cria a própria senha e você aceita aqui) ou adicione um e-mail.</p></div>') + '</section>';
   }
   function configHtml() {
     var p = cur.partner;
@@ -410,6 +417,30 @@ v2.ready(async function (me) {
         v2.toast(r.message); reload();
       }
     });
+  }
+
+  async function signupLink(renew) {
+    try { var r = await post({ action: 'signup_link', partner_id: cur.partner.id, renew: renew === true ? 1 : 0 }); } catch (e) { return v2.toast(e.message); }
+    var url = location.origin + r.link;
+    var md = v2.modal({
+      title: 'Link de cadastro · ' + cur.partner.name, ok: 'Copiar link',
+      body: '<div class="pa-form"><p class="pa-hint" style="margin-top:0">Mande este link para a pessoa do parceiro. Ela preenche nome, e-mail, WhatsApp e cria a própria senha. O pedido aparece aqui para você aceitar; só depois disso ela consegue entrar.</p>' +
+        '<label class="field">Link<input name="link" readonly value="' + esc(url) + '" onclick="this.select()"></label>' +
+        '<label class="field">Link de entrada (login)<input readonly value="' + esc(location.origin + r.login_link) + '" onclick="this.select()"></label>' +
+        '<p class="pa-hint" style="margin:0">Depois de aceito, ele entra sempre por este link de entrada. A tela de login comum fica escondida.</p>' +
+        '<button class="btn sm" type="button" id="pa-renew" style="align-self:flex-start">Trocar link (o antigo para de funcionar)</button></div>',
+      onOk: function () {
+        try { navigator.clipboard.writeText(url); v2.toast('Link copiado.'); } catch (e) { v2.toast('Copie o link no campo.'); return false; }
+      }
+    });
+    var rb = md.el.querySelector('#pa-renew');
+    if (rb) rb.onclick = function () { if (confirm('Trocar o link? Quem tiver o link antigo não consegue mais se cadastrar.')) { md.close(); signupLink(true); } };
+  }
+
+  async function decideSignup(id, ok, btn) {
+    btn.disabled = true;
+    try { var r = await post({ action: ok ? 'signup_accept' : 'signup_reject', partner_id: cur.partner.id, signup_id: id }); v2.toast(r.message); reload(); }
+    catch (e) { btn.disabled = false; v2.toast(e.message); }
   }
 
   async function sendLink(uid) {

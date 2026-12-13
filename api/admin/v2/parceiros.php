@@ -13,6 +13,8 @@
 // POST {action:'resolve', payout_id, resolution: repay|confirm|cancel, note?, receipt_url?}
 // POST {action:'add_access', partner_id, email, name?}             convite por link de senha (nunca mostra senha)
 // POST {action:'send_access_link', partner_id, user_id}
+// POST {action:'signup_link', partner_id, renew?}                  link para o parceiro se cadastrar
+// POST {action:'signup_accept'|'signup_reject', partner_id, signup_id}
 // POST {action:'sync'}                                             reconcilia o extrato com as faturas
 
 require_once __DIR__ . '/../../bootstrap.php';
@@ -24,6 +26,7 @@ use App\Partners\Audit;
 use App\Partners\Ledger;
 use App\Partners\Partners;
 use App\Partners\Payouts;
+use App\Partners\Signups;
 use App\Repositories\UserRepository;
 use App\Security\RateLimiter;
 
@@ -92,6 +95,7 @@ if ($request->method() === 'GET') {
         'totals' => Ledger::totals($pdo, $id),
         'pending_total' => Payouts::pendingTotal($pdo, $id),
         'logins' => $logins,
+        'signups' => Signups::pending($pdo, $id),
     ] + $labels);
 }
 
@@ -106,6 +110,15 @@ $ws = (int)($in['workspace_id'] ?? 0);
 
 try {
     switch ($action) {
+        case 'signup_link':
+            $t = Signups::token($pdo, $pid, !empty($in['renew']));
+            JsonResponse::send(['status' => 'success', 'link' => Signups::link($t), 'login_link' => Signups::loginLink($t)]);
+        case 'signup_accept':
+            $r = Signups::accept($pdo, $pid, (int)($in['signup_id'] ?? 0), $userId);
+            JsonResponse::send(['status' => 'success'] + $r);
+        case 'signup_reject':
+            Signups::reject($pdo, $pid, (int)($in['signup_id'] ?? 0), $userId);
+            JsonResponse::send(['status' => 'success', 'message' => 'Pedido recusado.']);
         case 'create':
             $p = Partners::create($pdo, $in, $userId);
             $access = null;

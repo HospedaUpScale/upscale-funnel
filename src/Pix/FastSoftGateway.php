@@ -196,18 +196,45 @@ class FastSoftGateway implements PixGatewayInterface
         ];
         $json = $body !== null ? json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
         if ($json !== null) $headers[] = 'Content-Type: application/json';
-        if (is_callable(self::$transport)) return (self::$transport)($method, $url, $headers, $json);
+        // Consultas (GET) tentam de novo em falha de rede, HTTP 0, 429 ou 5xx: a FastSoft às vezes não
+        // responde a uma consulta isolada. A criação da cobrança (POST) não repete, para não gerar dois Pix.
+        $tries = $method === 'GET' ? 3 : 1;
+        $last = null;
+        for ($i = 1; $i <= $tries; $i++) {
+            try {
+                [$code, $resp] = is_callable(self::$transport)
+                    ? (self::$transport)($method, $url, $headers, $json)
+                    : self::curl($method, $url, $headers, $json);
+                if ($i < $tries && ($code === 0 || $code === 429 || $code >= 500)) {
+                    $last = new GatewayException('FastSoft não respondeu (HTTP ' . $code . ').', $code);
+                    usleep($i * 300000);
+                    continue;
+                }
+                return [$code, (string)$resp];
+            } catch (GatewayException $e) {
+                $last = $e;
+                if ($i < $tries) usleep($i * 300000);
+            }
+        }
+        throw $last ?? new GatewayException('FastSoft fora do ar.', 0);
+    }
+
+    /** @return array{0:int,1:string} */
+    private static function curl(string $method, string $url, array $headers, ?string $json): array
+    {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_HTTPHEADER => $headers,
+            // Sem sinais: evita o "timed out after 0 milliseconds" do resolvedor de DNS dentro do PHP-FPM.
+            CURLOPT_NOSIGNAL => true,
         ]);
         if ($json !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $json);
         $resp = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err = curl_error($ch);
         curl_close($ch);
-        if ($resp === false) throw new GatewayException('FastSoft fora do ar: ' . $err, 0);
+        if ($resp === false || ($code === 0 && $err !== '')) throw new GatewayException('FastSoft fora do ar: ' . $err, 0);
         return [$code, (string)$resp];
     }
 }

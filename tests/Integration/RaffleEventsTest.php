@@ -114,13 +114,12 @@ class RaffleEventsTest extends TestCase
         $this->assertEquals($cid, (int)$this->sale('ord_link')[0]['campaign_id'], 'Venda nativa anterior ligada à campanha.');
     }
 
-    public function testSaleOfNewActionCreatesCampaignOnlyWithIdAndTitle(): void
+    public function testSaleOfUnlinkedActionCreatesNothing(): void
     {
-        $this->assertTrue(\App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_sem_nome') === null, 'Sem título não cria.');
-        $id = \App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_nova', '', 'AÇÃO Nº 300', 'sorteamos');
-        $again = \App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_nova', '', 'AÇÃO Nº 300', 'sorteamos');
-        $this->assertTrue($id > 0);
-        $this->assertEquals($id, $again, 'Segunda venda da mesma ação usa a mesma campanha.');
+        $this->assertTrue(\App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_sem_nome') === null);
+        $this->assertTrue(\App\Campaigns\CampaignLink::resolve(self::$pdo, self::$ws, 'acao_nova', '', 'AÇÃO Nº 300', 'sorteamos') === null, 'Ação não ligada: não cria campanha');
+        $n = (int)self::$pdo->query("SELECT COUNT(*) FROM campaigns WHERE external_campaign_id = 'acao_nova'")->fetchColumn();
+        $this->assertEquals(0, $n);
     }
 
     public function testOldEventsAddressStillWorks(): void
@@ -194,26 +193,20 @@ class RaffleEventsTest extends TestCase
         $ev = new RaffleEvents(self::$pdo);
         $r = $ev->handle(self::$ws, ['event' => 'integration.activated', 'data' => []]);
         $this->assertEquals('ok', $r['status']);
-        $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'acao_sync_1', 'title' => 'AÇÃO SYNC', 'price' => '0,49', 'status' => 'active']]);
-        $this->assertEquals('success', $r['status']);
-        $this->assertEquals('created', $r['campaign']);
-        $id = $r['campaign_id'];
-        $row = self::$pdo->query('SELECT * FROM campaigns WHERE id = ' . (int)$id)->fetch();
-        $this->assertEquals('acao_sync_1', $row['external_campaign_id']);
-        $this->assertEquals(0.49, (float)$row['ticket_price']);
-        $r = $ev->handle(self::$ws, ['event' => 'CAMPAIGN_UPDATED', 'data' => ['campaign' => ['id' => 'acao_sync_1', 'name' => 'AÇÃO SYNC (nova)', 'status' => 'finished']]]);
+        // Ação que a equipe não ligou: não cria campanha nem devolve campaign_id
+        $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'acao_sync_1', 'title' => 'PORSCHE', 'price' => '0,49']]);
+        $this->assertEquals('ignored', $r['status']);
+        $this->assertTrue(!isset($r['campaign_id']));
+        $this->assertEquals(0, (int)self::$pdo->query("SELECT COUNT(*) FROM campaigns WHERE external_campaign_id = 'acao_sync_1'")->fetchColumn());
+        // Ação já ligada: atualiza a mesma campanha
+        self::$pdo->prepare("INSERT INTO campaigns (workspace_id, external_campaign_id, title) VALUES (?, 'acao_sync_2', 'Ação ligada')")->execute([self::$ws]);
+        $id = (int)self::$pdo->lastInsertId();
+        $r = $ev->handle(self::$ws, ['event' => 'CAMPAIGN_UPDATED', 'data' => ['campaign' => ['id' => 'acao_sync_2', 'name' => 'Ação ligada (nova)', 'status' => 'finished', 'price' => '0,49']]]);
         $this->assertEquals('updated', $r['campaign']);
-        $this->assertEquals($id, $r['campaign_id'], 'mesma campanha, não duplica');
-        $row = self::$pdo->query('SELECT * FROM campaigns WHERE id = ' . (int)$id)->fetch();
+        $this->assertEquals($id, $r['campaign_id']);
+        $row = self::$pdo->query('SELECT * FROM campaigns WHERE id = ' . $id)->fetch();
         $this->assertEquals('ended', $row['status']);
-        $this->assertEquals('AÇÃO SYNC (nova)', $row['title']);
-        // Venda que chegou antes da campanha passa a contar nela
-        $ev->handle(self::$ws, ['event' => 'order.paid', 'data' => ['id' => 'ord_c1', 'total' => 3, 'product' => ['id' => 'acao_777']]]);
-        $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'acao_777', 'title' => 'Ação 777']]);
-        $this->assertEquals($r['campaign_id'], (int)$this->sale('ord_c1')[0]['campaign_id']);
-        // Campanha que já tem ação não troca de ação
-        $r = $ev->handle(self::$ws, ['event' => 'campaign.create', 'data' => ['id' => 'outra', 'title' => 'AÇÃO Nº 216']]);
-        $this->assertEquals('created', $r['campaign'], 'AÇÃO Nº 216 já está ligada a prod_216: cria outra');
+        $this->assertEquals(0.49, (float)$row['ticket_price']);
     }
 
     public function testCampaignSyncLinksTeamCampaignWithFunnel(): void

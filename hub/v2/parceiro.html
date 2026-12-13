@@ -35,7 +35,17 @@
   .pt-reason { white-space: normal; font-size: 12.5px; color: var(--ink-2); max-width: 300px; }
   .pt-sec[hidden] { display: none; }
   .pt-month { height: 34px; border-radius: 999px; }
-  @media (max-width: 700px) { .pt-bar, .pt-tabs { padding-left: 16px; padding-right: 16px; } .pt-hide-sm { display: none; } .pt-who { border-left: 0; padding-left: 0; } }
+  #pt-live-card { margin-bottom: 16px; }
+  .pt-live { padding: 18px 22px; display: grid; grid-template-columns: auto 1fr auto; gap: 6px 18px; align-items: center; }
+  .pt-live .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pos-dot, #22c55e); box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: ptpulse 1.6s infinite; }
+  @keyframes ptpulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 70% { box-shadow: 0 0 0 10px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+  .pt-live .lbl { font-size: 13px; color: var(--ink-3); } .pt-live .lbl b { color: var(--ink-1, inherit); }
+  .pt-live .val { font-size: 34px; font-weight: 700; grid-column: 1 / -1; letter-spacing: -.02em; transition: color .4s; }
+  .pt-live .val.up { color: var(--pos, #16a34a); }
+  .pt-live .meta { font-size: 12.5px; color: var(--ink-3); grid-column: 1 / -1; }
+  .pt-live-c { display: flex; justify-content: space-between; gap: 12px; padding: 10px 22px; border-top: 1px solid var(--line-2); font-size: 13.5px; }
+  .pt-live-c small { color: var(--ink-3); display: block; font-size: 12px; }
+  @media (max-width: 700px) { .pt-hero { grid-column: 1 / -1; border-right: 0; } .pt-hero .val { font-size: 32px; } .pt-bar, .pt-tabs { padding-left: 16px; padding-right: 16px; } .pt-hide-sm { display: none; } .pt-who { border-left: 0; padding-left: 0; } }
 </style>
 </head>
 <body data-page="parceiro" data-layout="bare" data-title="Painel do parceiro">
@@ -89,7 +99,7 @@ v2.ready(async function (me) {
   var withP = function (u) { return partnerId ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'partner_id=' + partnerId : u; };
   var PAYOUT = { agendado: ['info', 'Agendado'], pago: ['att', 'Pago, falta confirmar'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
   var ENTRY = { previsto: ['', 'Previsto'], disponivel: ['info', 'Disponível'], pago: ['att', 'Pago'], confirmado: ['ok', 'Recebido'], contestado: ['bad', 'Contestado'], cancelado: ['', 'Cancelado'] };
-  var PAY = { paid: ['ok', 'Pagou'], open: ['att', 'Em aberto'], overdue: ['bad', 'Atrasado'], none: ['', 'Sem fatura'] };
+  var PAY = { paid: ['ok', 'Pagou'], open: ['att', 'Em aberto'], overdue: ['bad', 'Atrasado'], none: ['', 'Sem fatura'], split: ['ok', 'Recebido no Pix'] };
   var MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function pctTxt(v) { return v == null ? '—' : v2.pct(v, 2); }
   function tag(map, k) { var m = map[k] || ['', k]; return '<span class="tag ' + m[0] + '">' + esc(m[1]) + '</span>'; }
@@ -145,6 +155,7 @@ v2.ready(async function (me) {
     return paidBanners() +
       '<div class="page-head"><div><h1>Olá, ' + esc(d.partner.name) + '</h1><p>Você ganha ' + pctTxt(d.partner.pct) + ' ' + (d.partner.base === 'client_gmv' ? 'sobre o faturamento dos seus clientes' : 'sobre o que a upScale recebe dos seus clientes') + '.</p></div>' +
       '<div class="actions"><input type="month" class="input pt-month" id="pt-month" value="' + esc(month) + '" aria-label="Mês"></div></div>' +
+      '<section class="card" id="pt-live-card">' + liveHtml() + '</section>' +
       '<section class="card kpis">' +
       '<div class="kpi hero pt-hero"><div class="lbl">Disponível para receber</div><div class="val num">' + brl(s.available) + '</div><div class="sub">próximo repasse ' + v2.date(n.date) + (n.amount > 0 ? ' · ' + brl(n.amount) : '') + '</div></div>' +
       '<div class="kpi"><div class="lbl">Previsto</div><div class="val num">' + brl(s.forecast) + '</div><div class="sub">faturas que o cliente ainda vai pagar</div></div>' +
@@ -154,15 +165,39 @@ v2.ready(async function (me) {
       '<div class="row"><div class="grow">' + clientesCard(false) + '</div><div class="side">' + repassesCard(true) + '</div></div>';
   }
 
+  // Ao vivo: ganho de hoje, atualizado a cada 20 s.
+  var live = null, liveTimer = null, lastToday = null;
+  function liveHtml() {
+    if (!live) return '<div class="pt-live"><span class="dot"></span><span class="lbl"><b>Ao vivo</b> · hoje</span><span></span><div class="val num"><span class="skel" style="display:inline-block;width:160px;height:30px"></span></div></div>';
+    var up = lastToday !== null && live.today > lastToday;
+    var h = '<div class="pt-live"><span class="dot"></span><span class="lbl"><b>Ao vivo</b> · sua parte hoje</span><span class="lbl">atualizado ' + new Date(live.updated_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '</span>' +
+      '<div class="val num' + (up ? ' up' : '') + '">' + brl(live.today) + '</div>' +
+      '<div class="meta">Cresce a cada venda paga nas páginas dos seus clientes. Fica disponível à meia-noite, quando o dia fecha.' + (live.open > live.today + 0.004 ? ' Em aberto desde o último fechamento: <b class="num">' + brl(live.open) + '</b>.' : '') + '</div></div>';
+    return h + (live.clients || []).map(function (c) {
+      return '<div class="pt-live-c"><div>' + esc(c.name) + '<small>' + c.today_sales + (c.today_sales === 1 ? ' venda' : ' vendas') + ' hoje · ' + brl(c.today_client_sales) + ' nas páginas · upScale ' + brl(c.today_upscale) + '</small></div><b class="num">' + brl(c.today_share) + '</b></div>';
+    }).join('');
+  }
+  async function pollLive() {
+    clearTimeout(liveTimer);
+    try {
+      var r = await v2.api(withP(API + '?view=live'));
+      lastToday = live ? live.today : null; live = r.live;
+      var el = document.getElementById('pt-live-card'); if (el) el.innerHTML = liveHtml();
+    } catch (e) {}
+    liveTimer = setTimeout(pollLive, document.hidden ? 60000 : 20000);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pollLive(); });
+  pollLive();
+
   function clientesCard(full) {
     var c = d.clients || [];
     var h = '<section class="card"><div class="card-h"><h2>Seus clientes</h2>' + (full ? '<input type="month" class="input pt-month more" id="pt-month" value="' + esc(month) + '" aria-label="Mês" style="margin-left:auto">' : '<span class="more muted" style="font-weight:500">' + esc(monthLabel(month)) + '</span>') + '</div>';
     if (!c.length) return h + '<div class="empty"><b>Nenhum cliente ligado ainda</b>Quando a upScale ligar um cliente a você, ele aparece aqui com as vendas e a sua parte.</div></section>';
-    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th class="r pt-hide-sm">Vendas do cliente</th><th class="r">Fatura upScale</th><th>Cliente pagou?</th><th class="r">Sua parte</th>' + (full ? '<th class="r pt-hide-sm">%</th><th>Situação</th>' : '') + '</tr></thead><tbody>' +
+    return h + '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th class="r pt-hide-sm">Vendas do cliente</th><th class="r">upScale recebeu</th><th class="pt-hide-sm">Cliente pagou?</th><th class="r">Sua parte</th>' + (full ? '<th class="r pt-hide-sm">%</th><th>Situação</th>' : '') + '</tr></thead><tbody>' +
       c.map(function (x) {
         var sit = x.available > 0 ? '<span class="st info">Disponível</span>' : x.forecast > 0 ? '<span class="st">Previsto</span>' : x.your_share > 0 ? '<span class="st ok">Repassado</span>' : '<span class="muted">—</span>';
-        return '<tr><td><div class="who"><i>' + esc(ini(x.name)) + '</i><div>' + esc(x.name) + (x.invoices ? '<small>' + x.invoices + (x.invoices === 1 ? ' fatura' : ' faturas') + ' no mês</small>' : '') + '</div></div></td>' +
-          '<td class="r num pt-hide-sm">' + brl(x.client_sales) + '</td><td class="r num">' + brl(x.upscale_invoice) + '</td><td>' + st(PAY, x.payment.state) + '</td>' +
+        return '<tr><td><div class="who"><i>' + esc(ini(x.name)) + '</i><div>' + esc(x.name) + (x.invoices ? '<small>' + (x.payment.state === 'split' ? x.invoices + (x.invoices === 1 ? ' dia fechado' : ' dias fechados') + ' no mês' : x.invoices + (x.invoices === 1 ? ' fatura' : ' faturas') + ' no mês') + '</small>' : '') + '</div></div></td>' +
+          '<td class="r num pt-hide-sm">' + brl(x.client_sales) + '</td><td class="r num">' + brl(x.upscale_invoice) + '</td><td class="pt-hide-sm">' + st(PAY, x.payment.state) + '</td>' +
           '<td class="r num"><b>' + brl(x.your_share) + '</b></td>' +
           (full ? '<td class="r num pt-hide-sm">' + pctTxt(x.pct) + (x.share_pct < 100 ? ' <span class="muted">· divisão ' + pctTxt(x.share_pct) + '</span>' : '') + '</td><td>' + sit + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div></section>';

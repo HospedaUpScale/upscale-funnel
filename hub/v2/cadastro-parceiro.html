@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadastro de parceiro · upScale</title>
+<link rel="icon" href="/hub/upscale-blue-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=Urbanist:wght@600;700&display=swap">
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  body { min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(420px, 560px); background: var(--surf); }
+  .lg-art { position: relative; overflow: hidden; background: #030B26; color: #fff; padding: 48px 56px; display: flex; flex-direction: column; }
+  .lg-art::before { content: ''; position: absolute; inset: -20% -10% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(2,41,196,.75), rgba(2,41,196,0) 68%); }
+  .lg-art::after { content: ''; position: absolute; left: -15%; bottom: -35%; width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(159,232,112,.16), rgba(159,232,112,0) 65%); }
+  .lg-art > * { position: relative; z-index: 1; }
+  .lg-art img { height: 28px; align-self: flex-start; }
+  .lg-claim { margin-top: auto; max-width: 520px; }
+  .lg-claim h2 { margin: 0; font-family: var(--f-display); font-size: clamp(30px, 3.2vw, 46px); line-height: 1.08; letter-spacing: -0.025em; font-weight: 700; }
+  .lg-claim h2 em { font-style: normal; color: var(--accent); }
+  .lg-claim p { margin: 16px 0 0; color: #B3BFDC; font-size: 15px; line-height: 1.6; max-width: 440px; }
+  .lg-stats { display: flex; gap: 36px; margin-top: 40px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.12); }
+  .lg-stats b { display: block; font-family: var(--f-num); font-size: 22px; font-weight: 600; }
+  .lg-stats span { font-size: 12.5px; color: #8494BD; }
+  .lg-form { display: flex; flex-direction: column; justify-content: center; padding: 48px clamp(28px, 5vw, 72px); }
+  .lg-form h1 { margin: 0; font-family: var(--f-display); font-size: 30px; letter-spacing: -0.02em; }
+  .lg-form > p { margin: 6px 0 28px; color: var(--ink-3); }
+  .lg-form form { display: flex; flex-direction: column; gap: 16px; }
+  .lg-form .seg { align-self: stretch; display: flex; }
+  .lg-form .seg button { flex: 1; height: 36px; }
+  .lg-form .field input { height: 46px; font-size: 14.5px; }
+  .lg-pass { position: relative; }
+  .lg-pass button { position: absolute; right: 6px; bottom: 7px; height: 32px; padding: 0 10px; border: 0; background: none; color: var(--ink-3); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .lg-err { display: none; padding: 10px 12px; border-radius: var(--r-in); background: var(--neg-soft); color: var(--neg); font-size: 13px; font-weight: 500; }
+  .lg-err.on { display: block; }
+  .lg-ok { background: var(--pos-soft); color: var(--pos); }
+  .lg-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .lg-row label { display: flex; gap: 8px; align-items: center; color: var(--ink-2); }
+  .lg-row a, .lg-link { color: var(--brand-text); font-weight: 600; cursor: pointer; background: none; border: 0; padding: 0; font-size: 13px; }
+  .lg-form .btn.pri { height: 48px; font-size: 15px; margin-top: 4px; }
+  .lg-foot { margin-top: 32px; font-size: 12px; color: var(--ink-3); }
+  .lg-theme { position: fixed; top: 18px; right: 18px; }
+  @media (max-width: 900px) { body { grid-template-columns: 1fr; } .lg-art { padding: 28px 24px 32px; min-height: 0; } .lg-claim { margin-top: 32px; } .lg-claim h2 { font-size: 28px; } .lg-stats { display: none; } }
+  [hidden] { display: none !important; }
+  .cp-done { text-align: center; padding: 24px 0; }
+  .cp-done b { display:block; font-family: var(--f-display); font-size: 22px; margin-bottom: 8px; }
+</style>
+</head>
+<body data-layout="bare">
+<aside class="lg-art">
+  <img src="/hub/v2/img/logo-upscale-white.svg" alt="upScale">
+  <div class="lg-claim">
+    <h2>Painel do parceiro<br><em>upScale.</em></h2>
+    <p>Acompanhe os clientes que você trouxe, o que cada um rendeu e os seus repasses, tudo em tempo real.</p>
+  </div>
+</aside>
+<main class="lg-form">
+  <button class="icon-btn lg-theme" type="button" id="lg-theme" aria-label="Trocar tema"></button>
+  <div id="cp-box">
+    <h1>Criar acesso</h1>
+    <p id="cp-sub">Carregando…</p>
+    <form id="cp-f" novalidate hidden>
+      <div class="lg-err" id="cp-err" role="alert"></div>
+      <label class="field">Nome completo<input id="cp-n" autocomplete="name" maxlength="120" required></label>
+      <label class="field">E-mail<input id="cp-e" type="email" autocomplete="email" placeholder="voce@empresa.com" required></label>
+      <label class="field">WhatsApp<input id="cp-w" type="tel" inputmode="tel" autocomplete="tel" placeholder="(62) 99999-9999" required></label>
+      <label class="field lg-pass">Crie uma senha<input id="cp-p" type="password" autocomplete="new-password" placeholder="Pelo menos 8 caracteres" required><button type="button" id="lg-eye">Mostrar</button></label>
+      <button class="btn pri" type="submit" id="cp-go">Enviar cadastro</button>
+    </form>
+    <div class="cp-done" id="cp-done" hidden><b>Cadastro enviado</b><p class="pa-hint" id="cp-msg">Assim que a upScale aprovar, você entra com este e-mail e a senha que escolheu.</p><a class="btn" href="/hub/v2/login.html" style="margin-top:12px">Ir para o login</a></div>
+  </div>
+  <div class="lg-foot">upScale · funil de vendas para rifas</div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'upscale_v2_theme', dark = false;
+  try { var sv = localStorage.getItem(KEY); dark = sv ? sv === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) {}
+  function theme() { document.documentElement.classList.toggle('dark', dark); $('lg-theme').innerHTML = dark ? '☀' : '☾'; }
+  theme(); $('lg-theme').onclick = function () { dark = !dark; try { localStorage.setItem(KEY, dark ? 'dark' : 'light'); } catch (e) {} theme(); };
+  function err(msg) { $('cp-err').textContent = msg || ''; $('cp-err').classList.toggle('on', !!msg); }
+  var t = new URLSearchParams(location.search).get('t') || '';
+  var API = '/api/v1/parceiro-cadastro.php';
+  fetch(API + '?t=' + encodeURIComponent(t)).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.status !== 'success') { $('cp-sub').textContent = d.message || 'Link inválido.'; return; }
+    $('cp-sub').textContent = 'Parceiro ' + d.partner.name + '. Preencha seus dados; o acesso é liberado depois que a upScale aprovar.';
+    $('cp-f').hidden = false; $('cp-n').focus();
+  }).catch(function () { $('cp-sub').textContent = 'Sem conexão com o servidor. Tente de novo.'; });
+  $('lg-eye').onclick = function () { var p = $('cp-p'); p.type = p.type === 'password' ? 'text' : 'password'; this.textContent = p.type === 'password' ? 'Mostrar' : 'Ocultar'; };
+  $('cp-f').addEventListener('submit', function (e) {
+    e.preventDefault(); var b = $('cp-go'); err('');
+    if ($('cp-p').value.length < 8) { err('A senha precisa ter pelo menos 8 caracteres.'); return; }
+    b.disabled = true; b.textContent = 'Enviando…';
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, name: $('cp-n').value, email: $('cp-e').value, phone: $('cp-w').value, password: $('cp-p').value }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.status === 'success') { $('cp-f').hidden = true; $('cp-sub').hidden = true; $('cp-done').hidden = false; return; }
+        err(d.message || 'Não foi possível enviar.'); b.disabled = false; b.textContent = 'Enviar cadastro';
+      }).catch(function () { err('Sem conexão com o servidor. Tente de novo.'); b.disabled = false; b.textContent = 'Enviar cadastro'; });
+  });
+})();
+</script>
+</body>
+</html>

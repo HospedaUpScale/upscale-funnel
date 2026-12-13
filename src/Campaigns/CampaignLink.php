@@ -16,8 +16,8 @@ use PDO;
  * Regras (nunca sobrescreve o que a equipe definiu):
  *   - campanha achada e sem ID da rifa (vazio ou o padrão "camp_default") → grava o ID da ação;
  *   - campanha achada e sem título → grava o título;
- *   - campanha não achada, com ID da ação e título → cria a campanha (sem ofertas: a venda segue com a
- *     oferta padrão do cliente até a equipe montar as ofertas dela).
+ *   - campanha não achada → não cria nada (a venda fica sem oferta): só as ações que a equipe ligou no
+ *     painel mostram oferta. Antes criava uma campanha vazia por ação e o comprador caía na oferta de outra ação.
  * Depois de ligar, as vendas nativas da rifa (raffle_sales) dessa ação passam a apontar para a campanha.
  */
 final class CampaignLink
@@ -53,7 +53,7 @@ final class CampaignLink
             if ($title !== '' && trim((string)$campaign['title']) === '') {
                 $pdo->prepare('UPDATE campaigns SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$title, $id]);
             }
-        } elseif ($externalId !== '' && $title !== '') {
+        } elseif (false) {
             try {
                 $pdo->prepare('INSERT INTO campaigns (workspace_id, external_platform, external_campaign_id, title) VALUES (?, ?, ?, ?)')
                     ->execute([$wsId, $platform, $externalId, $title]);

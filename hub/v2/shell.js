@@ -170,7 +170,7 @@
       '<div style="font-size:11.5px;color:var(--side-muted);padding:0 8px;margin-top:-14px">Agência' + (me.client_count ? ' · ' + me.client_count + ' clientes' : '') + '</div>' + nav +
       '<div class="v2-user"><span class="avatar">' + esc(ini) + '</span><div><b>' + esc(name) + '</b><span>' + esc(ROLE_LABEL[role] || role) + '</span>' +
       '<span class="v2-out"><button type="button" data-out="1">Sair</button> · <button type="button" data-out="all" title="Encerra o login em todos os navegadores e aparelhos">Sair de todos</button> · <button type="button" data-out="2fa" title="Verificação em duas etapas">2 etapas</button></span></div></div></aside>' +
-      '<div class="v2-body"><header class="v2-top"><img class="m-logo" src="/hub/v2/img/logo-upscale.svg" alt="upScale"><b class="m-title">' + esc(body.dataset.title || document.title) + '</b><div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
+      '<div class="v2-body"><header class="v2-top"><img class="m-logo" src="/hub/v2/img/logo-upscale.svg" alt="upScale"><b class="m-title">' + esc(body.dataset.title || document.title) + '</b>' + cliSwitch(me) + '<div class="v2-crumb">' + esc(body.dataset.crumb || 'Agência') + ' / <b>' + esc(body.dataset.title || document.title) + '</b></div>' +
       '<button class="v2-search" type="button" id="v2-search">' + svg('search') + 'Buscar cliente, fatura, erro<kbd>Ctrl K</kbd></button>' +
       '<button class="icon-btn" type="button" id="v2-theme"></button></header></div>';
     // Celular: barra de abas embaixo (4 telas principais + Mais) e folha com o menu completo.
@@ -215,6 +215,7 @@
     if (body.dataset.scope === 'workspace') { var band = wsBand(me, page); if (band) wrap.querySelector('.v2-body').appendChild(band); }
     wrap.querySelector('.v2-body').appendChild(main);
     paintThemeBtn();
+    bindCliSwitch(me);
     document.getElementById('v2-theme').addEventListener('click', function () { setTheme(!document.documentElement.classList.contains('dark')); });
     var openSearch = function () { document.dispatchEvent(new CustomEvent('v2:search')); };
     document.getElementById('v2-search').addEventListener('click', openSearch);
@@ -233,6 +234,92 @@
     try { if (id) localStorage.setItem(WS_KEY, id); } catch (e) {}
     return id;
   }
+  /* ── Seletor de clientes no topo (como os workspaces do ClickUp) ───────────
+     Mostra o cliente atual (da URL ou o último aberto); abre uma lista com busca, recentes primeiro,
+     e atalhos para a ficha, o funil, a live e o estúdio de cada cliente. */
+  var RECENT_KEY = 'upscale_v2_recent_clients';
+  var AV_COLORS = ['#0229C4', '#12307F', '#2E7A12', '#A1520A', '#7A2AC4', '#C8262B', '#0E7C86', '#5F6B88'];
+  function avColor(id) { return AV_COLORS[(+id || 0) % AV_COLORS.length]; }
+  function recentIds() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').map(Number).filter(Boolean); } catch (e) { return []; } }
+  function pushRecent(id) { if (!id) return; var r = recentIds().filter(function (x) { return x !== +id; }); r.unshift(+id); try { localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(0, 6))); } catch (e) {} }
+  function currentClientId(m) {
+    var q = new URLSearchParams(location.search);
+    var id = /\/cliente\.html$/.test(location.pathname) ? +q.get('id') : +q.get('ws');
+    if (!id) { try { id = +localStorage.getItem(WS_KEY) || 0; } catch (e) {} }
+    var list = clients(m);
+    return list.some(function (w) { return +w.id === id; }) ? id : 0;
+  }
+  function cliSwitch(m) {
+    var list = clients(m); if (!list.length) return '';
+    var id = currentClientId(m), w = list.filter(function (x) { return +x.id === id; })[0];
+    if (id) pushRecent(id);
+    return '<div class="cs"><button type="button" class="cs-btn" id="cs-btn" aria-haspopup="dialog" aria-expanded="false" title="Trocar de cliente">' +
+      (w ? '<span class="cs-av" style="background:' + avColor(w.id) + '">' + esc(initials(w.name)) + '</span><span class="cs-name">' + esc(w.name) + '</span>'
+         : '<span class="cs-av cs-all">' + svg('users') + '</span><span class="cs-name">Clientes</span>') +
+      '<svg class="cs-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 10 5 5 5-5"/></svg></button></div>';
+  }
+  function bindCliSwitch(m) {
+    var btn = document.getElementById('cs-btn'); if (!btn) return;
+    var list = clients(m).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'pt-BR'); });
+    var cur = currentClientId(m), wrap = btn.parentNode, pop = null;
+    function close() { if (pop) { pop.remove(); pop = null; } btn.setAttribute('aria-expanded', 'false'); document.documentElement.classList.remove('m-lock'); document.removeEventListener('click', outside); document.removeEventListener('keydown', keys); }
+    function outside(e) { if (pop && !pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); }
+    function row(w) {
+      var ok = (w.status || 'active') === 'active';
+      return '<div class="cs-row' + (+w.id === cur ? ' on' : '') + '" data-id="' + w.id + '" tabindex="-1">' +
+        '<a class="cs-main" href="/hub/v2/cliente.html?id=' + w.id + '"><span class="cs-av" style="background:' + avColor(w.id) + '">' + esc(initials(w.name)) + '</span>' +
+        '<span class="cs-txt"><b>' + esc(w.name) + '</b><small><i class="' + (ok ? 'ok' : 'att') + '"></i>' + esc(w.custom_domain || w.slug || (ok ? 'Ativo' : w.status)) + '</small></span></a>' +
+        '<span class="cs-acts"><a href="/hub/v2/funil.html?ws=' + w.id + '" title="Funil de vendas" aria-label="Funil de ' + esc(w.name) + '">' + svg('flow') + '</a>' +
+        '<a href="/hub/v2/live.html?ws=' + w.id + '" title="Live" aria-label="Live de ' + esc(w.name) + '">' + svg('live') + '</a>' +
+        '<a href="/hub/v2/estudio.html?ws=' + w.id + '" title="Estúdio de páginas" aria-label="Estúdio de ' + esc(w.name) + '">' + svg('phone') + '</a></span></div>';
+    }
+    function paint(t) {
+      t = (t || '').toLowerCase().trim();
+      var box = pop.querySelector('.cs-list'), h = '';
+      if (!t) {
+        var rec = recentIds().map(function (id) { return list.filter(function (w) { return +w.id === id; })[0]; }).filter(Boolean).slice(0, 4);
+        if (rec.length) h += '<h6>Recentes</h6>' + rec.map(row).join('');
+        h += '<h6>Todos os clientes · ' + list.length + '</h6>' + list.map(row).join('');
+      } else {
+        var r = list.filter(function (w) { return (w.name + ' ' + (w.custom_domain || '') + ' ' + (w.slug || '')).toLowerCase().indexOf(t) >= 0; });
+        h = r.length ? r.map(row).join('') : '<div class="cs-empty">Nenhum cliente com “' + esc(t) + '”</div>';
+      }
+      box.innerHTML = h;
+    }
+    function keys(e) {
+      if (!pop) return;
+      if (e.key === 'Escape') { close(); btn.focus(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var rows = [].slice.call(pop.querySelectorAll('.cs-row')), i = rows.indexOf(document.activeElement.closest ? document.activeElement.closest('.cs-row') : null);
+        var n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) n.querySelector('.cs-main').focus();
+      }
+      if (e.key === 'Enter' && document.activeElement && document.activeElement.classList.contains('input')) {
+        var first = pop.querySelector('.cs-main'); if (first) location.href = first.getAttribute('href');
+      }
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (pop) { close(); return; }
+      pop = document.createElement('div'); pop.className = 'cs-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Clientes');
+      pop.innerHTML = '<div class="cs-in"><div class="cs-head"><input class="input" type="search" placeholder="Buscar cliente…" aria-label="Buscar cliente"><button type="button" class="icon-btn cs-x" aria-label="Fechar">' + svg('close') + '</button></div>' +
+        '<div class="cs-list"></div><div class="cs-foot"><a href="/hub/v2/clientes.html">' + svg('users') + 'Ver todos os clientes</a>' +
+        (newClient ? '<button type="button" class="btn sm pri" data-new>+ Novo cliente</button>' : '') + '</div></div>';
+      // No celular a lista abre como folha de baixo: fica no <body> (a barra de cima tem desfoque e prenderia o fixed).
+      (window.matchMedia('(max-width: 760px)').matches ? document.body : wrap).appendChild(pop); paint('');
+      btn.setAttribute('aria-expanded', 'true');
+      if (window.matchMedia('(max-width: 760px)').matches) document.documentElement.classList.add('m-lock');
+      var inp = pop.querySelector('input'); inp.addEventListener('input', function () { paint(this.value); });
+      if (!window.matchMedia('(max-width: 760px)').matches) inp.focus();
+      pop.querySelector('.cs-x').onclick = close;
+      pop.addEventListener('click', function (ev) { if (ev.target === pop) close(); var n = ev.target.closest('[data-new]'); if (n) { close(); newClient(); } });
+      setTimeout(function () { document.addEventListener('click', outside); }, 0);
+      document.addEventListener('keydown', keys);
+    });
+    // Atalho: Ctrl/Cmd + J abre o seletor
+    document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') { e.preventDefault(); btn.click(); } });
+  }
+
   /* Faixa do cliente: identidade do workspace + troca de cliente + abas da camada. */
   var WS_TABS = [{ id: 'funil', label: 'Funil de vendas', href: '/hub/v2/funil.html', icon: 'flow' }, { id: 'live', label: 'Live', href: '/hub/v2/live.html', icon: 'live' }, { id: 'estudio', label: 'Estúdio de páginas', href: '/hub/v2/estudio.html', icon: 'phone' }];
   function initials(n) { return String(n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
@@ -370,6 +457,8 @@
 
   /* Cadastro de cliente (substitui o do painel antigo). */
   function newClient() {
+    // Implantação completa em uma tela (cliente, domínio, cobrança, parceiro e mensagem para a rifa).
+    if (!newClient.legacy) { location.href = '/hub/v2/implantar.html'; return null; }
     var m = modal({ title: 'Novo cliente', ok: 'Criar cliente', body:
       '<div style="display:grid;gap:14px">' +
       '<label class="field">Nome do cliente<input name="name" placeholder="Ex.: Garagem do Sonho" required></label>' +
