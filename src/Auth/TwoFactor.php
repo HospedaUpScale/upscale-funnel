@@ -23,6 +23,34 @@ final class TwoFactor
         return $row && !empty($row['totp_enabled_at']) && !empty($row['totp_secret']);
     }
 
+    /**
+     * Regra do CTO (13/12/2026, pergunta 8): verificação em duas etapas obrigatória para o super_admin e a
+     * equipe da agência (Gestor de contas, Operador); opcional para clientes e parceiros.
+     * ADMIN_2FA_REQUIRED=0 desliga a obrigatoriedade (só para emergência; deixe ligado).
+     */
+    public const REQUIRED_ROLES = ['super_admin', 'account_manager', 'operator'];
+
+    public static function required(string $role): bool
+    {
+        $flag = strtolower(trim((string) (getenv('ADMIN_2FA_REQUIRED') === false ? '1' : getenv('ADMIN_2FA_REQUIRED'))));
+        if (in_array($flag, ['0', 'false', 'off', 'nao', 'não'], true)) return false;
+        return in_array($role, self::REQUIRED_ROLES, true);
+    }
+
+    /**
+     * Cadastro durante o login (obrigatório): reaproveita o segredo ainda não confirmado, para quem já leu o QR
+     * e recarregou a página não precisar ler de novo. @return array{secret:string,uri:string}
+     */
+    public function setup(int $userId, string $account): array
+    {
+        $row = $this->row($userId);
+        if ($row && !empty($row['totp_secret']) && empty($row['totp_enabled_at'])) {
+            $secret = self::open((string) $row['totp_secret']);
+            if ($secret !== '') return ['secret' => $secret, 'uri' => Totp::uri($secret, $account)];
+        }
+        return $this->start($userId, $account);
+    }
+
     /** @return array{secret:string,uri:string} */
     public function start(int $userId, string $account): array
     {

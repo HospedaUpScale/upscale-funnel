@@ -191,6 +191,7 @@ v2.ready(async function (me) {
           '<td class="r"><div class="eq-acts">' +
             (team ? '<button class="btn sm" type="button" data-act="clients">Clientes</button>' : '') +
             (self ? '' : '<button class="btn sm" type="button" data-act="role">Mudar papel</button>') +
+            (self || !u.two_factor ? '' : '<button class="btn sm" type="button" data-act="2fa" title="Celular perdido ou trocado: a pessoa cadastra o app de novo no próximo login">Refazer 2 etapas</button>') +
           '</div></td></tr>';
       }).join('');
     }
@@ -297,6 +298,20 @@ v2.ready(async function (me) {
     if (seg) seg.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; seg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); });
   }
 
+  function reset2fa(u) {
+    v2.modal({
+      title: 'Refazer as 2 etapas de ' + u.name,
+      ok: 'Apagar e pedir cadastro novo',
+      body: '<p class="eq-note">Use quando a pessoa perdeu ou trocou o celular. O app cadastrado deixa de valer, a sessão dela é encerrada e, no próximo login, ela lê um QR novo.</p>',
+      onOk: async function () {
+        var d = await v2.api('/api/admin/v2/equipe.php', { method: 'POST', body: { action: 'reset_2fa', user_id: u.id } });
+        v2.toast(d.message || 'Feito.');
+        load();
+        return true;
+      }
+    });
+  }
+
   async function resend(u, btn) {
     btn.disabled = true;
     try { var d = await v2.api('/api/admin/v2/equipe.php', { method: 'POST', body: { action: 'send_link', user_id: u.id } }); v2.toast(d.message || 'Convite reenviado.'); }
@@ -311,6 +326,7 @@ v2.ready(async function (me) {
     if (b.dataset.act === 'role') changeRole(u);
     else if (b.dataset.act === 'clients') assign([u.id]);
     else if (b.dataset.act === 'link') resend(u, b);
+    else if (b.dataset.act === '2fa') reset2fa(u);
   });
   rows.addEventListener('change', function (e) {
     var c = e.target.closest('[data-ck]'); if (!c) return;

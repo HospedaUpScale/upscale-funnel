@@ -6,6 +6,7 @@
 // POST {action:'set_role', user_id, role}                            super_admin | account_manager | operator
 // POST {action:'assign', user_ids[], workspace_ids[], mode}          mode: add | remove | replace
 // POST {action:'send_link', user_id}                                 reenvia o link para definir a senha
+// POST {action:'reset_2fa', user_id}                                 apaga o app autenticador (celular perdido): cadastra de novo no login
 // Nenhuma resposta traz senha.
 
 require_once __DIR__ . '/../../bootstrap.php';
@@ -25,6 +26,20 @@ $roles = array_map(fn($r) => ['id' => $r, 'label' => Access::ROLE_LABELS[$r]], T
 
 if ($request->method() === 'GET') {
     $list = $team->list();
+    // Duas etapas obrigatórias para a equipe: o painel mostra quem já cadastrou o app.
+    $ids = array_map(fn($u) => (int) $u['id'], $list);
+    $on = [];
+    if ($ids) {
+        try {
+            $st = $pdo->prepare('SELECT id FROM users WHERE totp_enabled_at IS NOT NULL AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+            $st->execute($ids);
+            $on = array_flip(array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN)));
+        } catch (\PDOException $e) {
+            // banco sem a migration 0063
+        }
+    }
+    foreach ($list as &$u) $u['two_factor'] = isset($on[(int) $u['id']]);
+    unset($u);
     JsonResponse::send([
         'status' => 'success',
         'me' => (int) ($auth['user_id'] ?? 0),
@@ -97,6 +112,21 @@ try {
                 JsonResponse::error('Não foi possível enviar o e-mail. Confira o envio de e-mails do servidor.', 503);
             }
             JsonResponse::send(['status' => 'success', 'message' => 'Convite reenviado por e-mail.']);
+
+        case 'reset_2fa':
+            // Celular perdido ou trocado: apaga o app cadastrado e derruba as sessões; no próximo login a
+            // pessoa lê um QR novo (as duas etapas continuam obrigatórias para a equipe).
+            $userId = (int) ($input['user_id'] ?? 0);
+            if ($userId > 0 && $userId === $me) {
+                JsonResponse::error('Para refazer o seu, peça a outro super admin.', 400);
+            }
+            if ($team->roleOf($userId) === null) {
+                JsonResponse::error('Pessoa não encontrada na equipe.', 404);
+            }
+            $pdo->prepare('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?')
+                ->execute([$userId]);
+            (new AuthSessionRepository($pdo))->revokeForUser($userId);
+            JsonResponse::send(['status' => 'success', 'message' => 'Verificação em duas etapas apagada. No próximo login a pessoa cadastra o app de novo.']);
 
         default:
             JsonResponse::error('Ação desconhecida.', 400);

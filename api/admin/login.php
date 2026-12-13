@@ -41,6 +41,48 @@ function login_need_otp(): void
     JsonResponse::send(['status' => 'otp_required', 'message' => 'Digite o código de 6 dígitos do app autenticador (ou um código de recuperação).'], 401);
 }
 
+/**
+ * Senha certa, perfil que exige duas etapas e ainda sem o app cadastrado: devolve o QR para ler agora.
+ * O painel mostra o QR, pede o código e reenvia o login com "otp" (que ativa e entra).
+ */
+function login_need_otp_setup(\App\Auth\TwoFactor $tf, int $userId, string $email): void
+{
+    $r = $tf->setup($userId, $email);
+    JsonResponse::send([
+        'status'  => 'otp_setup_required',
+        'message' => 'Para este acesso a verificação em duas etapas é obrigatória. Leia o QR no app autenticador '
+                   . '(Google Authenticator, Authy, 1Password…) e digite o código de 6 dígitos.',
+        'secret'  => $r['secret'],
+        'uri'     => $r['uri'],
+        'qr_svg'  => \App\Pix\QrCode\SvgQrEncoder::encode($r['uri'], 200),
+    ], 401);
+}
+
+/** Códigos de recuperação gerados no cadastro feito durante o login (mostrados uma vez, na resposta de sucesso). */
+function login_recovery_extra(): array
+{
+    return !empty($GLOBALS['loginRecoveryCodes']) ? ['recovery_codes' => $GLOBALS['loginRecoveryCodes']] : [];
+}
+
+/** Master do ambiente (token fixo / ADMIN_PASSWORD): com duas etapas obrigatórias, só entra com ADMIN_TOTP_SECRET. */
+function login_env_master_2fa(string $otp, RateLimiter $limiter, string $key, ?string $accountKey = null): void
+{
+    if (\App\Auth\TwoFactor::envMasterSecret() === '') {
+        if (\App\Auth\TwoFactor::required('super_admin')) {
+            login_fail('O acesso master do ambiente exige a verificação em duas etapas: configure ADMIN_TOTP_SECRET no servidor '
+                . 'ou entre com seu e-mail e senha de super admin.', $limiter, $key);
+        }
+        return;
+    }
+    if ($otp === '') {
+        login_need_otp();
+    }
+    if (!\App\Auth\TwoFactor::checkEnvMaster($otp)) {
+        if ($accountKey) $limiter->hit($accountKey);
+        login_fail('Código de verificação incorreto.', $limiter, $key);
+    }
+}
+
 // Sem bloqueio de acesso: erros seguidos só deixam cada nova resposta de erro um pouco mais lenta
 // (veja login_fail), o que atrapalha quem tenta adivinhar senhas sem trancar quem errou a senha.
 
@@ -94,7 +136,7 @@ function login_master_success(PDO $pdo, int $userId, string $name, string $email
             return $wsList[0] ?? ['id' => 1, 'name' => 'upScale Hub Global', 'slug' => 'global'];
         })(),
         'workspaces' => $wsList,
-    ]);
+    ] + login_recovery_extra());
 }
 
 // 1. Login direto por token administrativo (avançado)
@@ -108,14 +150,7 @@ if ($directToken !== '') {
     // Token master fixo: nunca volta para o navegador. Vira uma sessão master de 12 h (cookie), como o login por senha,
     // e respeita a verificação em duas etapas do master do ambiente (ADMIN_TOTP_SECRET).
     if ($auth['role'] === 'super_admin' && !isset($auth['user_id'])) {
-        if (\App\Auth\TwoFactor::envMasterSecret() !== '') {
-            if ($otp === '') {
-                login_need_otp();
-            }
-            if (!\App\Auth\TwoFactor::checkEnvMaster($otp)) {
-                login_fail('Código de verificação incorreto.', $rateLimiter, $rateKey);
-            }
-        }
+        login_env_master_2fa($otp, $rateLimiter, $rateKey);
         $rateLimiter->clear($rateKey);
         login_master_success($pdo, 0, 'upScale Master', 'token');
     }
@@ -168,15 +203,7 @@ if ($type === '' || $type === 'master') {
         && hash_equals($masterPass, $password);
 
     if ($isMaster) {
-        if (\App\Auth\TwoFactor::envMasterSecret() !== '') {
-            if ($otp === '') {
-                login_need_otp();
-            }
-            if (!\App\Auth\TwoFactor::checkEnvMaster($otp)) {
-                $rateLimiter->hit($accountKey);
-                login_fail('Código de verificação incorreto.', $rateLimiter, $rateKey);
-            }
-        }
+        login_env_master_2fa($otp, $rateLimiter, $rateKey, $accountKey);
         $rateLimiter->clear($rateKey);
         $rateLimiter->clear($accountKey);
         login_master_success($pdo, 0, 'upScale Master', $username);
@@ -196,18 +223,6 @@ if (!$user || empty($user['password_hash']) || !password_verify($password, $user
         : 'Usuário ou senha incorretos. Verifique suas credenciais.', $rateLimiter, $rateKey);
 }
 
-// Verificação em duas etapas (quem ativou no painel): senha certa + código do app ou de recuperação.
-$twoFactor = new \App\Auth\TwoFactor($pdo);
-if ($twoFactor->enabled((int) $user['id'])) {
-    if ($otp === '') {
-        login_need_otp();
-    }
-    if (!$twoFactor->check((int) $user['id'], $otp)) {
-        $rateLimiter->hit($accountKey);
-        login_fail('Código de verificação incorreto.', $rateLimiter, $rateKey);
-    }
-}
-
 $memberships = $users->activeMemberships((int) $user['id']);
 // Equipe da agência (Gestor de contas / Operador): pode não ter vínculo com workspace nenhum.
 $teamRole = \App\Auth\Access::teamRole($pdo, (int) $user['id']);
@@ -225,6 +240,32 @@ foreach ($memberships as $m) {
     if ($m['membership_role'] === 'super_admin' && (($m['workspace_type'] ?? '') === 'super_admin' || !$hasAdminWorkspace)) {
         $hasSuperAdmin = true;
         break;
+    }
+}
+
+// Verificação em duas etapas: quem ativou no painel digita o código do app (ou um de recuperação);
+// super_admin e equipe sem o app cadastrado cadastram aqui mesmo, antes de entrar (obrigatório).
+$twoFactor = new \App\Auth\TwoFactor($pdo);
+$loginRole = $hasSuperAdmin ? 'super_admin' : ($teamRole ?: 'client');
+if ($twoFactor->enabled((int) $user['id'])) {
+    if ($otp === '') {
+        login_need_otp();
+    }
+    if (!$twoFactor->check((int) $user['id'], $otp)) {
+        $rateLimiter->hit($accountKey);
+        login_fail('Código de verificação incorreto.', $rateLimiter, $rateKey);
+    }
+} elseif (\App\Auth\TwoFactor::required($loginRole)) {
+    if ($otp === '') {
+        login_need_otp_setup($twoFactor, (int) $user['id'], (string) $user['email']);
+    }
+    try {
+        $GLOBALS['loginRecoveryCodes'] = $twoFactor->confirm((int) $user['id'], $otp);
+    } catch (\InvalidArgumentException $e) {
+        $rateLimiter->hit($accountKey);
+        login_fail($e->getMessage(), $rateLimiter, $rateKey);
+    } catch (\RuntimeException $e) {
+        login_need_otp_setup($twoFactor, (int) $user['id'], (string) $user['email']);
     }
 }
 
@@ -256,7 +297,7 @@ if ($teamRole) {
         'user'       => ['name' => $user['name'], 'email' => $user['email'], 'role' => $teamRole],
         'workspace'  => $wsList[0] ?? null,
         'workspaces' => $wsList,
-    ]);
+    ] + login_recovery_extra());
 }
 
 // Daqui em diante só vínculos de cliente (o administrativo já saiu acima como master).

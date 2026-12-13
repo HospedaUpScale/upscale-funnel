@@ -103,17 +103,47 @@ class TeamAccessEndpointsTest extends TestCase
         return [$status, json_decode((string) $body, true), (string) $body];
     }
 
+    /** Segredo do app autenticador de cada pessoa da equipe (cadastrado no primeiro login). */
+    private static array $totp = [];
+
+    /**
+     * Login da equipe com duas etapas obrigatórias (decisão do CTO): no primeiro login o servidor devolve o QR
+     * para cadastrar; nos seguintes pede o código. Cada código vale uma vez: tenta o intervalo atual e os vizinhos.
+     */
+    private function teamLogin(string $email): array
+    {
+        $body = ['email' => $email, 'password' => self::PASS];
+        [$s, $d] = $this->http('POST', '/api/admin/login.php', $body);
+        $this->assertEquals(401, $s, 'Equipe não entra só com a senha.');
+        if (!isset(self::$totp[$email])) {
+            $this->assertEquals('otp_setup_required', $d['status'] ?? null, 'Sem o app cadastrado: cadastra no login.');
+            $this->assertStringContains('data:image/svg+xml', (string) ($d['qr_svg'] ?? ''));
+            $this->assertTrue(empty($d['token']), 'Nenhuma sessão antes do código.');
+            self::$totp[$email] = (string) $d['secret'];
+        } else {
+            $this->assertEquals('otp_required', $d['status'] ?? null);
+        }
+        $step = \App\Auth\Totp::step();
+        foreach ([$step, $step + 1, $step - 1] as $st) {
+            [$s, $d] = $this->http('POST', '/api/admin/login.php', $body + ['otp' => \App\Auth\Totp::code(self::$totp[$email], $st)]);
+            if ($s === 200) break;
+        }
+        return [$s, $d];
+    }
+
     private function login(string $email): string
     {
-        [$s, $d] = $this->http('POST', '/api/admin/login.php', ['email' => $email, 'password' => self::PASS]);
+        [$s, $d] = $this->teamLogin($email);
         $this->assertEquals(200, $s, 'login da equipe falhou: ' . json_encode($d));
         return (string) $d['token'];
     }
 
     public function testTeamMemberSeesOnlyAssignedClientsAndOldEndpointsRefuse(): void
     {
-        [$s, $d] = $this->http('POST', '/api/admin/login.php', ['email' => 'gestor.f1@example.com', 'password' => self::PASS]);
+        $first = !isset(self::$totp['gestor.f1@example.com']);
+        [$s, $d] = $this->teamLogin('gestor.f1@example.com');
         $this->assertEquals(200, $s);
+        if ($first) $this->assertEquals(8, count($d['recovery_codes'] ?? []), 'O cadastro no login devolve os códigos de recuperação uma vez.');
         $this->assertEquals('account_manager', $d['role']);
         $this->assertEquals('/hub/v2/index.html', $d['redirect']);
         $token = (string) $d['token'];
@@ -146,6 +176,37 @@ class TeamAccessEndpointsTest extends TestCase
         $this->assertEquals(403, $s);
         [$s] = $this->http('GET', '/api/admin/v2/badges.php');
         $this->assertEquals(401, $s);
+    }
+
+    public function testTwoFactorIsMandatoryForTeamAndSuperAdminAndCanBeReset(): void
+    {
+        // Decisão do CTO: obrigatório para super_admin e equipe; cadastro no próprio login.
+        $email = 'operador.f1@example.com';
+        $token = $this->login($email);
+        $uid = (int) self::$pdo->query("SELECT id FROM users WHERE email = '{$email}'")->fetchColumn();
+        [$s, $d] = $this->http('POST', '/api/admin/two-factor.php', ['action' => 'disable', 'code' => \App\Auth\Totp::code(self::$totp[$email], \App\Auth\Totp::step())], $token);
+        $this->assertEquals(409, $s, 'Equipe não desliga as duas etapas.');
+
+        [$s, $d] = $this->http('GET', '/api/admin/v2/equipe.php', null, self::SUPER_TOKEN);
+        $row = array_values(array_filter($d['team'], fn($u) => $u['email'] === $email))[0] ?? [];
+        $this->assertTrue($row['two_factor'] ?? false, 'A tela de equipe mostra quem já cadastrou.');
+
+        // Celular perdido: o super admin apaga; a sessão cai e o próximo login pede o cadastro de novo.
+        [$s] = $this->http('POST', '/api/admin/v2/equipe.php', ['action' => 'reset_2fa', 'user_id' => $uid], self::SUPER_TOKEN);
+        $this->assertEquals(200, $s);
+        $this->assertEquals(401, $this->http('GET', '/api/admin/auth-status.php', null, $token)[0], 'A sessão antiga cai.');
+        unset(self::$totp[$email]);
+        [$s] = $this->teamLogin($email);
+        $this->assertEquals(200, $s, 'Cadastra o app novo no login.');
+
+        // Super admin cadastrado pelo painel (e-mail e senha) também cadastra no login.
+        self::$pdo->prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)')->execute(['Super Teste', 'super.f1@example.com', password_hash(self::PASS, PASSWORD_DEFAULT)]);
+        $sid = (int) self::$pdo->lastInsertId();
+        self::$pdo->prepare("INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES (900, ?, 'super_admin')")->execute([$sid]);
+        [$s, $d] = $this->teamLogin('super.f1@example.com');
+        $this->assertEquals(200, $s);
+        $this->assertEquals('super_admin', $d['role'] ?? null);
+        $this->assertEquals(8, count($d['recovery_codes'] ?? []));
     }
 
     public function testSuperAdminManagesTeamWithoutEverSeeingPasswords(): void

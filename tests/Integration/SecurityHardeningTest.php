@@ -15,6 +15,8 @@ class SecurityHardeningTest extends TestCase
 {
     private const ADMIN_PASSWORD = 'senha-master-de-teste-123';
     private const SUPER_TOKEN = 'super-token-de-teste-nunca-enviado-ao-navegador';
+    /** Segredo TOTP do master do ambiente (só deste teste). */
+    private const ENV_TOTP = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
     private const POSTBACK_SECRET = 'segredo-postback-teste';
 
     private static ?array $server = null;
@@ -95,10 +97,28 @@ class SecurityHardeningTest extends TestCase
             'SUPER_ADMIN_TOKEN'=> self::SUPER_TOKEN,
             'ADMIN_USER'       => 'admin',
             'ADMIN_PASSWORD'   => self::ADMIN_PASSWORD,
+            'ADMIN_TOTP_SECRET'=> self::ENV_TOTP,
             'POSTBACK_SECRET'  => self::POSTBACK_SECRET,
             'LOG_DIR'          => self::$logDir,
             'PIX_UPSELL_PER_MINUTE' => '1000',
         ]);
+    }
+
+    /**
+     * Login do master do ambiente (token fixo ou ADMIN_PASSWORD): com duas etapas obrigatórias pede o código
+     * do ADMIN_TOTP_SECRET. Cada código vale uma vez: tenta o intervalo atual e os vizinhos.
+     */
+    private function envMasterLogin(array $body, array $headers): array
+    {
+        [$st, $d] = $this->http('POST', '/api/admin/login.php', $body, $headers);
+        $this->assertEquals(401, $st);
+        $this->assertEquals('otp_required', $d['status'] ?? null, 'Master do ambiente sem o código: pede o código.');
+        $step = \App\Auth\Totp::step();
+        foreach ([$step, $step + 1, $step - 1] as $s) {
+            [$st, $d] = $this->http('POST', '/api/admin/login.php', $body + ['otp' => \App\Auth\Totp::code(self::ENV_TOTP, $s)], $headers);
+            if ($st === 200) return [$st, $d];
+        }
+        return [$st, $d];
     }
 
     private function http(string $method, string $path, ?array $json = null, array $headers = []): array
@@ -660,7 +680,7 @@ class SecurityHardeningTest extends TestCase
 
     public function testMasterLoginIssuesExpiringSessionInsteadOfSuperToken(): void
     {
-        [$status, $data] = $this->http('POST', '/api/admin/login.php',
+        [$status, $data] = $this->envMasterLogin(
             ['type' => 'master', 'username' => 'admin', 'password' => self::ADMIN_PASSWORD],
             ['X-Forwarded-For: 10.1.0.' . random_int(1, 250)]);
         $this->assertEquals(200, $status, 'Login master com a senha do ambiente deve funcionar.');
@@ -802,7 +822,7 @@ class SecurityHardeningTest extends TestCase
 
     public function testFixedSuperTokenNeverGoesToTheBrowserAndCanBeLockedToIps(): void
     {
-        [$st, $d] = $this->http('POST', '/api/admin/login.php', ['token' => self::SUPER_TOKEN], ['X-Forwarded-For: 10.9.0.' . random_int(1, 250)]);
+        [$st, $d] = $this->envMasterLogin(['token' => self::SUPER_TOKEN], ['X-Forwarded-For: 10.9.0.' . random_int(1, 250)]);
         $this->assertEquals(200, $st);
         $this->assertTrue(!empty($d['token']) && $d['token'] !== self::SUPER_TOKEN, 'Login com o token fixo vira uma sessão com validade.');
         $this->assertTrue(!empty($d['expires_at']));
