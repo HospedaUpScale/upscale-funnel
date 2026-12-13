@@ -265,7 +265,35 @@ v2.ready(async function (me) {
           : '<div class="empty" style="padding:20px"><b>Sem caminho guardado</b>As visitas com mais de 30 dias são apagadas; a contagem continua.</div>') +
       '</div>' +
       '<details class="er-tech"><summary>Detalhe técnico</summary><pre>' + esc(JSON.stringify(tech, null, 2)) + '</pre></details>';
+    if (g.kind === 'raffle_notify') {
+      // Aviso de cotas que a rifa não confirmou: lista por pedido com o botão "Reenviar cotas à rifa".
+      var sec = document.createElement('div'); sec.className = 'er-sec'; sec.id = 'er-rifa';
+      box.insertBefore(sec, box.querySelector('.er-sec'));
+      loadRaffle(g.workspace_id);
+    }
     if (g.sessions && g.sessions.length) loadTimeline(g.id, g.sessions[0].session);
+  }
+
+  var RIFA = '/api/admin/v2/rifa-avisos.php';
+  async function loadRaffle(wsId) {
+    var sec = $('er-rifa'); if (!sec) return;
+    sec.dataset.ws = wsId || '';
+    sec.innerHTML = '<h3>Pedidos sem confirmação da rifa</h3><span class="skel" style="display:block;height:40px"></span>';
+    try {
+      var d = await v2.api(RIFA + (wsId ? '?workspace_id=' + wsId : ''));
+      sec.innerHTML = '<h3>Pedidos sem confirmação da rifa</h3>' + (!d.orders.length
+        ? '<div class="empty" style="padding:16px"><b>Nenhum pedido pendente</b>A rifa confirmou as cotas de todos os pedidos pagos.</div>'
+        : '<p class="muted" style="margin:0 0 10px;font-size:13px">O sistema reenvia sozinho por até ' + d.give_up_hours + ' h depois do pagamento. O botão envia agora, mesmo depois de o sistema desistir.</p>' +
+          '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Pedido na rifa</th><th>Pago</th><th>Situação</th><th class="r">Tentativas</th><th></th></tr></thead><tbody>' +
+          d.orders.map(function (o) {
+            return '<tr><td>' + esc(o.raffle_order || ('#' + o.order_id)) + '</td><td>' + when(o.paid_at.replace(' ', 'T') + 'Z') + '</td>' +
+              '<td>' + esc(o.status_label) + (o.last_http ? ' <span class="muted" style="font-size:12px">(HTTP ' + o.last_http + ')</span>' : '') + '</td>' +
+              '<td class="r num">' + o.attempts + '</td>' +
+              '<td class="r"><button class="btn sm" type="button" data-resend="' + o.order_id + '"' + (o.status === 'sending' ? ' disabled' : '') + '>Reenviar cotas à rifa</button></td></tr>';
+          }).join('') + '</tbody></table></div>');
+    } catch (e) {
+      sec.innerHTML = '<h3>Pedidos sem confirmação da rifa</h3><div class="muted">Não foi possível carregar: ' + esc(e.message) + '</div>';
+    }
   }
 
   async function loadTimeline(id, session) {
@@ -291,6 +319,16 @@ v2.ready(async function (me) {
     if (t.closest('[data-back]')) { $('er-split').classList.remove('show-detail'); state.id = 0; syncUrl(); document.querySelectorAll('.er-item.on').forEach(function (b) { b.classList.remove('on'); }); return; }
     var p = t.closest('[data-session]');
     if (p) { document.querySelectorAll('#er-people .chip').forEach(function (c) { c.classList.toggle('on', c === p); }); loadTimeline(state.id, p.dataset.session); return; }
+    var rs = t.closest('[data-resend]');
+    if (rs) {
+      rs.disabled = true; rs.textContent = 'Enviando…';
+      try {
+        var r = await v2.api(RIFA, { method: 'POST', body: { order_id: +rs.dataset.resend } });
+        v2.toast(r.message || 'Enviado.');
+      } catch (er) { v2.toast(er.message); }
+      loadRaffle($('er-rifa') ? $('er-rifa').dataset.ws : '');
+      return;
+    }
     var a = t.closest('[data-act]');
     if (a) {
       a.disabled = true;

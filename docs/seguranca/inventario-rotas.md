@@ -2,7 +2,7 @@
 
 Gerado por `php scripts/routes-inventory.php` a partir do código (heurística, sem executar nada). Serve de base para a tarefa 2.2 do plano (um único guard por rota). Regere depois de mudar rotas.
 
-Resumo: 79 rotas · 40 ok · 25 só AdminAuth · 14 públicas · 0 do admin sem autenticação.
+Resumo: 80 rotas · 41 ok · 25 só AdminAuth · 14 públicas · 0 do admin sem autenticação.
 
 Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão** = permissões do `Access` conferidas (papel = compara o papel direto no código) · **Escopo** = limita ao cliente de quem chama · **Local** = sem login quando `APP_ENV=local` · **Escreve** = aceita POST/corpo.
 
@@ -60,6 +60,7 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 | `api/admin/v2/parceiros.php` | login do painel (Access), token admin (AdminAuth) | — | sim | — | sim | ok |
 | `api/admin/v2/ranking.php` | login do painel (Access), token admin (AdminAuth) | — | sim | sim | sim | ok |
 | `api/admin/v2/relatorio.php` | login do painel (Access), token admin (AdminAuth) | — | — | sim | sim | ok |
+| `api/admin/v2/rifa-avisos.php` | login do painel (Access) | — | sim | — | sim | ok |
 | `api/admin/v2/saude.php` | login do painel (Access) | — | sim | — | sim | ok |
 | `api/admin/v2/search.php` | login do painel (Access) | — | — | — | — | ok |
 | `api/admin/v2/visao.php` | login do painel (Access), token admin (AdminAuth) | papel | — | sim | sim | ok |

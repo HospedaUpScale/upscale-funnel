@@ -30,7 +30,7 @@ class PostbackOutboxTest extends TestCase
     {
         self::$sent = [];
         self::$reply = 200;
-        putenv('POSTBACK_MAX_ATTEMPTS');
+        putenv('POSTBACK_GIVE_UP_HOURS');
         RafflePostback::$transport = function (string $url, array $headers, string $body) {
             self::$sent[] = compact('url', 'headers', 'body');
             return [self::$reply, self::$reply < 300 ? '{"ok":true}' : '{"error":"fora do ar"}'];
@@ -55,7 +55,7 @@ class PostbackOutboxTest extends TestCase
     protected function tearDown(): void
     {
         RafflePostback::$transport = null;
-        putenv('POSTBACK_MAX_ATTEMPTS');
+        putenv('POSTBACK_GIVE_UP_HOURS');
     }
 
     private function pending(): array
@@ -125,24 +125,66 @@ class PostbackOutboxTest extends TestCase
         $this->assertTrue((bool)(json_decode((string)$st->fetchColumn(), true)['raffle_notified'] ?? false), 'O card mostra a rifa avisada.');
     }
 
-    public function testGivesUpAfterMaxAttemptsAndOpensAlert(): void
+    private function raffleAlerts(): int
     {
-        putenv('POSTBACK_MAX_ATTEMPTS=2');
+        $st = self::$pdo->prepare("SELECT COALESCE(SUM(occurrences), 0) FROM error_groups WHERE kind = 'raffle_notify' AND workspace_id = ?");
+        $st->execute([self::$wsId]);
+        $n = (int)$st->fetchColumn();
+        $st->closeCursor();
+        return $n;
+    }
+
+    public function testAlertsOnTheFirstFailureAndKeepsTrying(): void
+    {
+        // Regra do CTO: a equipe é avisada já na primeira falha; o sistema segue reenviando sozinho.
+        $r = $this->pending();
+        $id = (int)$r['order']['id'];
+        $before = $this->raffleAlerts();
+        self::$reply = 503;
+        PaymentSettlement::settle(self::$pdo, self::CONFIG, $r['order'], $r['tx'], 'pix_test');
+        $this->assertEquals('pending', PostbackOutbox::find(self::$pdo, $id)['status']);
+        $this->assertEquals($before + 1, $this->raffleAlerts(), 'Primeira falha abre alerta na Central de erros.');
+        $this->makeDue($id);
+        PaymentSettlement::deliverDue(self::$pdo, self::CONFIG);
+        $this->assertEquals('pending', PostbackOutbox::find(self::$pdo, $id)['status'], 'Dentro dos 3 dias continua tentando.');
+        $this->assertEquals($before + 1, $this->raffleAlerts(), 'Não repete o alerta a cada tentativa.');
+    }
+
+    public function testGivesUpAfterThreeDaysAndTheButtonResendsAnyway(): void
+    {
+        $this->assertEquals(72, PostbackOutbox::giveUpHours(), 'Padrão: 3 dias.');
+        $this->assertEquals(3600, PostbackOutbox::backoffSeconds(30), 'No máximo 1 h entre tentativas.');
         $r = $this->pending();
         $id = (int)$r['order']['id'];
         self::$reply = 500;
         PaymentSettlement::settle(self::$pdo, self::CONFIG, $r['order'], $r['tx'], 'pix_test');
+        // Pago há mais de 3 dias e a rifa ainda fora do ar: desiste e abre alerta crítico.
+        self::$pdo->prepare('UPDATE postback_outbox SET created_at = ? WHERE order_id = ?')->execute([gmdate('Y-m-d H:i:s', time() - 73 * 3600), $id]);
+        $before = $this->raffleAlerts();
         $this->makeDue($id);
         $out = PaymentSettlement::deliverDue(self::$pdo, self::CONFIG);
         $this->assertEquals('gave_up', $out[$id] ?? null);
-        $st = self::$pdo->prepare("SELECT COUNT(*) FROM error_groups WHERE kind = 'raffle_notify' AND workspace_id = ?");
-        $st->execute([self::$wsId]);
-        $this->assertTrue((int)$st->fetchColumn() >= 1, 'Desistência abre alerta na Central de erros.');
-        $st->closeCursor();
+        $this->assertTrue($this->raffleAlerts() > $before, 'Desistência abre alerta na Central de erros.');
         $this->makeDue($id);
         self::$sent = [];
         PaymentSettlement::deliverDue(self::$pdo, self::CONFIG);
         $this->assertEquals(0, count(self::$sent), 'Depois de desistir, não reenvia sozinho.');
+
+        // Aparece na lista de pendências e o botão "Reenviar cotas à rifa" envia na hora.
+        $ids = array_map(fn($x) => (int)$x['order_id'], PostbackOutbox::undelivered(self::$pdo, [self::$wsId]));
+        $this->assertTrue(in_array($id, $ids, true), 'O pedido aparece entre os não confirmados.');
+        $this->assertEquals([], PostbackOutbox::undelivered(self::$pdo, []), 'Sem workspaces visíveis, nada.');
+        self::$reply = 200;
+        $res = PaymentSettlement::resendNow(self::$pdo, self::CONFIG, $id);
+        $this->assertTrue($res['ok']);
+        $this->assertEquals('delivered', PostbackOutbox::find(self::$pdo, $id)['status']);
+        $this->assertEquals(1, count(self::$sent), 'Um envio, com a mesma chave de idempotência.');
+        $this->assertEquals('upscale-order-' . $id, $this->header(self::$sent[0], 'Idempotency-Key'));
+        $again = PaymentSettlement::resendNow(self::$pdo, self::CONFIG, $id);
+        $this->assertEquals('delivered', $again['status']);
+        $this->assertEquals(1, count(self::$sent), 'Já confirmado: não envia de novo.');
+        $ids = array_map(fn($x) => (int)$x['order_id'], PostbackOutbox::undelivered(self::$pdo, [self::$wsId]));
+        $this->assertFalse(in_array($id, $ids, true));
     }
 
     public function testNoticeSurvivesACrashBetweenPaymentAndDelivery(): void

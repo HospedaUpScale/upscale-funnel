@@ -467,78 +467,41 @@ class SecurityHardeningTest extends TestCase
         $this->assertEquals(0, (int)self::$pdo->query("SELECT attempts FROM ai_generation_quota WHERE bucket = 'total'")->fetchColumn());
     }
 
-    public function testPaymentWebhookRejectsRequestsWithoutToken(): void
+    public function testGenericPaymentWebhookIsDisabledAndNeverSettles(): void
     {
+        // Decisão do CTO (13/12/2026): /api/webhook.php desativado. Responde 410 e não confirma nada,
+        // nem Pix de teste com token válido; quem ainda chama fica registrado na Central de erros.
         $p = $this->pendingOrder('sec-a');
-        [$status] = $this->http('POST', '/api/webhook.php', ['txid' => $p['tx']['gateway_tx_id'], 'status' => 'paid']);
-        $this->assertEquals(401, $status, 'Webhook sem token deve responder 401.');
-        $this->assertEquals('pending', $this->txStatus($p['tx']['id']), 'Pedido não pode ser pago sem token.');
+        $before = (int)self::$pdo->query("SELECT COUNT(*) FROM error_events e JOIN error_groups g ON g.id = e.group_id WHERE g.kind = 'webhook_refused'")->fetchColumn();
+        foreach (['/api/webhook.php', '/api/webhook/pix.php', '/api/webhook/'] as $path) {
+            [$status, $data] = $this->http('POST', $path . '?token=' . urlencode(self::$ws['sec-a']['api_token']),
+                ['txid' => $p['tx']['gateway_tx_id'], 'status' => 'paid'], ['User-Agent: sistema-antigo-' . md5($path)]);
+            $this->assertEquals(410, $status, "{$path} está desativado.");
+            $this->assertStringContains('desativado', (string)($data['message'] ?? ''));
+        }
+        $this->assertEquals(410, $this->http('GET', '/api/webhook.php')[0]);
+        $tx = (new TransactionRepository(self::$pdo))->find((int)$p['tx']['id']);
+        $this->assertEquals('pending', $tx['status'], 'Nada é confirmado pelo endereço desativado.');
+        $after = (int)self::$pdo->query("SELECT COUNT(*) FROM error_events e JOIN error_groups g ON g.id = e.group_id WHERE g.kind = 'webhook_refused'")->fetchColumn();
+        $this->assertTrue($after > $before, 'Quem ainda chama fica registrado na Central de erros.');
     }
 
-    public function testPaymentWebhookRejectsInvalidToken(): void
+    public function testRaffleResendButtonRespectsWorkspaceAccess(): void
     {
+        // "Reenviar cotas à rifa" (decisão do CTO): só quem enxerga o cliente do pedido.
         $p = $this->pendingOrder('sec-a');
-        [$status] = $this->http('POST', '/api/webhook.php?token=invalido', ['txid' => $p['tx']['gateway_tx_id'], 'status' => 'paid']);
-        $this->assertEquals(401, $status, 'Token inválido deve responder 401.');
-        $this->assertEquals('pending', $this->txStatus($p['tx']['id']));
-    }
-
-    public function testPaymentWebhookRejectsTokenFromAnotherWorkspace(): void
-    {
-        $p = $this->pendingOrder('sec-a');
-        [$status] = $this->http('POST', '/api/webhook.php', ['txid' => $p['tx']['gateway_tx_id'], 'status' => 'paid'],
-            ['Authorization: Bearer ' . self::$ws['sec-b']['api_token']]);
-        $this->assertEquals(404, $status, 'Token de outro workspace não pode localizar o pedido.');
-        $this->assertEquals('pending', $this->txStatus($p['tx']['id']));
-    }
-
-    public function testPaymentWebhookDoesNotAssumePaidWithoutStatus(): void
-    {
-        $p = $this->pendingOrder('sec-a');
-        [$status, $data] = $this->http('POST', '/api/webhook.php', ['txid' => $p['tx']['gateway_tx_id']],
-            ['X-Webhook-Token: ' . self::$ws['sec-a']['api_token']]);
-        $this->assertEquals(200, $status);
-        $this->assertEquals('ignored', $data['status'] ?? null, 'Sem status explícito, o pagamento não pode ser confirmado.');
-        $this->assertEquals('pending', $this->txStatus($p['tx']['id']));
-    }
-
-    public function testPaymentWebhookDoesNotTreatUnpaidAsPaid(): void
-    {
-        $p = $this->pendingOrder('sec-a');
-        [, $data] = $this->http('POST', '/api/webhook.php', ['txid' => $p['tx']['gateway_tx_id'], 'status' => 'unpaid'],
-            ['X-Webhook-Token: ' . self::$ws['sec-a']['api_token']]);
-        $this->assertEquals('ignored', $data['status'] ?? null, '"unpaid" não pode ser lido como "paid".');
-        $this->assertEquals('pending', $this->txStatus($p['tx']['id']));
-    }
-
-    public function testPaymentWebhookSettlesWithValidToken(): void
-    {
-        $p = $this->pendingOrder('sec-a');
-        [$status, $data] = $this->http('POST', '/api/webhook.php?token=' . urlencode(self::$ws['sec-a']['api_token']),
-            ['txid' => $p['tx']['gateway_tx_id'], 'status' => 'paid']);
-        $this->assertEquals(200, $status);
-        $this->assertEquals('success', $data['status'] ?? null);
-        $this->assertEquals('paid', $this->txStatus($p['tx']['id']));
-    }
-
-    public function testPaymentWebhookNeverSettlesRealGatewayPix(): void
-    {
-        // Pix real (FastSoft): o token do cliente (o mesmo da rifa) não pode marcar como pago.
-        $p = $this->pendingOrder('sec-a');
-        self::$pdo->prepare("UPDATE transactions SET gateway = 'fastsoft', gateway_tx_id = ? WHERE id = ?")
-            ->execute(['fs_' . bin2hex(random_bytes(5)), $p['tx']['id']]);
-        $st = self::$pdo->prepare('SELECT gateway_tx_id FROM transactions WHERE id = ?');
-        $st->execute([$p['tx']['id']]);
-        $gwTxId = (string)$st->fetchColumn();
-        $st->closeCursor(); // leitura aberta no SQLite seguraria a escrita do servidor
-        [$status] = $this->http('POST', '/api/webhook.php', ['txid' => $gwTxId, 'status' => 'paid'],
-            ['Authorization: Bearer ' . self::$ws['sec-a']['api_token']]);
-        $this->assertEquals(409, $status, 'Pix de gateway real só é confirmado pelo próprio gateway.');
-        $this->assertEquals('pending', $this->txStatus($p['tx']['id']));
-        $o = self::$pdo->prepare('SELECT status FROM orders WHERE id = ?');
-        $o->execute([$p['order']['id']]);
-        $this->assertEquals('pending', $o->fetchColumn());
-        $o->closeCursor();
+        $route = '/api/admin/v2/rifa-avisos.php';
+        $this->assertEquals(401, $this->http('GET', $route)[0], 'Sem login, nada.');
+        $this->assertEquals(401, $this->http('POST', $route, ['order_id' => $p['order']['id']])[0]);
+        [$other] = $this->http('POST', $route, ['order_id' => $p['order']['id']],
+            ['Authorization: Bearer adm_' . self::$ws['sec-b']['api_token'], 'X-Requested-With: upscale-hub']);
+        $this->assertEquals(403, $other, 'Outro cliente não reenvia o aviso de um pedido que não é dele.');
+        [$st, $list] = $this->http('GET', $route . '?workspace_id=' . self::$ws['sec-a']['id'], null, ['Authorization: Bearer ' . self::SUPER_TOKEN]);
+        $this->assertEquals(200, $st);
+        $this->assertTrue(is_array($list['orders'] ?? null) && (int)$list['give_up_hours'] === 72);
+        [$st2, $res] = $this->http('POST', $route, ['order_id' => $p['order']['id']], ['Authorization: Bearer ' . self::SUPER_TOKEN, 'X-Requested-With: upscale-hub']);
+        $this->assertEquals(404, $st2, 'Pedido sem pagamento não tem aviso a reenviar.');
+        $this->assertEquals('missing', $res['result'] ?? null);
     }
 
     public function testManualConfirmationRequiresPixTestMode(): void
@@ -674,7 +637,7 @@ class SecurityHardeningTest extends TestCase
         $wh = self::$logDir . '/webhooks.log';
         $size = is_file($wh) ? filesize($wh) : 0;
         [$denied] = $this->http('POST', '/api/webhook.php', ['txid' => 'x', 'status' => 'paid', 'lixo' => str_repeat('A', 500)], ['Authorization: Bearer token-invalido']);
-        $this->assertEquals(401, $denied);
+        $this->assertEquals(410, $denied);
         clearstatcache();
         $this->assertEquals($size, is_file($wh) ? filesize($wh) : 0, 'Requisição sem token válido não escreve no log.');
 
@@ -1037,8 +1000,9 @@ class SecurityHardeningTest extends TestCase
 
         // Pix pago: agora sim.
         $gw = (string)self::$pdo->query('SELECT gateway_tx_id FROM transactions WHERE id = ' . (int)$pix['transaction_id'])->fetchColumn();
-        [$paid] = $this->http('POST', '/api/webhook.php?token=' . urlencode($apiToken), ['txid' => $gw, 'status' => 'paid']);
-        $this->assertEquals(200, $paid);
+        $txRow = (new TransactionRepository(self::$pdo))->find((int)$pix['transaction_id']);
+        $orderRow = (new OrderRepository(self::$pdo))->find((int)$txRow['order_id']);
+        $this->assertTrue(\App\Support\PaymentSettlement::settle(self::$pdo, [], $orderRow, $txRow, 'manual_test')['settled']);
         [, $w2] = $this->http('GET', '/api/v1/winner.php?token=' . urlencode($card));
         $this->assertTrue($w2['upsell_converted'], 'Pix pago conta como convertido.');
         $this->assertStringContains('LIBERADO', (string)$w2['veredicto']);
