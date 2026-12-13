@@ -61,10 +61,16 @@ class PrivateAccess
         }
     }
 
+    /**
+     * Chave das assinaturas de pré-visualização (valem 1 dia). Não depende mais do SUPER_ADMIN_TOKEN, que vai
+     * ser desligado (decisão do CTO, 13/12/2026): APP_KEY quando houver, senão os segredos de postback/webhook.
+     */
     private static function secret(array $config): string
     {
-        $s = (string)($config['super_admin_token'] ?? '') . '|' . (string)($config['postback_secret'] ?? '') . '|' . (string)($config['webhook_secret'] ?? '');
-        return $s !== '||' ? $s : 'upscale-preview';
+        $app = (string)(\App\Support\Env::get('APP_KEY', '') ?: '');
+        if ($app !== '') return 'preview|' . $app;
+        $s = (string)($config['postback_secret'] ?? '') . '|' . (string)($config['webhook_secret'] ?? '');
+        return $s !== '|' ? $s : 'upscale-preview';
     }
 
     /** Assinatura de pré-visualização de um caminho (/o/slug ou /l/slug), válida no dia (UTC). */

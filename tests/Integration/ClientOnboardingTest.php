@@ -57,4 +57,48 @@ class ClientOnboardingTest extends TestCase
         $this->assertEquals($t2, ClientOnboarding::token($p, $ws));
         @unlink($db);
     }
+
+    public function testTokensSurviveSettingAppKeyAndTurningOffTheSuperToken(): void
+    {
+        // Preparação para desligar o SUPER_ADMIN_TOKEN (decisão do CTO): token guardado com a chave antiga
+        // continua legível, passa para a APP_KEY e segue legível depois que o token fixo sai do ambiente.
+        $names = ['APP_KEY', 'POSTBACK_SECRET', 'SUPER_ADMIN_TOKEN', 'DB_PASSWORD'];
+        $saved = [];
+        foreach ($names as $n) { $saved[$n] = getenv($n); putenv($n . '='); }
+        $root = realpath(__DIR__ . '/../..');
+        $db = sys_get_temp_dir() . '/upscale_onbkey_' . getmypid() . '.sqlite';
+        @unlink($db);
+        $env = array_merge(getenv(), ['DB_DRIVER' => 'sqlite', 'DB_SQLITE_PATH' => $db]);
+        $proc = proc_open([PHP_BINARY, $root . '/scripts/migrate.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root, $env);
+        stream_get_contents($pipes[1]); stream_get_contents($pipes[2]); proc_close($proc);
+        $p = new PDO('sqlite:' . $db);
+        $p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $p->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        try {
+            putenv('SUPER_ADMIN_TOKEN=token-fixo-de-teste');
+            $r = ClientOnboarding::create($p, ['name' => 'Chave Antiga', 'site' => 'chaveantiga.com.br']);
+            $ws = $r['workspace_id'];
+            $sealedOld = (string)$p->query("SELECT api_token_sealed FROM workspaces WHERE id = $ws")->fetchColumn();
+
+            putenv('APP_KEY=app-key-de-teste-com-32-caracteres!!');
+            $this->assertEquals(['total' => 1, 'current' => 0, 'resealed' => 1, 'unreadable' => 0], ClientOnboarding::resealAll($p));
+            $this->assertTrue($sealedOld !== (string)$p->query("SELECT api_token_sealed FROM workspaces WHERE id = $ws")->fetchColumn(), 'Recifrado com a APP_KEY.');
+            $this->assertEquals(['total' => 1, 'current' => 1, 'resealed' => 0, 'unreadable' => 0], ClientOnboarding::resealAll($p));
+
+            putenv('SUPER_ADMIN_TOKEN=');
+            $this->assertEquals($r['api_token'], ClientOnboarding::token($p, $ws), 'Sem o token fixo, o kit ainda mostra o token.');
+
+            // Leitura pela tela também migra sozinha (sem esperar o próximo start).
+            putenv('APP_KEY=');
+            putenv('POSTBACK_SECRET=postback-de-teste');
+            $t = ClientOnboarding::rotateToken($p, $ws);
+            putenv('APP_KEY=app-key-de-teste-com-32-caracteres!!');
+            $this->assertEquals($t, ClientOnboarding::token($p, $ws));
+            putenv('POSTBACK_SECRET=');
+            $this->assertEquals($t, ClientOnboarding::token($p, $ws), 'Já passou para a APP_KEY na leitura anterior.');
+        } finally {
+            foreach ($saved as $n => $v) putenv($v === false ? $n : $n . '=' . $v);
+            @unlink($db);
+        }
+    }
 }

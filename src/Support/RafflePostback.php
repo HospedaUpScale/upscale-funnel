@@ -9,7 +9,8 @@ use PDO;
  *
  * Destino: postback_url do workspace (Configurações → Webhooks) ou, para ofertas antigas,
  * delivery_webhook_url da oferta. Assinatura: HMAC-SHA256 do corpo JSON com POSTBACK_SECRET,
- * enviado no cabeçalho X-Upscale-Signature: sha256=<hex>. Até 3 tentativas; sucesso = HTTP 2xx.
+ * enviado no cabeçalho X-Upscale-Signature: sha256=<hex>. Até 3 tentativas na hora; sucesso = HTTP 2xx.
+ * Sem sucesso, a fila (PostbackOutbox) reenvia por até 3 dias.
  */
 class RafflePostback
 {
@@ -181,7 +182,7 @@ class RafflePostback
     public static $transport = null;
 
     /**
-     * Envia com até 3 tentativas. Devolve o resultado para registro.
+     * Envia com até 3 tentativas na hora (a fila PostbackOutbox cuida dos reenvios depois). Devolve o resultado para registro.
      * Com $bearer (chave do retorno automático): Authorization: Bearer <chave> e assinatura HMAC com a mesma chave.
      * Com $idempotencyKey: cabeçalho Idempotency-Key, igual em todos os reenvios do mesmo pedido.
      */

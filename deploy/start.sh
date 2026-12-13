@@ -37,6 +37,10 @@ if [ "$migrated" = "1" ]; then
     echo "Migrations completed!"
 fi
 
+# Tokens de API dos clientes guardados com uma chave antiga passam para a chave atual (APP_KEY).
+# Necessário antes de desligar o SUPER_ADMIN_TOKEN: o log mostra quantos ficaram ilegíveis (deve ser 0).
+php /var/www/html/scripts/reseal-tokens.php || true
+
 # O banco SQLite e a pasta storage/ precisam ser gravaveis pelo PHP-FPM (www-data).
 # As migrations rodam como root e criam o arquivo com dono root; sem este chown as leituras
 # funcionam mas criar/publicar/salvar falha com "attempt to write a readonly database".

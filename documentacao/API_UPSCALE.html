@@ -196,9 +196,10 @@ echo json_encode(['status' => 'ok', 'tickets' => $numeros]);</code></pre>
 <table>
   <tr><th>Resposta da rifa</th><th>O que o upScale faz</th></tr>
   <tr><td><code>2xx</code></td><td>Aviso entregue.</td></tr>
-  <tr><td>Sem resposta, timeout (5 s), <code>5xx</code>, <code>408</code> ou <code>429</code></td><td>Tenta de novo: até 3 tentativas, com 1 s e 2 s de intervalo.</td></tr>
-  <tr><td>Outro <code>4xx</code></td><td>Para de tentar e registra a falha no pedido.</td></tr>
+  <tr><td>Sem resposta, timeout (5 s), <code>5xx</code>, <code>408</code> ou <code>429</code></td><td>Repete na hora até 3 vezes (1 s e 2 s de intervalo).</td></tr>
+  <tr><td>Qualquer resposta que não seja <code>2xx</code> depois disso</td><td>Reenvia sozinho por até <strong>3 dias</strong> desde o pagamento, com espera crescente (1, 2, 4… minutos, no máximo 1 hora entre envios). A equipe upScale é avisada já na primeira falha e pode reenviar na hora pelo painel. Depois de 3 dias para e a equipe credita as cotas com você.</td></tr>
 </table>
+<p>Todo reenvio do mesmo pedido leva o mesmo <code>order_id</code> e o cabeçalho <code>Idempotency-Key: upscale-order-&lt;id&gt;</code>.</p>
 <div class="nota">O mesmo aviso pode chegar mais de uma vez. Se o <code>order_id</code> já foi processado, responda <code>200</code> com os mesmos <code>tickets</code> sem dar baixa de novo. Um pedido da rifa pode receber vários avisos (upsell, downsell, live), cada um com <code>order_id</code> próprio.</div>
 
 <h2 id="consultas">Consultas</h2>
