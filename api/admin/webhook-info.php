@@ -136,15 +136,8 @@ JsonResponse::send([
             'auth'        => 'Authorization: Bearer <TOKEN_DE_API>',
             'auth_query'  => $base . '/api/v1/webhook.php?token=<TOKEN_DE_API>',
         ],
-        [
-            'key'         => 'payment',
-            'name'        => 'Webhook de Pagamento Pix',
-            'description' => 'Cadastre no gateway Pix para confirmar o pagamento do upsell e liberar as cotas.',
-            'method'      => 'POST',
-            'url'         => $base . '/api/webhook.php',
-            'auth'        => 'Authorization: Bearer <TOKEN_DE_API>',
-            'auth_query'  => $base . '/api/webhook.php?token=<TOKEN_DE_API>',
-        ],
+        // O antigo "Webhook de Pagamento Pix" (/api/webhook.php) foi desativado em 13/12/2026: o Pix real é
+        // confirmado pelo próprio gateway (FastSoft) e um gateway novo ganha integração própria.
         [
             'key'         => 'order_context',
             'name'        => 'Injeção de Upsell (contexto do pedido)',

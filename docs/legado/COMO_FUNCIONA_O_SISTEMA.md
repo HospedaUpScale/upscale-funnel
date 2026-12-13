@@ -95,8 +95,8 @@ Todas as requisições passam pelo [`router.php`](file:///c:/Users/Isaias/Downlo
   * **Segurança:** Consulta pelo token do card é livre. Consulta por `order_id` ou telefone exige o token de API do workspace (`Authorization: Bearer`) ou um login de admin. O telefone precisa ser completo, com DDD.
 
 ### 🔐 Autenticação de webhooks
-* **`POST /api/webhook.php`** (pagamento Pix) e **`POST /api/v1/webhook.php`** (vendas da rifa) exigem token.
-  * Envie o **token de API do workspace** em `Authorization: Bearer <token>`, `X-Webhook-Token` ou, para gateways que não enviam headers, na URL: `/api/webhook.php?token=<token>`.
+* **`POST /api/v1/webhook.php`** (vendas da rifa; o antigo `/api/webhook.php` foi desativado em 13/12/2026 e responde 410) exige token.
+  * Envie o **token de API do workspace** em `Authorization: Bearer <token>`, `X-Webhook-Token` ou, para gateways que não enviam headers, na URL: `/api/v1/webhook.php?token=<token>`.
   * O webhook de pagamento também aceita o segredo global `WEBHOOK_SECRET`, se configurado.
   * O pagamento só é confirmado com `status` explícito (`paid`, `approved`, `pago`, `confirmed`…). Payload sem status é ignorado.
 * **Postback de entrega de cotas:** assinado com HMAC-SHA256 usando `POSTBACK_SECRET` (header `X-Signature`). Sem `POSTBACK_SECRET`, o postback segue sem assinatura.
