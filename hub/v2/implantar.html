@@ -78,13 +78,17 @@
     </section>
     <section class="card">
       <div class="card-h"><h2>Mensagem para a plataforma</h2></div>
-      <p class="im-hint" style="padding:0 20px 10px;margin:0">Copie e mande no WhatsApp de quem cuida do site do cliente. Ela tem o apontamento do domínio e o que configurar na integração.</p>
+      <p class="im-hint" style="padding:0 20px 10px;margin:0">Copie e mande no WhatsApp de quem cuida do site do cliente. Só o apontamento do domínio.</p>
       <div class="im-msg" id="k-msg"></div>
       <div class="im-actions">
         <button class="btn pri" type="button" id="k-copy">Copiar mensagem</button>
         <a class="btn" id="k-wa" target="_blank" rel="noopener">Abrir no WhatsApp</a>
-        <button class="btn" type="button" id="k-token">Gerar token novo</button>
       </div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Integração no painel da rifa</h2><button class="btn sm" type="button" id="k-token">Gerar token novo</button></div>
+      <p class="im-hint" style="padding:0 20px 10px;margin:0">Você configura no painel do cliente na plataforma da rifa (Integrações → UPSCALE). Não mande para a plataforma.</p>
+      <div class="im-facts" id="k-int" style="grid-template-columns:1fr"></div>
     </section>
     <section class="card">
       <div class="card-h"><h2>Etapas</h2><a class="btn sm" id="k-ficha">Abrir ficha do cliente</a></div>
@@ -156,6 +160,8 @@ v2.ready(async (me) => {
     $('#k-msg').textContent = k.message;
     $('#k-wa').href = 'https://wa.me/?text=' + encodeURIComponent(k.message);
     $('#k-token').textContent = k.token_available ? 'Gerar token novo' : 'Gerar token';
+    $('#k-int').innerHTML = (k.integration || []).map(i => '<div style="display:flex;gap:12px;align-items:center"><div style="flex:1;min-width:0"><small>' + esc(i.label) + '</small><b style="font-family:var(--mono,monospace)">' + esc(i.value || '— (gere o token)') + '</b></div>' + (i.value ? '<button class="btn sm" type="button" data-cp="' + esc(i.value) + '">Copiar</button>' : '') + '</div>').join('');
+    document.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); v2.toast('Copiado.'); } catch (e) { v2.toast('Selecione e copie.'); } });
     $('#k-ficha').href = '/hub/v2/cliente.html?id=' + k.workspace_id;
     $('#k-steps').innerHTML = k.steps.map((s, i) =>
       '<div class="im-step' + (s.ok ? ' ok' : '') + '"><span class="ck">' + (s.ok ? '✓' : i + 1) + '</span><div class="main"><div class="ttl">' + esc(s.title) + '</div><div class="det">' + esc(s.detail) + '</div></div><span class="who">' + esc(s.who) + '</span></div>').join('');

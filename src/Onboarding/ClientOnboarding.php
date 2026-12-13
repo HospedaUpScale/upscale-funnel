@@ -178,34 +178,37 @@ final class ClientOnboarding
         return $p === false ? null : $p;
     }
 
-    /** Mensagem pronta para a plataforma da rifa (WhatsApp). */
+    /** Mensagem pronta para a plataforma da rifa (WhatsApp): só o apontamento do domínio. */
     public static function message(array $k): string
     {
         $sub = explode('.', $k['offer_domain'])[0];
         $root = substr($k['offer_domain'], strlen($sub) + 1);
-        $lines = [
-            'Olá! Vamos ativar o pós-venda upScale do cliente *' . $k['name'] . '*.',
+        return implode("\n", [
+            'Olá! Preciso de um apontamento de domínio para o cliente *' . $k['name'] . '* (pós-venda upScale).',
             '',
-            '*1) Apontamento do domínio* (DNS de ' . $root . ')',
+            '*DNS de ' . $root . '*',
             'Tipo: CNAME',
             'Nome: ' . $sub,
             'Valor: ' . self::TARGET_HOST,
             '(se o provedor não aceitar CNAME: registro A ' . $sub . ' → ' . self::SERVER_IP . ')',
             'Na Cloudflare, deixar o proxy DESLIGADO (nuvem cinza, só DNS).',
             '',
-            '*2) Integração upScale no painel do cliente*',
-            'Token de API: ' . ($k['api_token'] ?? '(gerar no painel upScale)'),
+            'Assim que fizerem, me avisem que eu confiro por aqui. Obrigado!',
+        ]);
+    }
+
+    /** O que a equipe upScale configura no painel da rifa do cliente (não vai na mensagem). */
+    public static function integration(array $k): array
+    {
+        $out = [
+            ['label' => 'Token de API', 'value' => $k['api_token'] ?? null],
+            ['label' => 'ID da campanha upScale (na ação que vai rodar)', 'value' => $k['campaign_id'] ? (string)$k['campaign_id'] : null],
         ];
         if (($k['platform'] ?? '') !== 'sorteamos') {
-            $lines[] = 'Webhook de venda aprovada: POST https://' . self::TARGET_HOST . '/api/v1/webhook';
-            $lines[] = 'Eventos da rifa: POST https://' . self::TARGET_HOST . '/api/v1/raffle-events';
-            $lines[] = 'Documentação: https://' . self::TARGET_HOST . '/documentacao/API_UPSCALE.html';
-        } else {
-            $lines[] = 'ID da campanha upScale: ' . $k['campaign_id'] . ' (colocar na ação que vai rodar)';
+            $out[] = ['label' => 'Webhook de venda aprovada', 'value' => 'https://' . self::TARGET_HOST . '/api/v1/webhook'];
+            $out[] = ['label' => 'Eventos da rifa', 'value' => 'https://' . self::TARGET_HOST . '/api/v1/raffle-events'];
         }
-        $lines[] = '';
-        $lines[] = 'Assim que fizerem, me avisem que eu confiro por aqui. Obrigado!';
-        return implode("\n", $lines);
+        return $out;
     }
 
     /** Situação de cada etapa da implantação, conferida agora. */
@@ -248,8 +251,8 @@ final class ClientOnboarding
         // 4. Integração na rifa
         $n = (int)self::scalar($pdo, 'SELECT COUNT(*) FROM order_access_tokens WHERE workspace_id = ?', [$wsId]);
         $ev = (int)self::scalar($pdo, 'SELECT COUNT(*) FROM raffle_sales WHERE workspace_id = ?', [$wsId]);
-        $steps[] = ['id' => 'integration', 'title' => 'Integração ligada na rifa', 'who' => 'Plataforma da rifa',
-            'ok' => $n > 0, 'detail' => $n > 0 ? $n . ' venda(s) recebida(s)' . ($ev ? ' e ' . $ev . ' evento(s) da rifa.' : '.') : 'Nenhuma venda recebida ainda com o token deste cliente.'];
+        $steps[] = ['id' => 'integration', 'title' => 'Integração configurada no painel da rifa', 'who' => 'Equipe upScale',
+            'ok' => $n > 0, 'detail' => $n > 0 ? $n . ' venda(s) recebida(s)' . ($ev ? ' e ' . $ev . ' evento(s) da rifa.' : '.') : 'Configurar no painel da rifa do cliente (Integrações → UPSCALE) o token e o ID da campanha. Fica verde na 1ª venda recebida.'];
         // 5. Funil
         $flow = (int)self::scalar($pdo, 'SELECT COUNT(*) FROM offer_flows WHERE workspace_id = ? AND is_active = 1', [$wsId]);
         $pub = (int)self::scalar($pdo, "SELECT COUNT(*) FROM upsell_offers WHERE workspace_id = ? AND is_active = 1 AND is_published = 1", [$wsId]);
@@ -277,6 +280,7 @@ final class ClientOnboarding
             'steps' => $steps, 'done' => count(array_filter($steps, fn($s) => $s['ok'])), 'total' => count($steps),
         ];
         $k['message'] = self::message($k);
+        $k['integration'] = self::integration($k);
         return $k;
     }
 
