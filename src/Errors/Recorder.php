@@ -35,6 +35,8 @@ class Recorder
             'A pessoa tocou em comprar e recebeu a mensagem "Não foi possível gerar a chave Pix". A venda se perde nesse momento. Veja no detalhe técnico a resposta do servidor.'],
         'server_pix'      => ['O servidor não conseguiu gerar o Pix', 'critical', 'pix',
             'O pedido de Pix chegou ao servidor, mas ele recusou ou falhou ao criar a cobrança (oferta inativa, erro no banco ou no gateway). O comprador vê erro e não paga.'],
+        'gateway_query'   => ['O gateway demorou para confirmar um pagamento', 'medium', 'webhook',
+            'O gateway avisou um pagamento e o sistema não conseguiu conferir na hora. O comprador não vê erro: o gateway reenvia o aviso e a conferência automática tenta de novo a cada minuto até confirmar. Só preocupa se repetir por muito tempo.'],
         'webhook_refused' => ['O aviso de pagamento foi recusado', 'critical', 'webhook',
             'O banco ou gateway avisou um pagamento, mas o sistema recusou o aviso (token errado ou pedido não encontrado). O comprador pagou e pode não receber os números.'],
         'raffle_notify'   => ['A rifa não recebeu o aviso de cotas pagas', 'critical', 'rifa',

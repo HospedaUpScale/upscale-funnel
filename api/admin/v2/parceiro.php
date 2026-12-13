@@ -4,6 +4,7 @@
 // partner_admin: sempre o parceiro do login. Super admin (partners.manage): ?partner_id=N para ver como o parceiro vê.
 // GET ?month=AAAA-MM                    → {partner, summary, clients, payouts}
 // GET ?view=extrato[&format=csv]        → {entries} ou arquivo CSV
+// GET ?view=live                        → ganho de hoje e do período aberto, ao vivo (sem compradores)
 // POST {action:'confirm', payout_id}    confirma o recebimento do lote pago
 // POST {action:'contest', payout_id, reason}
 // Nunca devolve compradores, páginas, custos da agência nem dados de outros parceiros.
@@ -52,6 +53,10 @@ $publicEntry = fn(array $e) => array_intersect_key($e, array_flip([
 ]));
 
 if ($request->method() === 'GET') {
+    if ($request->get('view') === 'live') {
+        header('Cache-Control: no-store');
+        JsonResponse::send(['status' => 'success', 'live' => Partners::live($pdo, $partnerId)]);
+    }
     if ($request->get('view') === 'extrato') {
         $f = [
             'status' => (string)$request->get('status', ''),

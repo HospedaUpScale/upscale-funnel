@@ -380,6 +380,7 @@ v2.ready(async function () {
         '<div class="fi-two"><label class="field">Valor por venda (R$)<input id="pl-per" inputmode="decimal" value="' + money(a.per_sale_fee) + '" placeholder="0,00"></label>' +
         '<label class="field">Valor fixo por ciclo (R$)<input id="pl-fixed" inputmode="decimal" value="' + money(a.fixed_fee) + '" placeholder="0,00"></label></div>' +
         '<div class="fi-two"><label class="field">Mínimo do mês (R$)<input id="pl-min" inputmode="decimal" value="' + money(a.monthly_minimum) + '" placeholder="0,00"></label>' +
+        '</div><div class="fi-two"><label class="field">Como recebe<select id="pl-coll"><option value="invoice"' + (a.collection_method !== 'split' ? ' selected' : '') + '>Fatura para o cliente</option><option value="split"' + (a.collection_method === 'split' ? ' selected' : '') + '>Split no gateway (já recebe a cada Pix)</option></select></label>' +
         '<label class="field">Ciclo<select id="pl-cycle">' + Object.keys(d.cycles).map(function (k) { return '<option value="' + k + '"' + (a.billing_cycle === k ? ' selected' : '') + '>' + esc(d.cycles[k]) + '</option>'; }).join('') + '</select></label></div>' +
         '<p class="fi-hint">O mínimo é conferido na fatura que fecha o mês: se o mês somar menos, entra o complemento.</p>' +
         '<div class="fi-two"><label class="field">Nome do contato<input id="pl-contact" maxlength="120" value="' + esc(a.contact_name) + '"></label>' +
@@ -390,7 +391,7 @@ v2.ready(async function () {
         '<div class="fi-sum"><div class="fi-hint">Como aparece na fatura</div><b id="pl-label">' + esc(a.plan_label) + '</b></div></div>',
       onOk: function (el) {
         return post({ action: 'save_plan', workspace_id: p.workspace_id, commission_pct: q('#pl-pct', el).value || 0, sales_base: q('#pl-base', el).value,
-          per_sale_fee: q('#pl-per', el).value || 0, fixed_fee: q('#pl-fixed', el).value || 0, monthly_minimum: q('#pl-min', el).value || 0, billing_cycle: q('#pl-cycle', el).value,
+          per_sale_fee: q('#pl-per', el).value || 0, fixed_fee: q('#pl-fixed', el).value || 0, monthly_minimum: q('#pl-min', el).value || 0, billing_cycle: q('#pl-cycle', el).value, collection_method: q('#pl-coll', el).value,
           contact_name: q('#pl-contact', el).value, whatsapp: q('#pl-wa', el).value, legal_name: q('#pl-legal', el).value, document: q('#pl-doc', el).value, is_active: q('#pl-active', el).checked
         }).then(function (r) { v2.toast(r.message); tabPlans(); });
       } });

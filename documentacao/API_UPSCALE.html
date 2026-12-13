@@ -76,7 +76,7 @@
   <tr><td><code>order_id</code></td><td>texto</td><td>sim</td><td>ID do pedido na rifa. Evita venda duplicada e volta no aviso de cotas pagas como <code>raffle_order_id</code>.</td></tr>
   <tr><td><code>campaign_id</code></td><td>texto</td><td>recomendado</td><td>ID da campanha no upScale (configurado na rifa) ou ID da ação na rifa. Escolhe a oferta da campanha e volta no aviso.</td></tr>
   <tr><td><code>raffle_campaign_id</code></td><td>texto</td><td>recomendado</td><td>ID da ação na rifa, quando <code>campaign_id</code> é o ID do upScale. Liga a campanha à ação (usado pelos eventos da rifa).</td></tr>
-  <tr><td><code>campaign_title</code></td><td>texto</td><td>recomendado</td><td>Nome da ação. Ação ainda não cadastrada + <code>campaign_title</code> cria a campanha no upScale; campanha sem nome recebe este nome. Nunca troca um nome já definido pela equipe.</td></tr>
+  <tr><td><code>campaign_title</code></td><td>texto</td><td>recomendado</td><td>Nome da ação. Campanha sem nome recebe este nome; nunca troca um nome já definido pela equipe. Ação que a equipe ainda não ligou a uma campanha não cria campanha: a venda volta com <code>offer_available: false</code>.</td></tr>
   <tr><td><code>status</code></td><td>texto</td><td>não</td><td><code>paid</code> (padrão). Também aceita <code>pago</code>, <code>aprovado</code>, <code>confirmed</code>, <code>completed</code>, <code>liquidado</code>. Outro valor marca a venda como não paga.</td></tr>
   <tr><td><code>amount</code></td><td>número</td><td>sim</td><td>Valor pago no pedido, em reais.</td></tr>
   <tr><td><code>quotas</code></td><td>inteiro</td><td>recomendado</td><td>Quantos números o comprador comprou (a página mostra o ganho de chances).</td></tr>
@@ -242,7 +242,7 @@ echo json_encode(['status' => 'ok', 'tickets' => $numeros]);</code></pre>
   <tr><td><code>price</code> (ou <code>quota_price</code>)</td><td>Preço da cota.</td></tr>
   <tr><td><code>status</code></td><td><code>active</code>, <code>finished</code>/<code>ended</code>, <code>draft</code> ou <code>inactive</code>.</td></tr>
 </table>
-<p>A resposta de <code>campaign.create</code> traz <code>campaign_id</code>: é o ID no upScale, que vai em <code>campaign_id</code> nas vendas. Uma campanha que já está ligada a uma ação nunca troca de ação.</p>
+<p>Para uma ação já ligada pela equipe, a resposta de <code>campaign.create</code> traz <code>campaign_id</code>: é o ID no upScale, que vai em <code>campaign_id</code> nas vendas. Ação que a equipe ainda não ligou volta <code>{"status":"ignored"}</code> sem <code>campaign_id</code>: não mostre a oferta nela. Uma campanha que já está ligada a uma ação nunca troca de ação.</p>
 <p>Um <code>order.expired</code> que chegue depois de um <code>order.paid</code> não desfaz o pagamento. Endereço antigo equivalente: <code>/api/v1/sorteamos-events.php</code>.</p>
 
 <h2 id="erros">Erros</h2>

@@ -2,7 +2,7 @@
 
 Gerado por `php scripts/routes-inventory.php` a partir do código (heurística, sem executar nada). Serve de base para a tarefa 2.2 do plano (um único guard por rota). Regere depois de mudar rotas.
 
-Resumo: 75 rotas · 38 ok · 25 só AdminAuth · 12 públicas · 0 do admin sem autenticação.
+Resumo: 79 rotas · 40 ok · 25 só AdminAuth · 14 públicas · 0 do admin sem autenticação.
 
 Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão** = permissões do `Access` conferidas (papel = compara o papel direto no código) · **Escopo** = limita ao cliente de quem chama · **Local** = sem login quando `APP_ENV=local` · **Escreve** = aceita POST/corpo.
 
@@ -46,12 +46,14 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 | `api/admin/v2/alertas.php` | login do painel (Access), token admin (AdminAuth) | `alerts.manage` | sim | sim | sim | ok |
 | `api/admin/v2/badges.php` | login do painel (Access) | — | — | — | — | ok |
 | `api/admin/v2/clientes.php` | login do painel (Access), token admin (AdminAuth) | papel | sim | — | sim | ok |
+| `api/admin/v2/dados.php` | login do painel (Access), token do card do comprador | `finance.read` | sim | — | — | ok |
 | `api/admin/v2/equipe.php` | login do painel (Access) | `team.manage` | — | — | sim | ok |
 | `api/admin/v2/erros.php` | login do painel (Access), token admin (AdminAuth) | papel | sim | — | sim | ok |
 | `api/admin/v2/estudio.php` | login do painel (Access), token admin (AdminAuth) | papel | sim | sim | sim | ok |
 | `api/admin/v2/financeiro.php` | login do painel (Access), token admin (AdminAuth) | — | — | sim | sim | ok |
 | `api/admin/v2/funil.php` | login do painel (Access), token do card do comprador | `pages.edit` | sim | sim | sim | ok |
 | `api/admin/v2/gateway.php` | token admin (AdminAuth) | `gateway.edit` | — | — | sim | ok |
+| `api/admin/v2/implantacao.php` | login do painel (Access), token admin (AdminAuth) | papel | — | — | sim | ok |
 | `api/admin/v2/live.php` | token admin (AdminAuth) | `pages.edit` | — | sim | sim | ok |
 | `api/admin/v2/manutencao.php` | token admin (AdminAuth) | papel | — | — | sim | só AdminAuth: sem a matriz de permissões do Access |
 | `api/admin/v2/parceiro.php` | login do painel (Access), token admin (AdminAuth) | — | sim | — | sim | ok |
@@ -75,6 +77,7 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 | `api/v1/card-offer.php` | token do card do comprador | — | — | — | — | ok |
 | `api/v1/live-state.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
 | `api/v1/offer.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
+| `api/v1/parceiro-cadastro.php` | nenhuma | — | — | — | sim | pública (conferir se é de propósito) |
 | `api/v1/raffle-events.php` | token de API do cliente | — | — | — | sim | ok |
 | `api/v1/sorteamos-events.php` | token de API do cliente | — | — | — | sim | ok |
 | `api/v1/webhook.php` | token de API do cliente, token do card do comprador | — | — | — | sim | ok |
@@ -88,6 +91,7 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 | `community.php` | token do card do comprador | — | — | — | — | ok |
 | `entry.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
 | `funnel.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
+| `gate.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
 | `live.php` | token do card do comprador | — | — | — | — | ok |
 | `modelo.php` | nenhuma | — | — | — | — | pública (conferir se é de propósito) |
 | `offer-public.php` | token do card do comprador | — | — | — | — | ok |

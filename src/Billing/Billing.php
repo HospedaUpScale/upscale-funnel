@@ -24,6 +24,7 @@ use PDO;
  */
 class Billing
 {
+    public const COLLECTION = ['invoice' => 'Fatura para o cliente', 'split' => 'Split no gateway (já recebe a cada Pix)'];
     public const CYCLES = ['daily' => 'Diário', 'weekly' => 'Semanal', 'biweekly' => 'Quinzenal', 'monthly' => 'Mensal', 'end_of_action' => 'Fim da ação'];
     public const STATUSES = ['open', 'sent', 'viewed', 'paid', 'overdue', 'cancelled', 'refunded'];
     public const STATUS_LABELS = [
@@ -54,7 +55,7 @@ class Billing
             'workspace_id' => $workspaceId, 'legal_name' => '', 'document' => '', 'contact_name' => '',
             'whatsapp' => '', 'email' => '', 'commission_pct' => 10.0, 'billing_cycle' => 'weekly',
             'notes' => '', 'is_active' => 1, 'configured' => false,
-            'plan_name' => '', 'fixed_fee' => 0.0, 'per_sale_fee' => 0.0, 'monthly_minimum' => 0.0, 'sales_base' => 'pages',
+            'plan_name' => '', 'fixed_fee' => 0.0, 'per_sale_fee' => 0.0, 'monthly_minimum' => 0.0, 'sales_base' => 'pages', 'collection_method' => 'invoice',
         ];
     }
 
@@ -77,12 +78,13 @@ class Billing
 
     private static function castAccount(array $a): array
     {
-        $a += ['plan_name' => '', 'fixed_fee' => 0, 'per_sale_fee' => 0, 'monthly_minimum' => 0, 'sales_base' => 'pages'];
+        $a += ['plan_name' => '', 'fixed_fee' => 0, 'per_sale_fee' => 0, 'monthly_minimum' => 0, 'sales_base' => 'pages', 'collection_method' => 'invoice'];
         $a['workspace_id'] = (int)$a['workspace_id'];
         $a['commission_pct'] = (float)$a['commission_pct'];
         foreach (['fixed_fee', 'per_sale_fee', 'monthly_minimum'] as $k) $a[$k] = (float)$a[$k];
         $a['plan_name'] = (string)($a['plan_name'] ?? '');
         $a['sales_base'] = isset(self::SALES_BASES[$a['sales_base']]) ? $a['sales_base'] : 'pages';
+        $a['collection_method'] = isset(self::COLLECTION[$a['collection_method']]) ? $a['collection_method'] : 'invoice';
         $a['is_active'] = (int)$a['is_active'];
         $a['configured'] = true;
         $a['plan_label'] = self::planLabel($a);
@@ -108,6 +110,8 @@ class Billing
             if ($v < 0 || $v > 10000000) throw new \InvalidArgumentException($label . ' precisa ser zero ou positivo.');
             $fees[$k] = round($v, 2);
         }
+        $collection = (string)($in['collection_method'] ?? 'invoice');
+        if (!isset(self::COLLECTION[$collection])) throw new \InvalidArgumentException('Forma de recebimento inválida.');
         $base = (string)($in['sales_base'] ?? 'pages');
         if (!isset(self::SALES_BASES[$base])) throw new \InvalidArgumentException('Base de vendas inválida.');
         return [
@@ -125,6 +129,7 @@ class Billing
             'per_sale_fee'    => $fees['per_sale_fee'],
             'monthly_minimum' => $fees['monthly_minimum'],
             'sales_base'      => $base,
+            'collection_method' => $collection,
         ];
     }
 
@@ -468,6 +473,11 @@ class Billing
             $row = ['workspace_id' => $wsId, 'workspace_name' => $names[$wsId], 'cycle' => $acc['billing_cycle'], 'cycle_label' => self::CYCLES[$acc['billing_cycle']],
                 'period_start' => $period[0], 'period_end' => $period[1], 'plan_label' => $acc['plan_label']];
             $existing = self::invoiceIdByKey($pdo, self::dedupeKey($wsId, $period[0], $period[1], null));
+            if (($acc['collection_method'] ?? 'invoice') === 'split' && !$existing) {
+                // Recebe por split: o fechamento sai sozinho já pago (settleSplit), nunca vira cobrança.
+                $out[] = $row + ['action' => 'skip', 'reason' => 'Recebe por split no gateway: fecha sozinho, sem cobrança', 'amount' => 0, 'base_revenue' => 0, 'lines' => []];
+                continue;
+            }
             if ($existing) {
                 $out[] = $row + ['action' => 'exists', 'reason' => 'Já faturado (#' . $existing . ')', 'invoice_id' => $existing, 'amount' => 0, 'base_revenue' => 0, 'lines' => []];
                 continue;
@@ -503,6 +513,42 @@ class Billing
             self::audit($pdo, 'generate_cycle', null, null, 'gerou ' . count($created) . ' fatura(s) do ciclo, total ' . self::brl($total), ['faturas' => $created, 'origem' => $origin], $actor);
         }
         return ['created' => $created, 'skipped' => $skipped, 'total' => round($total, 2)];
+    }
+
+    /**
+     * Clientes com split no gateway: a parte da upScale já entra a cada Pix. Fecha o último período do
+     * ciclo (diário: ontem) numa fatura que já nasce paga ("recebido por split"), sem cobrar o cliente.
+     * Isso registra o que a upScale ganhou e lança a parte dos parceiros. Idempotente.
+     * @return array{created:int[], paid:int[]}
+     */
+    public static function settleSplit(PDO $pdo, ?DateTimeImmutable $today = null): array
+    {
+        $out = ['created' => [], 'paid' => []];
+        try {
+            $rows = $pdo->query("SELECT workspace_id, billing_cycle FROM billing_accounts WHERE is_active = 1 AND collection_method = 'split'")->fetchAll(PDO::FETCH_ASSOC);
+        } catch (\PDOException $e) {
+            return $out; // banco sem a migração 0058
+        }
+        foreach ($rows as $r) {
+            $ws = (int)$r['workspace_id'];
+            $period = self::periodFor((string)$r['billing_cycle'], $today);
+            if (!$period) continue;
+            [$from, $to] = $period;
+            $id = self::invoiceIdByKey($pdo, self::dedupeKey($ws, $from, $to, null));
+            if (!$id) {
+                if (self::preview($pdo, $ws, $from, $to)['amount'] <= 0) continue; // sem venda nas páginas no período
+                try {
+                    $id = (int)self::createInvoice($pdo, $ws, $from, $to, null, ['origin' => 'split', 'actor' => ['name' => 'Automático (split)']])['id'];
+                    $out['created'][] = $id;
+                } catch (\DomainException $e) {
+                    continue;
+                }
+            }
+            if (self::markPaid($pdo, $id, 'split', ['note' => 'Recebido por split no gateway a cada Pix (sem cobrança ao cliente).', 'paid_at' => $to])) {
+                $out['paid'][] = $id;
+            }
+        }
+        return $out;
     }
 
     /** Marca como vencidas as faturas não pagas com vencimento antes de hoje. Retorna quantas mudaram. */
