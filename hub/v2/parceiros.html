@@ -426,6 +426,8 @@ v2.ready(async function (me) {
       title: 'Link de cadastro · ' + cur.partner.name, ok: 'Copiar link',
       body: '<div class="pa-form"><p class="pa-hint" style="margin-top:0">Mande este link para a pessoa do parceiro. Ela preenche nome, e-mail, WhatsApp e cria a própria senha. O pedido aparece aqui para você aceitar; só depois disso ela consegue entrar.</p>' +
         '<label class="field">Link<input name="link" readonly value="' + esc(url) + '" onclick="this.select()"></label>' +
+        '<label class="field">Link de entrada (login)<input readonly value="' + esc(location.origin + r.login_link) + '" onclick="this.select()"></label>' +
+        '<p class="pa-hint" style="margin:0">Depois de aceito, ele entra sempre por este link de entrada. A tela de login comum fica escondida.</p>' +
         '<button class="btn sm" type="button" id="pa-renew" style="align-self:flex-start">Trocar link (o antigo para de funcionar)</button></div>',
       onOk: function () {
         try { navigator.clipboard.writeText(url); v2.toast('Link copiado.'); } catch (e) { v2.toast('Copie o link no campo.'); return false; }

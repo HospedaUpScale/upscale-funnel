@@ -34,7 +34,7 @@ final class PasswordLinks
                 return false;
             }
 
-            $link = $hub . '#definir-senha=' . $token;
+            $link = $hub . \App\Security\LoginGate::inviteQuery() . '#definir-senha=' . $token;
             $subject = $invite ? 'Convite para o Upscale Funnel' : 'Redefina sua senha do Upscale Funnel';
             $message = "From: {$from}\r\nTo: {$email}\r\nSubject: {$subject}\r\n"
                 . "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n"

@@ -15,6 +15,7 @@ header('Cache-Control: no-store');
 if ($request->method() === 'GET') {
     $p = Signups::partnerForToken($pdo, (string)($request->get('t') ?? ''));
     if (!$p) JsonResponse::error('Este link de cadastro não vale mais. Peça um link novo para a upScale.', 404);
+    \App\Security\LoginGate::grant(); // libera a tela de login neste navegador
     JsonResponse::send(['status' => 'success', 'partner' => ['name' => $p['name']]]);
 }
 if ($request->method() !== 'POST') JsonResponse::error('Method not allowed', 405);
