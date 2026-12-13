@@ -333,6 +333,14 @@ class Partners
         $st = $pdo->prepare("SELECT id, status, due_date, amount, period_end FROM billing_invoices WHERE workspace_id = ? AND status <> 'cancelled' ORDER BY period_end DESC, id DESC LIMIT 1");
         $st->execute([$workspaceId]);
         $i = $st->fetch(PDO::FETCH_ASSOC);
+        try {
+            $cm = $pdo->prepare('SELECT collection_method FROM billing_accounts WHERE workspace_id = ?');
+            $cm->execute([$workspaceId]);
+            if ($cm->fetchColumn() === 'split') {
+                // Recebe por split no gateway: a parte da upScale já entra a cada Pix.
+                return ['state' => 'split', 'label' => 'Recebido no Pix', 'invoice_id' => $i ? (int)$i['id'] : null];
+            }
+        } catch (\PDOException $e) {}
         if (!$i) return ['state' => 'none', 'label' => 'Sem fatura', 'invoice_id' => null];
         if ($i['status'] === 'paid') return ['state' => 'paid', 'label' => 'Pagou', 'invoice_id' => (int)$i['id']];
         $late = !empty($i['due_date']) && $i['due_date'] < Ledger::today();
