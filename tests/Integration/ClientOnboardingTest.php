@@ -40,8 +40,9 @@ class ClientOnboardingTest extends TestCase
         $this->assertEquals($r['api_token'], $k['api_token'], 'kit mostra o token de novo');
         $this->assertTrue(str_contains($k['message'], 'Nome: oferta'));
         $this->assertTrue(str_contains($k['message'], 'Valor: upscalefunnel.site'));
-        $this->assertTrue(str_contains($k['message'], $r['api_token']));
-        $this->assertTrue(str_contains($k['message'], 'ID da campanha upScale: ' . $k['campaign_id']));
+        $this->assertTrue(!str_contains($k['message'], $r['api_token']), 'token não vai na mensagem para a plataforma');
+        $this->assertEquals($r['api_token'], $k['integration'][0]['value']);
+        $this->assertEquals((string)$k['campaign_id'], $k['integration'][1]['value']);
         $this->assertEquals('Sorteamos', $k['partner']['name']);
         $this->assertEquals(6, $k['total']);
 
