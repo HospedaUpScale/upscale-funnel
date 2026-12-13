@@ -38,6 +38,8 @@
   .lg-row a, .lg-link { color: var(--brand-text); font-weight: 600; cursor: pointer; background: none; border: 0; padding: 0; font-size: 13px; }
   .lg-form .btn.pri { height: 48px; font-size: 15px; margin-top: 4px; }
   #lg-otp-f[hidden] { display: none; }
+  #lg-setup[hidden], #lg-rc[hidden] { display: none; }
+  #lg-rc ol { columns: 2; margin: 8px 0 14px; padding-left: 22px; font: 600 13.5px/1.9 ui-monospace, Consolas, monospace; }
   .lg-foot { margin-top: 32px; font-size: 12px; color: var(--ink-3); }
   .lg-theme { position: fixed; top: 18px; right: 18px; }
   @media (max-width: 900px) { body { grid-template-columns: 1fr; } .lg-art { padding: 28px 24px 32px; min-height: 0; } .lg-claim { margin-top: 32px; } .lg-claim h2 { font-size: 28px; } .lg-stats { display: none; } }
@@ -63,9 +65,16 @@
       <label class="field">E-mail ou usuário<input id="lg-u" type="text" autocomplete="username" placeholder="voce@empresa.com" required></label>
       <label class="field lg-pass">Senha<input id="lg-p" type="password" autocomplete="current-password" placeholder="Sua senha" required><button type="button" id="lg-eye">Mostrar</button></label>
       <div class="lg-row"><label><input type="checkbox" checked> Manter conectado</label><button type="button" class="lg-link" id="lg-forgot">Esqueci a senha</button></div>
-      <label class="field" id="lg-otp-f" hidden>Código do app autenticador<input id="lg-otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 dígitos ou código de recuperação" maxlength="12"></label>
+      <div id="lg-setup" hidden><p style="margin:0 0 10px;font-size:13px;color:var(--muted)">1. Abra o app autenticador (Google Authenticator, Authy, 1Password…) e leia o QR.<br>2. Digite abaixo o código de 6 dígitos que aparece no app.</p><div id="lg-qr" style="display:flex;justify-content:center;background:#fff;border-radius:var(--r-in);padding:10px"></div><p style="margin:8px 0 0;font-size:12px;color:var(--muted)">Sem câmera? Digite esta chave no app: <code id="lg-key" style="user-select:all;word-break:break-all"></code></p></div>
+            <label class="field" id="lg-otp-f" hidden>Código do app autenticador<input id="lg-otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6 dígitos ou código de recuperação" maxlength="12"></label>
       <button class="btn pri" type="submit" id="lg-go">Entrar</button>
     </form>
+  </div>
+  <div id="lg-rc" hidden>
+    <h1>Guarde estes códigos</h1>
+    <p>Verificação em duas etapas ativada. Se perder o celular, cada código abaixo entra uma vez no lugar do código do app. Eles aparecem só agora: anote ou salve num lugar seguro.</p>
+    <ol id="lg-rc-list"></ol>
+    <button class="btn pri" type="button" id="lg-rc-go" style="width:100%">Já guardei, continuar</button>
   </div>
   <div id="lg-pw" hidden>
     <h1 id="lg-pw-t">Recuperar senha</h1>
@@ -119,6 +128,13 @@
     var body = { type: type, username: u, password: p, session: 'cookie' };
     if (!$('lg-otp-f').hidden) body.otp = $('lg-otp').value.trim();
     post('/api/admin/login.php', body).then(function (d) {
+      if (d.status === 'otp_setup_required') {
+        // Perfil que exige duas etapas e ainda sem o app: cadastra aqui mesmo antes de entrar.
+        $('lg-setup').hidden = false; $('lg-qr').innerHTML = '<img alt="QR para o app autenticador" width="180" height="180" src="' + d.qr_svg + '">';
+        $('lg-key').textContent = d.secret || '';
+        $('lg-otp-f').hidden = false; $('lg-otp').value = ''; $('lg-otp').placeholder = '6 dígitos do app'; $('lg-otp').focus();
+        err($('lg-err'), d.message || 'Cadastre o app autenticador para continuar.', true); b.disabled = false; b.textContent = 'Ativar e entrar'; return;
+      }
       if (d.status === 'otp_required') {
         // Senha certa; a conta tem verificação em duas etapas.
         $('lg-otp-f').hidden = false; $('lg-otp').value = ''; $('lg-otp').focus();
@@ -131,6 +147,13 @@
         localStorage.setItem('upscale_login_type', d.login_type || type);
         if (d.user) localStorage.setItem('upscale_user', JSON.stringify(d.user));
         var to = d.redirect && /^\/hub\/v2\//.test(d.redirect) ? d.redirect : next;
+        if (d.recovery_codes && d.recovery_codes.length) {
+          // Cadastro feito agora: mostra os códigos de recuperação uma vez antes de seguir.
+          $('lg-rc-list').innerHTML = d.recovery_codes.map(function (c) { return '<li>' + String(c).replace(/[^A-Z0-9-]/gi, '') + '</li>'; }).join('');
+          $('lg-login').hidden = true; $('lg-rc').hidden = false;
+          $('lg-rc-go').onclick = function () { location.replace(to); };
+          return;
+        }
         location.replace(to); return;
       }
       err($('lg-err'), d.message || 'E-mail ou senha incorretos.'); b.disabled = false; b.textContent = 'Entrar';

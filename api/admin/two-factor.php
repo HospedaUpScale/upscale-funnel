@@ -53,6 +53,10 @@ try {
         JsonResponse::send(['status' => 'success', 'enabled' => true, 'recovery_codes' => $codes]);
     }
     if ($action === 'disable') {
+        if (TwoFactor::required((string) ($auth['role'] ?? ''))) {
+            JsonResponse::error('Para o seu perfil a verificação em duas etapas é obrigatória e não pode ser desligada. '
+                . 'Trocou de celular? Peça a um super admin para refazer o cadastro.', 409);
+        }
         $tf->disable($userId, $code);
         JsonResponse::send(['status' => 'success', 'enabled' => false]);
     }
