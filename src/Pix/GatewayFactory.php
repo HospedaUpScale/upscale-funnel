@@ -108,6 +108,26 @@ final class GatewayFactory
         return null;
     }
 
+    /**
+     * É a vez de consultar a FastSoft por este Pix? No máximo uma vez a cada $seconds, valendo para todos os
+     * containers (marca no banco, App\Support\SharedState); sem banco, marca em arquivo local como antes.
+     */
+    public static function pollDue(int $txId, int $seconds = 15): bool
+    {
+        if (\App\Support\SharedState::available()) {
+            try {
+                return \App\Support\SharedState::claim('fs-poll:' . $txId, $seconds);
+            } catch (\PDOException $e) {
+                // cai no arquivo
+            }
+        }
+        $mark = sys_get_temp_dir() . '/upscale-fastsoft-poll-' . $txId;
+        $last = is_file($mark) ? (int)@filemtime($mark) : 0;
+        if (time() - $last < $seconds) return false;
+        @touch($mark);
+        return true;
+    }
+
     /** @param resource|null $slot */
     public static function releaseSlot($slot): void
     {

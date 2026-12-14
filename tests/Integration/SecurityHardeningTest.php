@@ -626,6 +626,8 @@ class SecurityHardeningTest extends TestCase
 
     public function testPixGenerationIsRateLimitedPerIp(): void
     {
+        // O limite fica no banco (shared_state), o mesmo que o servidor de teste usa.
+        \App\Support\SharedState::usePdo(self::$pdo);
         $limiter = new \App\Security\RateLimiter();
         $key = 'pix-upsell:127.0.0.1';
         try {
@@ -634,6 +636,7 @@ class SecurityHardeningTest extends TestCase
             $this->assertEquals(429, $status, 'Geração de Pix em massa a partir do mesmo IP é barrada.');
         } finally {
             $limiter->clear($key);
+            \App\Support\SharedState::usePdo(null);
         }
     }
 
