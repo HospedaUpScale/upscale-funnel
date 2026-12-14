@@ -166,7 +166,7 @@
         try {
           var n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
           var ms = n ? Math.round(n.loadEventStart || n.domContentLoadedEventEnd) : (Date.now() - T0);
-          if (ms > 8000) erro('slow_page', ms > 15000 ? 'A página levou mais de 15 s para abrir' : 'A página levou mais de 8 s para abrir',
+          if (ms > 8000) erro('slow_page', ms > 15000 ? 'A página demorou muito para abrir' : 'A página demorou para abrir',
             { ms: ms, primeiro_byte: n ? Math.round(n.responseStart) : null, pronta: n ? Math.round(n.domContentLoadedEventEnd) : null, rede: navigator.connection ? navigator.connection.effectiveType : null });
         } catch (x) {}
       }, 0);
