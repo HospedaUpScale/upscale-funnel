@@ -117,6 +117,33 @@ $customer = $customerRepo->upsert(
     email: $customerEmail ?: null
 );
 
+// Mesmo comprador (mesmo cadastro) com um Pix desta oferta ainda pendente: devolve o mesmo Pix.
+// Cobre clique duplo, voltar e clicar de novo, e reabrir o link — cada clique gerava uma cobrança nova.
+$stDup = $pdo->prepare("SELECT o.id AS order_id, t.* FROM orders o JOIN transactions t ON t.order_id = o.id
+    WHERE o.workspace_id = ? AND o.customer_id = ? AND o.offer_id = ? AND t.status = 'pending'
+      AND t.expires_at IS NOT NULL AND t.pix_copy_paste IS NOT NULL AND t.pix_copy_paste <> ''
+    ORDER BY t.id DESC LIMIT 1");
+$stDup->execute([$workspace->id, (int)$customer['id'], (int)$offer['id']]);
+$dup = $stDup->fetch(PDO::FETCH_ASSOC);
+if ($dup && strtotime((string)$dup['expires_at']) > time() + 60 && abs((float)$dup['amount'] - $price) < 0.005) {
+    if ($cardToken && empty($cardToken['upsell_order_id'])) {
+        try { $pdo->prepare('UPDATE order_access_tokens SET upsell_order_id = ? WHERE id = ?')->execute([(int)$dup['order_id'], (int)$cardToken['id']]); } catch (\Throwable $e) {}
+    }
+    JsonResponse::send([
+        'status'         => 'success',
+        'reused'         => true,
+        'order_id'       => (int)$dup['order_id'],
+        'transaction_id' => (int)$dup['id'],
+        'pix'            => [
+            'copy_paste' => $dup['pix_copy_paste'],
+            'qr_base64'  => $dup['pix_qr_base64'],
+            'amount'     => (float)$dup['amount'],
+            'expires_at' => $dup['expires_at'],
+        ],
+        'test_mode'      => \App\Support\PixTestMode::active($pdo, $workspace->id) && \App\Support\PixTestMode::isTestTransaction($dup),
+    ]);
+}
+
 // 3. Create Order
 $orderRepo = new OrderRepository($pdo);
 $externalOrderId = $input['order_id'] ?? $input['pedido_id'] ?? ($cardToken['external_order_id'] ?? null) ?? uniqid('ord_');

@@ -178,9 +178,21 @@ class Recorder
      * Grava um erro (agrupa) e devolve o id do grupo.
      * $e: kind, message, step, session_id, offer_id, device, browser, os, utm_source, utm_medium, utm_campaign, origin, detail(array), at (Y-m-d H:i:s UTC)
      */
+    /**
+     * Erros do navegador embutido do Instagram/Facebook (ponte do app com a página): não afetam a
+     * oferta nem a compra e só poluem a Central de erros.
+     */
+    public const NOISE = '/java object is gone|error invoking postmessage|webviewjavascriptbridge|instagram_web|fbq is not defined/i';
+
+    public static function isNoise(string $kind, string $message): bool
+    {
+        return in_array($kind, ['js_error', 'promise'], true) && preg_match(self::NOISE, $message) === 1;
+    }
+
     public static function recordError(PDO $pdo, int $workspaceId, array $e): int
     {
         $kind = (string)($e['kind'] ?? 'js_error');
+        if (self::isNoise($kind, (string)($e['message'] ?? ''))) return 0;
         $meta = self::meta($kind);
         $step = in_array($e['step'] ?? null, self::STEPS, true) && ($e['step'] ?? '') !== '' ? (string)$e['step'] : $meta['step'];
         $message = mb_substr(self::mask(self::stripUrlParams((string)($e['message'] ?? ''))), 0, 255);
