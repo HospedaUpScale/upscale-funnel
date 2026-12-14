@@ -196,16 +196,26 @@ class FastSoftGateway implements PixGatewayInterface
         ];
         $json = $body !== null ? json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
         if ($json !== null) $headers[] = 'Content-Type: application/json';
-        // Consultas (GET) tentam de novo em falha de rede, HTTP 0, 429 ou 5xx: a FastSoft às vezes não
+        // Consultas (GET) tentam de novo em falha de rede, HTTP 0 ou 5xx: a FastSoft às vezes não
         // responde a uma consulta isolada. A criação da cobrança (POST) não repete, para não gerar dois Pix.
         $tries = $method === 'GET' ? 3 : 1;
         $last = null;
+        // A FastSoft limita consultas (HTTP 429). Depois de um 429, as consultas param por 20 s neste
+        // servidor (o aviso volta 503 e a FastSoft reenvia; a tela do comprador tenta na próxima rodada).
+        $pause = sys_get_temp_dir() . '/upscale-fastsoft-429-' . substr(sha1($this->secretKey), 0, 12);
+        if ($method === 'GET' && !is_callable(self::$transport) && is_file($pause) && (int)@file_get_contents($pause) > time()) {
+            throw new GatewayException('FastSoft pediu para esperar (HTTP 429).', 429);
+        }
         for ($i = 1; $i <= $tries; $i++) {
             try {
                 [$code, $resp] = is_callable(self::$transport)
                     ? (self::$transport)($method, $url, $headers, $json)
                     : self::curl($method, $url, $headers, $json);
-                if ($i < $tries && ($code === 0 || $code === 429 || $code >= 500)) {
+                if ($code === 429) {
+                    if (!is_callable(self::$transport)) @file_put_contents($pause, (string)(time() + 20));
+                    return [$code, (string)$resp]; // repetir agora só piora o limite
+                }
+                if ($i < $tries && ($code === 0 || $code >= 500)) {
                     $last = new GatewayException('FastSoft não respondeu (HTTP ' . $code . ').', $code);
                     usleep($i * 300000);
                     continue;
