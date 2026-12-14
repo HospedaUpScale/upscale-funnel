@@ -362,6 +362,9 @@ if ($action === 'publish') {
     $publishedHtml = $draftHtml;
     $pageTitle = $title !== '' ? $title : (string)$cur['name'];
     $campaignOffer = null;
+    if (!empty($cur['campaign_id']) && !\App\Pix\GatewayFactory::checkoutReady($pdo, $targetWsId)) {
+        JsonResponse::error(\App\Pix\GatewayFactory::CHECKOUT_MISSING, 409, ['code' => 'checkout_missing']);
+    }
 
     try {
         $pdo->beginTransaction();

@@ -249,6 +249,9 @@ if ($request->method() === 'POST') {
         if (!$campaignId) {
             JsonResponse::error('Nenhuma ação encontrada para publicar.', 404);
         }
+        if (!\App\Pix\GatewayFactory::checkoutReady($pdo, $targetWsId)) {
+            JsonResponse::error(\App\Pix\GatewayFactory::CHECKOUT_MISSING, 409, ['code' => 'checkout_missing']);
+        }
 
         // Coloca status em 'published', atualiza published_at e limpa ended_at
         $stmtUp = $pdo->prepare("

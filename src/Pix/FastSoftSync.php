@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Pix;
 
 use App\Repositories\OrderRepository;
+use App\Support\PaymentReview;
 use App\Support\PaymentSettlement;
 use PDO;
 
@@ -34,7 +35,10 @@ final class FastSoftSync
             if ($tx['status'] === 'paid') return ['status' => 'paid', 'settled' => false];
             $paid = $gateway->paidAmount($remote);
             if ($paid + 0.009 < (float)$tx['amount']) {
-                return ['status' => 'pending', 'settled' => false, 'reason' => 'amount_mismatch'];
+                // Regra do Lucas: valor MENOR não libera; fica "em análise" e a equipe é avisada na hora
+                // com cobrado x pago. Valor maior ou pago depois de vencer liberam normalmente (abaixo).
+                PaymentReview::flagLowerAmount($pdo, $config, $tx, $paid, $source);
+                return ['status' => 'review', 'settled' => false, 'reason' => 'amount_mismatch'];
             }
             $order = (new OrderRepository($pdo))->find((int)$tx['order_id']);
             if (!$order) return ['status' => (string)$tx['status'], 'settled' => false, 'reason' => 'order_missing'];

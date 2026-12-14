@@ -82,9 +82,9 @@ class FastSoftGatewayTest extends TestCase
     }
 
     /** Cria pedido + cobrança FastSoft pendente, como o pix-upsell.php faz. */
-    private function pendingCharge(float $amount = 10.0): array
+    private function pendingCharge(float $amount = 10.0, array $orderExtra = []): array
     {
-        $order = (new OrderRepository(self::$pdo))->create([
+        $order = (new OrderRepository(self::$pdo))->create($orderExtra + [
             'workspace_id' => self::$wsId, 'status' => 'pending', 'external_order_id' => 'ext_' . bin2hex(random_bytes(4)),
             'total_amount' => $amount, 'upsell_amount' => $amount,
         ]);
@@ -189,7 +189,69 @@ class FastSoftGatewayTest extends TestCase
         $s = FastSoftSync::sync(self::$pdo, [], $this->gateway(), $r['tx'], 'fastsoft_webhook');
         $this->assertFalse($s['settled']);
         $this->assertEquals('amount_mismatch', $s['reason']);
-        $this->assertEquals('pending', (new TransactionRepository(self::$pdo))->find((int)$r['tx']['id'])['status']);
+        $this->assertEquals('review', $s['status']);
+        $tx = (new TransactionRepository(self::$pdo))->find((int)$r['tx']['id']);
+        $this->assertEquals('pending', $tx['status'], 'Valor menor: as cotas não são liberadas.');
+        $this->assertEquals('amount_lower', $tx['review_reason'], 'Fica "em análise".');
+        $this->assertEquals(['cobrado' => 10, 'pago' => 1, 'origem' => 'fastsoft_webhook'], json_decode($tx['review_detail'], true));
+        $this->assertTrue(\App\Support\PaymentReview::isUnderReview($tx));
+        // Aviso na hora na Central de erros, com cobrado x pago, uma vez só (o aviso e a consulta repetem).
+        FastSoftSync::sync(self::$pdo, [], $this->gateway(), $tx, 'fastsoft_poll');
+        $st = self::$pdo->prepare("SELECT g.title, g.severity, COUNT(e.id) AS n FROM error_groups g JOIN error_events e ON e.group_id = g.id
+            WHERE g.kind = 'pix_review' AND g.workspace_id = ? GROUP BY g.id");
+        $st->execute([self::$wsId]);
+        $g = $st->fetchAll();
+        $this->assertEquals(1, count($g));
+        $this->assertEquals(1, (int)$g[0]['n'], 'Um aviso por transação.');
+        $this->assertEquals('critical', $g[0]['severity']);
+        $ev = json_decode((string)self::$pdo->query("SELECT e.detail FROM error_events e JOIN error_groups g ON g.id = e.group_id WHERE g.kind = 'pix_review' ORDER BY e.id DESC LIMIT 1")->fetchColumn(), true);
+        $this->assertEquals(10, $ev['valor_cobrado'] ?? null, 'Detalhe com o valor cobrado.');
+        $this->assertEquals(1, $ev['valor_pago'] ?? null, 'Detalhe com o valor pago.');
+        $this->assertTrue(\App\Support\PaymentReview::openCount(self::$pdo, self::$wsId) >= 1, 'A Saúde mostra o pagamento em análise.');
+    }
+
+    public function testHigherAmountAndDuplicatesStillReleaseQuotasAndWarnTheTeam(): void
+    {
+        // Pagou MAIOR: libera normal.
+        $r = $this->pendingCharge(10.0);
+        self::$remote[$r['tx']['gateway_tx_id']]['status'] = 'paid';
+        self::$remote[$r['tx']['gateway_tx_id']]['amount'] = 1500;
+        $s = FastSoftSync::sync(self::$pdo, [], $this->gateway(), $r['tx'], 'fastsoft_webhook');
+        $this->assertTrue($s['settled']);
+
+        // Mesma pessoa, mesma oferta, dois Pix pagos: libera os dois e avisa a equipe.
+        $who = ['customer_id' => 777001, 'offer_id' => 888001];
+        $a = $this->pendingCharge(10.0, $who);
+        $b = $this->pendingCharge(10.0, $who);
+        foreach ([$a, $b] as $x) self::$remote[$x['tx']['gateway_tx_id']]['status'] = 'paid';
+        $this->assertTrue(FastSoftSync::sync(self::$pdo, [], $this->gateway(), $a['tx'], 'fastsoft_webhook')['settled']);
+        $dup = fn() => (int)self::$pdo->query("SELECT COUNT(*) FROM error_groups WHERE kind = 'pix_duplicate'")->fetchColumn();
+        $this->assertEquals(0, $dup(), 'O primeiro pagamento não é duplicidade.');
+        $this->assertTrue(FastSoftSync::sync(self::$pdo, [], $this->gateway(), $b['tx'], 'fastsoft_webhook')['settled'], 'O segundo também libera.');
+        $this->assertEquals(1, $dup(), 'A equipe é avisada para decidir se devolve um.');
+        // Confirmação repetida do mesmo Pix não libera de novo nem gera outro aviso.
+        $again = FastSoftSync::sync(self::$pdo, [], $this->gateway(), (new TransactionRepository(self::$pdo))->find((int)$b['tx']['id']), 'fastsoft_webhook');
+        $this->assertFalse($again['settled']);
+        $n = (int)self::$pdo->query("SELECT COUNT(*) FROM error_events e JOIN error_groups g ON g.id = e.group_id WHERE g.kind = 'pix_duplicate'")->fetchColumn();
+        $this->assertEquals(1, $n);
+    }
+
+    public function testOfferNeedsACheckoutToPublishOrSell(): void
+    {
+        $this->assertTrue(GatewayFactory::checkoutReady(self::$pdo, self::$wsId), 'FastSoft com chave: pronto.');
+        self::$pdo->prepare("INSERT INTO workspaces (type, name, slug, api_token_hash, admin_token_hash, status, gateway_provider) VALUES ('merchant', 'Sem', ?, 'c', 'd', 'active', 'mock')")
+            ->execute(['sem-checkout-' . bin2hex(random_bytes(3))]);
+        $none = (int)self::$pdo->lastInsertId();
+        $this->assertFalse(GatewayFactory::checkoutReady(self::$pdo, $none), 'Sem gateway: não publica nem vende.');
+        $this->assertTrue(GatewayFactory::checkoutReady(self::$pdo, $none, 'external_redirect'), 'Checkout externo não depende do Pix.');
+        self::$pdo->prepare("UPDATE workspaces SET gateway_provider = 'fastsoft', gateway_credentials = ? WHERE id = ?")->execute([json_encode(['secret_key' => ' ']), $none]);
+        $this->assertFalse(GatewayFactory::checkoutReady(self::$pdo, $none), 'Gateway escolhido sem chave não conta.');
+        self::$pdo->prepare('UPDATE workspaces SET pix_test_until = ? WHERE id = ?')->execute([date('Y-m-d H:i:s', time() + 3600), $none]);
+        $this->assertTrue(GatewayFactory::checkoutReady(self::$pdo, $none), 'Pix de teste ligado: dá para testar a página.');
+        $thrown = null;
+        self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$none]);
+        try { GatewayFactory::assertCheckout(self::$pdo, $none); } catch (\InvalidArgumentException $e) { $thrown = $e; }
+        $this->assertTrue($thrown !== null && $thrown->getCode() === 409);
     }
 
     public function testPaymentAfterLocalExpiryStillSettles(): void

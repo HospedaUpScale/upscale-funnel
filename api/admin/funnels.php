@@ -367,6 +367,10 @@ if ($request->method() === 'POST') {
         }
     }
 
+    if ($isPublishAction && $campaign && !CampaignPage::isPressel($templateSlug)
+        && !\App\Pix\GatewayFactory::checkoutReady($pdo, $targetWsId)) {
+        JsonResponse::error(\App\Pix\GatewayFactory::CHECKOUT_MISSING, 409, ['code' => 'checkout_missing']);
+    }
     $campaignOffer = null;
     try {
         $pdo->beginTransaction();

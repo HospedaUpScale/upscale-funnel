@@ -39,6 +39,11 @@ $offer = $offerId
 if (!$offer || empty($offer['is_active'])) {
     JsonResponse::error('Nenhuma oferta ativa encontrada para este workspace', 404);
 }
+// Sem checkout (gateway real ou Pix de teste) não há venda: antes, o Pix saía "simulado" com a chave do
+// cliente e o pagamento nunca era confirmado sozinho (regra do Lucas, 14/12/2026).
+if (!\App\Pix\GatewayFactory::checkoutReady($pdo, $workspace->id, $offer['checkout_mode'] ?? 'pix_native')) {
+    JsonResponse::error('Esta oferta ainda não está disponível para pagamento. Tente novamente mais tarde.', 409, ['code' => 'checkout_missing']);
+}
 
 // Saving an offer draft must not change the amount charged on published pages.
 $published = json_decode($offer['published_config'] ?? '', true) ?: [];
@@ -116,6 +121,33 @@ $customer = $customerRepo->upsert(
     cpf: $customerCpf ?: null,
     email: $customerEmail ?: null
 );
+
+// Mesmo comprador (mesmo cadastro) com um Pix desta oferta ainda pendente: devolve o mesmo Pix.
+// Cobre clique duplo, voltar e clicar de novo, e reabrir o link — cada clique gerava uma cobrança nova.
+$stDup = $pdo->prepare("SELECT o.id AS order_id, t.* FROM orders o JOIN transactions t ON t.order_id = o.id
+    WHERE o.workspace_id = ? AND o.customer_id = ? AND o.offer_id = ? AND t.status = 'pending'
+      AND t.expires_at IS NOT NULL AND t.pix_copy_paste IS NOT NULL AND t.pix_copy_paste <> ''
+    ORDER BY t.id DESC LIMIT 1");
+$stDup->execute([$workspace->id, (int)$customer['id'], (int)$offer['id']]);
+$dup = $stDup->fetch(PDO::FETCH_ASSOC);
+if ($dup && strtotime((string)$dup['expires_at']) > time() + 60 && abs((float)$dup['amount'] - $price) < 0.005) {
+    if ($cardToken && empty($cardToken['upsell_order_id'])) {
+        try { $pdo->prepare('UPDATE order_access_tokens SET upsell_order_id = ? WHERE id = ?')->execute([(int)$dup['order_id'], (int)$cardToken['id']]); } catch (\Throwable $e) {}
+    }
+    JsonResponse::send([
+        'status'         => 'success',
+        'reused'         => true,
+        'order_id'       => (int)$dup['order_id'],
+        'transaction_id' => (int)$dup['id'],
+        'pix'            => [
+            'copy_paste' => $dup['pix_copy_paste'],
+            'qr_base64'  => $dup['pix_qr_base64'],
+            'amount'     => (float)$dup['amount'],
+            'expires_at' => $dup['expires_at'],
+        ],
+        'test_mode'      => \App\Support\PixTestMode::active($pdo, $workspace->id) && \App\Support\PixTestMode::isTestTransaction($dup),
+    ]);
+}
 
 // 3. Create Order
 $orderRepo = new OrderRepository($pdo);

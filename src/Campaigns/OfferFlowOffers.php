@@ -105,6 +105,7 @@ final class OfferFlowOffers
         $st->execute([$offerId, $workspaceId, $campaignId]);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         if (!$row) throw new \InvalidArgumentException('Oferta não encontrada nesta campanha.', 404);
+        if ($publish) \App\Pix\GatewayFactory::assertCheckout($pdo, $workspaceId, $row['checkout_mode'] ?? 'pix_native');
 
         $stored = json_decode((string)($row['theme_config'] ?? ''), true) ?: [];
         $draft = json_decode((string)($row['draft_config'] ?? ''), true) ?: [];

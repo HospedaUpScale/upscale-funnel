@@ -222,6 +222,9 @@ if ($method === 'POST') {
         if ($action === 'publish' && trim((string)($offer['slug'] ?? '')) === '') {
             JsonResponse::error('Esta página ainda não tem endereço. Defina o endereço no painel antigo antes de publicar.', 422);
         }
+        if ($action === 'publish' && !\App\Pix\GatewayFactory::checkoutReady($pdo, (int)$offer['workspace_id'], $offer['checkout_mode'] ?? 'pix_native')) {
+            JsonResponse::error(\App\Pix\GatewayFactory::CHECKOUT_MISSING, 409, ['code' => 'checkout_missing']);
+        }
         $row = (new Draft($pdo))->save($offer, is_array($input['theme'] ?? null) ? $input['theme'] : [], $action === 'publish');
         JsonResponse::success(['action' => $action, 'version' => DeviceChecks::versionOf($row), 'is_published' => (bool)$row['is_published'],
             'published_at' => DeviceChecks::iso($row['published_at'] ?? null), 'theme' => OfferTheme::merge(Draft::storedTheme($row)),
