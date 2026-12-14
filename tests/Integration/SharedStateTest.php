@@ -79,6 +79,18 @@ class SharedStateTest extends TestCase
         $this->assertFalse(GatewayFactory::pollDue(993, 15));
     }
 
+    public function testOnlyOneContainerRunsTheBackgroundJobs(): void
+    {
+        $t = time();
+        $this->assertTrue(SharedState::lease('jobs-leader-t', 11, 180, $t), 'Primeiro container pega a posse.');
+        $this->assertFalse(SharedState::lease('jobs-leader-t', 22, 180, $t + 60), 'Segundo container espera.');
+        $this->assertTrue(SharedState::lease('jobs-leader-t', 11, 180, $t + 60), 'O dono renova.');
+        $this->assertTrue(SharedState::lease('jobs-leader-t', 11, 180, $t + 60), 'Renovar no mesmo segundo continua valendo.');
+        $this->assertFalse(SharedState::lease('jobs-leader-t', 22, 180, $t + 200));
+        $this->assertTrue(SharedState::lease('jobs-leader-t', 22, 180, $t + 241), 'Dono parado há mais de 3 min: outro assume.');
+        $this->assertFalse(SharedState::lease('jobs-leader-t', 11, 180, $t + 250));
+    }
+
     public function testPauseAndPurge(): void
     {
         SharedState::setTime('fs-429:abc', time() + 20);

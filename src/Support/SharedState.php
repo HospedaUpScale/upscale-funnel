@@ -89,6 +89,27 @@ final class SharedState
         return $up->rowCount() === 1;
     }
 
+    /**
+     * Posse renovável: true se $owner já tem a posse desta chave ou se a posse do outro venceu ($ttl s sem
+     * renovar). Usado para que só um container rode as rotinas de fundo (scripts/jobs-leader.php).
+     */
+    public static function lease(string $key, int $owner, int $ttl, ?int $now = null): bool
+    {
+        $now = $now ?? time();
+        $ins = self::mysql()
+            ? 'INSERT IGNORE INTO shared_state (k, n, a, b) VALUES (?, ?, ?, ?)'
+            : 'INSERT OR IGNORE INTO shared_state (k, n, a, b) VALUES (?, ?, ?, ?)';
+        $st = self::$pdo->prepare($ins);
+        $st->execute([$key, $owner, $now, $now]);
+        if ($st->rowCount() === 1) return true;
+        $up = self::$pdo->prepare('UPDATE shared_state SET n = ?, b = ? WHERE k = ? AND (n = ? OR b <= ?)');
+        $up->execute([$owner, $now, $key, $owner, $now - $ttl]);
+        if ($up->rowCount() === 1) return true;
+        // MySQL não conta linha "alterada" quando os valores são iguais (renovação no mesmo segundo).
+        $r = self::get($key);
+        return $r !== null && $r['n'] === $owner;
+    }
+
     /** Guarda um horário (unix) na chave, por exemplo "pausado até". */
     public static function setTime(string $key, int $until): void
     {

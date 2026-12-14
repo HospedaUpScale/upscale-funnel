@@ -48,7 +48,8 @@ RUN mkdir -p /var/www/html/storage/logs /var/www/html/uploads \
 
 # Script de inicialização (limpa quebras de linha CRLF do Windows)
 COPY deploy/start.sh /start.sh
-RUN sed -i 's/\r$//' /start.sh && chmod +x /start.sh
+COPY deploy/jobs.sh /jobs.sh
+RUN sed -i 's/\r$//' /start.sh /jobs.sh && chmod +x /start.sh /jobs.sh
 
 EXPOSE 80
 
