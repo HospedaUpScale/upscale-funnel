@@ -33,6 +33,10 @@ class FastSoftGateway implements PixGatewayInterface
     private bool $cents;
     private int $expiryMinutes;
     private string $postbackUrl;
+    /** Espera máxima por resposta (s). Rotinas de fundo: 12. Requisições do comprador: menos (ver GatewayFactory). */
+    private int $timeout;
+    /** Tentativas de uma consulta (GET). Na requisição do comprador, 1: a próxima rodada tenta de novo. */
+    private int $getTries;
 
     public function __construct(array $credentials, array $options = [])
     {
@@ -42,6 +46,8 @@ class FastSoftGateway implements PixGatewayInterface
         $this->cents = ($credentials['amount_unit'] ?? 'cents') !== 'reais';
         $this->expiryMinutes = (int)($options['expiry_minutes'] ?? 15);
         $this->postbackUrl = (string)($options['postback_url'] ?? '');
+        $this->timeout = max(2, (int)($options['timeout'] ?? 12));
+        $this->getTries = max(1, (int)($options['get_tries'] ?? 3));
     }
 
     public function createCharge(
@@ -196,16 +202,26 @@ class FastSoftGateway implements PixGatewayInterface
         ];
         $json = $body !== null ? json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
         if ($json !== null) $headers[] = 'Content-Type: application/json';
-        // Consultas (GET) tentam de novo em falha de rede, HTTP 0, 429 ou 5xx: a FastSoft às vezes não
+        // Consultas (GET) tentam de novo em falha de rede, HTTP 0 ou 5xx: a FastSoft às vezes não
         // responde a uma consulta isolada. A criação da cobrança (POST) não repete, para não gerar dois Pix.
-        $tries = $method === 'GET' ? 3 : 1;
+        $tries = $method === 'GET' ? $this->getTries : 1;
         $last = null;
+        // A FastSoft limita consultas (HTTP 429). Depois de um 429, as consultas param por 20 s neste
+        // servidor (o aviso volta 503 e a FastSoft reenvia; a tela do comprador tenta na próxima rodada).
+        $pause = sys_get_temp_dir() . '/upscale-fastsoft-429-' . substr(sha1($this->secretKey), 0, 12);
+        if ($method === 'GET' && !is_callable(self::$transport) && is_file($pause) && (int)@file_get_contents($pause) > time()) {
+            throw new GatewayException('FastSoft pediu para esperar (HTTP 429).', 429);
+        }
         for ($i = 1; $i <= $tries; $i++) {
             try {
                 [$code, $resp] = is_callable(self::$transport)
                     ? (self::$transport)($method, $url, $headers, $json)
-                    : self::curl($method, $url, $headers, $json);
-                if ($i < $tries && ($code === 0 || $code === 429 || $code >= 500)) {
+                    : self::curl($method, $url, $headers, $json, $this->timeout);
+                if ($code === 429) {
+                    if (!is_callable(self::$transport)) @file_put_contents($pause, (string)(time() + 20));
+                    return [$code, (string)$resp]; // repetir agora só piora o limite
+                }
+                if ($i < $tries && ($code === 0 || $code >= 500)) {
                     $last = new GatewayException('FastSoft não respondeu (HTTP ' . $code . ').', $code);
                     usleep($i * 300000);
                     continue;
@@ -220,11 +236,11 @@ class FastSoftGateway implements PixGatewayInterface
     }
 
     /** @return array{0:int,1:string} */
-    private static function curl(string $method, string $url, array $headers, ?string $json): array
+    private static function curl(string $method, string $url, array $headers, ?string $json, int $timeout = 12): array
     {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
-            CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => $timeout, CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
             CURLOPT_HTTPHEADER => $headers,
             // Sem sinais: evita o "timed out after 0 milliseconds" do resolvedor de DNS dentro do PHP-FPM.
             CURLOPT_NOSIGNAL => true,

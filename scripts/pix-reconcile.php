@@ -37,15 +37,20 @@ foreach ($rows as $tx) {
         $gw[$ws] = !empty($creds['secret_key']) ? new FastSoftGateway($creds) : null;
     }
     if (!$gw[$ws]) continue;
-    // Recentes: todo minuto. Mais de 30 min: cada cobrança uma vez a cada 10 min (rodízio pelo id).
+    // Menos de 3 min: a tela do comprador e o aviso da FastSoft cuidam. 3 a 30 min: a cada 2 min.
+    // Mais de 30 min: a cada 10 min (rodízio pelo id). Mantém a conta bem abaixo do limite da FastSoft.
     $age = time() - (int)strtotime((string)$tx['created_at'] . ' UTC');
-    if ($age > 1800 && ((int)$tx['id'] % 10) !== ((int)gmdate('i') % 10)) continue;
+    $min = (int)gmdate('i');
+    if ($age < 180) continue;
+    if ($age <= 1800 && ((int)$tx['id'] % 2) !== ($min % 2)) continue;
+    if ($age > 1800 && ((int)$tx['id'] % 10) !== ($min % 10)) continue;
     $checked++;
     try {
         $r = FastSoftSync::sync($pdo, $config, $gw[$ws], $tx, 'fastsoft_reconcile');
         if (!empty($r['settled'])) $settled++;
     } catch (\App\Pix\GatewayException $e) {
         $failed++;
+        if ($e->getCode() === 429) break; // limite da FastSoft: para e tenta no próximo minuto
     }
 }
 echo gmdate('c') . " pix-reconcile: conferidas=$checked liberadas=$settled sem_resposta=$failed\n";

@@ -63,7 +63,8 @@ if (!$tx) {
 }
 
 try {
-    $gateway = new FastSoftGateway($creds);
+    // Espera curta: se a FastSoft não responder a conferência, o aviso volta 503 e ela reenvia.
+    $gateway = \App\Pix\GatewayFactory::quickFastSoft($creds);
     $r = FastSoftSync::sync($pdo, $config, $gateway, $tx, 'fastsoft_webhook');
 } catch (GatewayException $e) {
     \App\Errors\Recorder::server($pdo, $wsId, 'gateway_query', 'FastSoft: falha ao reconsultar o pagamento — ' . $e->getMessage(), ['transaction_id' => (int)$tx['id']], 'tx:' . $tx['id']);

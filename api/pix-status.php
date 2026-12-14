@@ -74,19 +74,24 @@ if ($currentStatus === 'pending' && \App\Support\PixTestMode::isTestTransaction(
 }
 
 // Pix real da FastSoft: se o aviso (webhook) ainda não chegou, a própria consulta da oferta pergunta
-// à FastSoft — no máximo uma vez a cada 5 s por cobrança, para não martelar a API.
+// à FastSoft — no máximo uma vez a cada 15 s por cobrança, para não estourar o limite da API (HTTP 429).
 if (in_array($currentStatus, ['pending', 'expired'], true) && ($tx['gateway'] ?? '') === \App\Pix\FastSoftGateway::PROVIDER) {
     $mark = sys_get_temp_dir() . '/upscale-fastsoft-poll-' . $txId;
     $last = is_file($mark) ? (int)@filemtime($mark) : 0;
     $creds = is_array($workspace->gatewayCredentials ?? null) ? $workspace->gatewayCredentials : [];
-    if ($now - $last >= 5 && !empty($creds['secret_key'])) {
+    // Só com vaga livre (poucas consultas simultâneas) e com espera curta: com a FastSoft lenta, esta tela
+    // responde na hora com o que está no banco e o resto do site segue atendendo.
+    $slot = ($now - $last >= 15 && !empty($creds['secret_key'])) ? \App\Pix\GatewayFactory::pollSlot() : null;
+    if ($slot) {
         @touch($mark);
         try {
-            \App\Pix\FastSoftSync::sync($pdo, $config, new \App\Pix\FastSoftGateway($creds), $tx, 'fastsoft_poll');
+            \App\Pix\FastSoftSync::sync($pdo, $config, \App\Pix\GatewayFactory::quickFastSoft($creds), $tx, 'fastsoft_poll');
             $tx = $txRepo->find($txId) ?: $tx;
             $currentStatus = $tx['status'];
         } catch (\App\Pix\GatewayException $e) {
             // Sem resposta da FastSoft agora: segue como pendente; o aviso ou a próxima consulta resolvem.
+        } finally {
+            \App\Pix\GatewayFactory::releaseSlot($slot);
         }
     }
 }
