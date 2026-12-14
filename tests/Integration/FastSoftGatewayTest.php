@@ -124,6 +124,34 @@ class FastSoftGatewayTest extends TestCase
         $this->assertTrue(str_contains($thrown->getMessage(), 'customer.document inválido'));
     }
 
+    public function testBuyerFacingChecksWaitLessAndNeverPileUp(): void
+    {
+        // Consulta rápida (tela do comprador, aviso da FastSoft): uma tentativa só; as rotinas de fundo tentam 3 vezes.
+        $calls = 0;
+        FastSoftGateway::$transport = function () use (&$calls) { $calls++; return [502, '']; };
+        try { GatewayFactory::quickFastSoft(['secret_key' => 'sk_teste'])->fetch('tx_teste_1'); } catch (GatewayException $e) {}
+        $this->assertEquals(1, $calls, 'Na requisição do comprador não repete: a próxima rodada tenta.');
+        $calls = 0;
+        try { (new FastSoftGateway(['secret_key' => 'sk_teste']))->fetch('tx_teste_1'); } catch (GatewayException $e) {}
+        $this->assertEquals(3, $calls, 'Rotina de fundo continua paciente.');
+
+        // Vagas: no máximo FASTSOFT_POLL_SLOTS consultas da tela ao mesmo tempo.
+        putenv('FASTSOFT_POLL_SLOTS=2');
+        try {
+            $a = GatewayFactory::pollSlot();
+            $b = GatewayFactory::pollSlot();
+            $this->assertTrue($a !== null && $b !== null);
+            $this->assertEquals(null, GatewayFactory::pollSlot(), 'Sem vaga: a tela responde com o banco, sem esperar a FastSoft.');
+            GatewayFactory::releaseSlot($a);
+            $c = GatewayFactory::pollSlot();
+            $this->assertTrue($c !== null, 'Vaga liberada volta a valer.');
+            GatewayFactory::releaseSlot($b);
+            GatewayFactory::releaseSlot($c);
+        } finally {
+            putenv('FASTSOFT_POLL_SLOTS');
+        }
+    }
+
     public function testStatusesAreNormalized(): void
     {
         foreach (['paid' => 'paid', 'AUTHORIZED' => 'paid', 'waiting_payment' => 'pending', 'processing' => 'pending',
