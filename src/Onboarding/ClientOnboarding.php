@@ -5,6 +5,7 @@ namespace App\Onboarding;
 use App\Billing\Billing;
 use App\Partners\Partners;
 use App\Repositories\WorkspaceRepository;
+use App\Support\Sealed;
 use PDO;
 
 /**
@@ -151,31 +152,15 @@ final class ClientOnboarding
         return ($t !== null && hash_equals((string)$r['api_token_hash'], hash('sha256', $t))) ? $t : null;
     }
 
-    private static function key(): string
-    {
-        $E = '\\App\\Support\\Env';
-        $k = '';
-        foreach (['APP_KEY', 'POSTBACK_SECRET', 'SUPER_ADMIN_TOKEN', 'DB_PASSWORD'] as $n) {
-            $k = (string)(class_exists($E) ? $E::get($n, '') : (getenv($n) ?: ''));
-            if ($k !== '') break;
-        }
-        if ($k === '') $k = 'upscale-local';
-        return hash('sha256', 'onboarding-token|' . $k, true);
-    }
-
+    /** Cifra do token guardado (o uso 'onboarding-token' é o mesmo de antes da extração para Sealed). */
     private static function seal(string $plain): string
     {
-        $iv = random_bytes(12);
-        $ct = openssl_encrypt($plain, 'aes-256-gcm', self::key(), OPENSSL_RAW_DATA, $iv, $tag);
-        return base64_encode($iv . $tag . $ct);
+        return Sealed::seal($plain, 'onboarding-token');
     }
 
     private static function open(string $sealed): ?string
     {
-        $b = base64_decode($sealed, true);
-        if ($b === false || strlen($b) < 29) return null;
-        $p = openssl_decrypt(substr($b, 28), 'aes-256-gcm', self::key(), OPENSSL_RAW_DATA, substr($b, 0, 12), substr($b, 12, 16));
-        return $p === false ? null : $p;
+        return Sealed::open($sealed, 'onboarding-token');
     }
 
     /** Mensagem pronta para a plataforma da rifa (WhatsApp): só o apontamento do domínio. */
