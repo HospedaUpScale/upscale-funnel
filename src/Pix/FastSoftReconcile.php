@@ -27,7 +27,7 @@ final class FastSoftReconcile
         $st = $pdo->prepare(
             "SELECT t.*, o.workspace_id AS ws_id FROM transactions t
                JOIN orders o ON o.id = t.order_id
-              WHERE t.gateway = ? AND t.gateway_tx_id IS NOT NULL AND t.gateway_tx_id <> ''
+              WHERE t.gateway = ? AND t.gateway_tx_id IS NOT NULL AND t.gateway_tx_id <> '' AND t.review_reason IS NULL
                 AND t.created_at <= ?
                 AND ((t.status = 'pending' AND t.created_at >= ?) OR (t.status = 'expired' AND t.created_at >= ?))
               ORDER BY t.id LIMIT " . max(1, $limit)

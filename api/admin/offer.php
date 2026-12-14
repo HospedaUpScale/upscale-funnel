@@ -257,6 +257,10 @@ if ($request->method() === 'POST') {
         $slug = 'booster-' . ($existing ? $existing['id'] : time());
     }
 
+    if ($action === 'publish' && !\App\Pix\GatewayFactory::checkoutReady($pdo, $targetWsId, $checkoutMode)) {
+        JsonResponse::error(\App\Pix\GatewayFactory::CHECKOUT_MISSING, 409, ['code' => 'checkout_missing']);
+    }
+
     // Validar unicidade de slug se for publicar
     if ($action === 'publish') {
         $stmtSlugCheck = $pdo->prepare("SELECT id FROM upsell_offers WHERE slug = ? AND id != ? LIMIT 1");

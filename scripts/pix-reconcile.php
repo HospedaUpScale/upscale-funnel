@@ -21,7 +21,7 @@ $pdo = Connection::make();
 $since = gmdate('Y-m-d H:i:s', time() - $hours * 3600);
 
 $st = $pdo->prepare("SELECT t.*, o.workspace_id FROM transactions t JOIN orders o ON o.id = t.order_id
-    WHERE t.gateway = ? AND t.status IN ('pending','expired') AND t.created_at >= ? AND t.gateway_tx_id IS NOT NULL AND t.gateway_tx_id <> ''
+    WHERE t.gateway = ? AND t.status IN ('pending','expired') AND t.created_at >= ? AND t.gateway_tx_id IS NOT NULL AND t.gateway_tx_id <> '' AND t.review_reason IS NULL
     ORDER BY t.id DESC LIMIT 200");
 $st->execute([FastSoftGateway::PROVIDER, $since]);
 $rows = $st->fetchAll(PDO::FETCH_ASSOC);

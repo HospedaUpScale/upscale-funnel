@@ -199,6 +199,9 @@ final class HealthMonitor
             $st->execute([$wsId, $since]);
             $fails = (int)$st->fetchColumn();
         } catch (\PDOException $e) {}
+        $review = \App\Support\PaymentReview::openCount($this->pdo, $wsId);
+        $this->add('pix_analise', 'Pagamentos em análise', $review ? 'fail' : 'ok',
+            $review ? $review . ' pagamento(s) com valor menor que o cobrado, sem cotas liberadas. Veja a Central de erros.' : 'Nenhum pagamento em análise.');
         $this->add('pix_compradores', 'Pix das ofertas (última hora)', $fails ? 'fail' : 'ok',
             $fails ? $fails . ' Pix de comprador falharam na última hora. Veja a Central de erros.' : 'Nenhuma falha ao gerar Pix para compradores.');
     }

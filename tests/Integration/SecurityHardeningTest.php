@@ -26,6 +26,9 @@ class SecurityHardeningTest extends TestCase
     private static ?PDO $pdo = null;
     private static array $ws = [];
 
+    /** Pix de teste ligado = checkout pronto nos clientes de teste (sem gateway real). */
+    private const CHECKOUT_ON = '2099-01-01 00:00:00';
+
     protected function setUp(): void
     {
         if (self::$server !== null) {
@@ -58,6 +61,8 @@ class SecurityHardeningTest extends TestCase
             )->execute([$slug, $slug, hash('sha256', $apiToken), hash('sha256', 'adm_' . $apiToken)]);
             self::$ws[$slug] = ['id' => (int) self::$pdo->lastInsertId(), 'api_token' => $apiToken];
         }
+        // Sem checkout não há venda nem publicação (regra do Lucas): os clientes de teste vendem pelo Pix de teste.
+        self::$pdo->exec("UPDATE workspaces SET pix_test_until = '" . self::CHECKOUT_ON . "'");
 
         $port = random_int(20000, 40000);
         self::$baseUrl = "http://127.0.0.1:{$port}";
@@ -210,12 +215,18 @@ class SecurityHardeningTest extends TestCase
             $this->http('POST', '/api/pix-test-pay.php', array_merge(['transaction_id' => $pix['transaction_id'], 'token' => $pix['card']], $extra), array_merge(['Host: ' . $host], $headers));
 
         try {
-            // Desligado (padrão): nada de simular.
+            // Pix de teste ligado: um Pix gerado, depois desligado (sem gateway real): nada de simular.
             $pix = $novoPix();
-            $this->assertFalse($pix['test_mode']);
+            self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$wsId]);
             [$off] = $simular($pix);
             $this->assertEquals(403, $off);
             $this->assertEquals('pending', $this->txStatus($pix['transaction_id']));
+            // Desligado e sem gateway real: não há checkout, a oferta não vende (regra do Lucas).
+            [, $sale] = $this->http('POST', '/api/v1/webhook.php', ['order_id' => 'pt_' . bin2hex(random_bytes(4)), 'amount' => 20, 'status' => 'paid', 'customer' => ['name' => 'Comprador Teste']],
+                ['Authorization: Bearer ' . self::$ws['sec-a']['api_token']]);
+            [$noCheckout, $noCheckoutData] = $this->http('POST', '/api/pix-upsell.php', ['offer_id' => $offerId, 'token' => $sale['token']], ['Host: sec-a']);
+            $this->assertEquals(409, $noCheckout);
+            $this->assertEquals('checkout_missing', $noCheckoutData['code'] ?? null);
 
             // Só quem administra o workspace liga.
             [$foreign] = $this->http('POST', $hook, ['action' => 'pix_test', 'enabled' => true], $adminB);
@@ -282,7 +293,7 @@ class SecurityHardeningTest extends TestCase
             [$afterOff] = $simular($pix);
             $this->assertEquals(403, $afterOff);
         } finally {
-            self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$wsId]);
+            self::$pdo->prepare("UPDATE workspaces SET pix_test_until = '" . self::CHECKOUT_ON . "' WHERE id = ?")->execute([$wsId]);
             self::$pdo->prepare('DELETE FROM upsell_offers WHERE id = ?')->execute([$offerId]);
         }
     }
@@ -342,14 +353,14 @@ class SecurityHardeningTest extends TestCase
             $envelhecer($real['transaction_id'], 60);
             $this->assertFalse($consultar($real['transaction_id'])['paid']);
 
-            // Desligar zera a confirmação automática.
+            // Desligar zera a confirmação automática (Pix gerado antes; desligado e sem gateway, não se vende mais).
+            $depois = $novoPix();
             [, $offData] = $this->http('POST', $hook, ['action' => 'pix_test', 'enabled' => false, 'workspace_id' => $wsId], $adminA);
             $this->assertEquals(0, $offData['pix_test_auto']);
-            $depois = $novoPix();
             $envelhecer($depois['transaction_id'], 60);
             $this->assertFalse($consultar($depois['transaction_id'])['paid']);
         } finally {
-            self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL, pix_test_auto_seconds = NULL WHERE id = ?')->execute([$wsId]);
+            self::$pdo->prepare("UPDATE workspaces SET pix_test_until = '" . self::CHECKOUT_ON . "', pix_test_auto_seconds = NULL WHERE id = ?")->execute([$wsId]);
             self::$pdo->prepare('DELETE FROM upsell_offers WHERE id = ?')->execute([$offerId]);
         }
     }
@@ -540,7 +551,7 @@ class SecurityHardeningTest extends TestCase
             $this->assertEquals(200, $on);
             $this->assertEquals('paid', $this->txStatus($p['tx']['id']));
         } finally {
-            self::$pdo->prepare('UPDATE workspaces SET pix_test_until = NULL WHERE id = ?')->execute([$wsId]);
+            self::$pdo->prepare("UPDATE workspaces SET pix_test_until = '" . self::CHECKOUT_ON . "' WHERE id = ?")->execute([$wsId]);
         }
     }
 

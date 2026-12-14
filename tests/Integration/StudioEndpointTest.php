@@ -131,7 +131,19 @@ require ' . var_export(dirname(__DIR__, 2) . '/api/admin/v2/estudio.php', true) 
         $this->assertEquals(0, (int)$row['is_published']);
         $this->assertEquals(90.0, (float)$row['price']);
 
-        [$code, $d] = $this->json('POST', ['action' => 'publish'], ['workspace_id' => 1, 'offer_id' => $this->offerId, 'theme' => []]);
+        // Sem checkout (gateway real ou Pix de teste) a oferta não publica (regra do Lucas).
+        $ws = $this->pdo->query('SELECT gateway_provider, gateway_credentials, pix_test_until FROM workspaces WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+        try {
+            $this->pdo->exec("UPDATE workspaces SET gateway_provider = 'mock', gateway_credentials = NULL, pix_test_until = NULL WHERE id = 1");
+            [$code, $d] = $this->json('POST', ['action' => 'publish'], ['workspace_id' => 1, 'offer_id' => $this->offerId, 'theme' => []]);
+            $this->assertEquals(409, $code);
+            $this->assertEquals('checkout_missing', $d['code'] ?? null);
+            $this->pdo->exec("UPDATE workspaces SET pix_test_until = '2099-01-01 00:00:00' WHERE id = 1");
+            [$code, $d] = $this->json('POST', ['action' => 'publish'], ['workspace_id' => 1, 'offer_id' => $this->offerId, 'theme' => []]);
+        } finally {
+            $this->pdo->prepare('UPDATE workspaces SET gateway_provider = ?, gateway_credentials = ?, pix_test_until = ? WHERE id = 1')
+                ->execute([$ws['gateway_provider'], $ws['gateway_credentials'], $ws['pix_test_until']]);
+        }
         $this->assertEquals(200, $code);
         $row = $this->pdo->query('SELECT * FROM upsell_offers WHERE id = ' . $this->offerId)->fetch(PDO::FETCH_ASSOC);
         $this->assertEquals(1, (int)$row['is_published']);

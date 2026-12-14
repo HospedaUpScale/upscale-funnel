@@ -37,6 +37,11 @@ class PaymentSettlement
             ];
         }
 
+        // Mesma pessoa pagou outro Pix desta oferta há pouco: libera os dois e avisa a equipe (regra do Lucas).
+        if (!in_array($source, ['pix_test', 'manual_test'], true)) {
+            PaymentReview::checkDuplicate($pdo, $config, $order, $transaction);
+        }
+
         // Aviso à rifa na hora; se ela não confirmar, a fila (postback_outbox) reenvia depois.
         $d = self::deliver($pdo, $config, (int)$order['id'], true);
         $customer = $d['customer'];

@@ -39,6 +39,11 @@ $offer = $offerId
 if (!$offer || empty($offer['is_active'])) {
     JsonResponse::error('Nenhuma oferta ativa encontrada para este workspace', 404);
 }
+// Sem checkout (gateway real ou Pix de teste) não há venda: antes, o Pix saía "simulado" com a chave do
+// cliente e o pagamento nunca era confirmado sozinho (regra do Lucas, 14/12/2026).
+if (!\App\Pix\GatewayFactory::checkoutReady($pdo, $workspace->id, $offer['checkout_mode'] ?? 'pix_native')) {
+    JsonResponse::error('Esta oferta ainda não está disponível para pagamento. Tente novamente mais tarde.', 409, ['code' => 'checkout_missing']);
+}
 
 // Saving an offer draft must not change the amount charged on published pages.
 $published = json_decode($offer['published_config'] ?? '', true) ?: [];

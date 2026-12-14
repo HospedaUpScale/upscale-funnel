@@ -73,6 +73,16 @@ if ($currentStatus === 'pending' && \App\Support\PixTestMode::isTestTransaction(
     }
 }
 
+// Pagamento "em análise" (pago com valor menor que o cobrado): não libera nem vence; a equipe já foi avisada.
+if (\App\Support\PaymentReview::isUnderReview($tx)) {
+    JsonResponse::send([
+        'status'             => 'success',
+        'transaction_status' => 'review',
+        'paid'               => false,
+        'message'            => 'Recebemos seu pagamento, mas o valor ficou diferente do cobrado. Ele está em análise e a equipe vai falar com você.',
+    ]);
+}
+
 // Pix real da FastSoft: se o aviso (webhook) ainda não chegou, a própria consulta da oferta pergunta
 // à FastSoft — no máximo uma vez a cada 15 s por cobrança, para não estourar o limite da API (HTTP 429).
 if (in_array($currentStatus, ['pending', 'expired'], true) && ($tx['gateway'] ?? '') === \App\Pix\FastSoftGateway::PROVIDER) {

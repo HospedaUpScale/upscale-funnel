@@ -114,6 +114,11 @@ if ($method === 'POST') {
         JsonResponse::success(['message' => 'Rascunho descartado. Voltou para o que está publicado.']);
     }
 
+    if (in_array($action, ['publish', 'toggle'], true) && ($action === 'publish' || filter_var($input['is_active'] ?? false, FILTER_VALIDATE_BOOLEAN))
+        && !\App\Pix\GatewayFactory::checkoutReady($pdo, $wsId)) {
+        JsonResponse::error(\App\Pix\GatewayFactory::CHECKOUT_MISSING, 409, ['code' => 'checkout_missing']);
+    }
+
     if ($action === 'publish') {
         if (!isset($input['definition'])) {
             try {

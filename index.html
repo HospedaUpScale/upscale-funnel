@@ -2575,6 +2575,11 @@
       fetch('api/pix-status.php?tx_id=' + txId + (param(['token']) ? '&token=' + encodeURIComponent(param(['token'])) : '') + (currentStatusKey ? '&key=' + encodeURIComponent(currentStatusKey) : ''))
         .then(function (r) { return r.json(); })
         .then(function (res) {
+          if (res.status === 'success' && res.transaction_status === 'review' && txId === currentTxId) {
+            clearInterval(pollingTimer);
+            texto('pix-status-info', res.message || 'Pagamento em análise');
+            return;
+          }
           if (res.status === 'success' && res.paid && !confirmado && txId === currentTxId) {
             confirmado = true;
             clearInterval(pollingTimer);

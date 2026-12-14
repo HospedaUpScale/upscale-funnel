@@ -72,8 +72,6 @@ try {
     fastsoft_out(503, ['status' => 'retry', 'message' => 'Não foi possível confirmar agora.']);
 }
 
-if (($r['reason'] ?? '') === 'amount_mismatch') {
-    \App\Errors\Recorder::server($pdo, $wsId, 'pix_error', 'FastSoft: valor pago menor que o da cobrança — cotas não liberadas', ['transaction_id' => (int)$tx['id']], 'tx:' . $tx['id']);
-}
+// Valor pago menor: FastSoftSync já marcou "em análise" e avisou a equipe (App\Support\PaymentReview).
 
 fastsoft_out(200, ['status' => 'success', 'transaction_status' => $r['status'], 'settled' => $r['settled']]);
