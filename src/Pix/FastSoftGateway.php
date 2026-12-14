@@ -208,8 +208,8 @@ class FastSoftGateway implements PixGatewayInterface
         $last = null;
         // A FastSoft limita consultas (HTTP 429). Depois de um 429, as consultas param por 20 s neste
         // servidor (o aviso volta 503 e a FastSoft reenvia; a tela do comprador tenta na próxima rodada).
-        $pause = sys_get_temp_dir() . '/upscale-fastsoft-429-' . substr(sha1($this->secretKey), 0, 12);
-        if ($method === 'GET' && !is_callable(self::$transport) && is_file($pause) && (int)@file_get_contents($pause) > time()) {
+        $pauseKey = 'fs-429:' . substr(sha1($this->secretKey), 0, 12);
+        if ($method === 'GET' && !is_callable(self::$transport) && self::pausedUntil($pauseKey) > time()) {
             throw new GatewayException('FastSoft pediu para esperar (HTTP 429).', 429);
         }
         for ($i = 1; $i <= $tries; $i++) {
@@ -218,7 +218,7 @@ class FastSoftGateway implements PixGatewayInterface
                     ? (self::$transport)($method, $url, $headers, $json)
                     : self::curl($method, $url, $headers, $json, $this->timeout);
                 if ($code === 429) {
-                    if (!is_callable(self::$transport)) @file_put_contents($pause, (string)(time() + 20));
+                    if (!is_callable(self::$transport)) self::pause($pauseKey, time() + 20);
                     return [$code, (string)$resp]; // repetir agora só piora o limite
                 }
                 if ($i < $tries && ($code === 0 || $code >= 500)) {
@@ -233,6 +233,27 @@ class FastSoftGateway implements PixGatewayInterface
             }
         }
         throw $last ?? new GatewayException('FastSoft fora do ar.', 0);
+    }
+
+    /**
+     * Pausa depois de HTTP 429, valendo para todos os containers (banco, App\Support\SharedState);
+     * sem banco, em arquivo local como antes.
+     */
+    private static function pause(string $key, int $until): void
+    {
+        if (\App\Support\SharedState::available()) {
+            try { \App\Support\SharedState::setTime($key, $until); return; } catch (\PDOException $e) {}
+        }
+        @file_put_contents(sys_get_temp_dir() . '/upscale-' . str_replace(':', '-', $key), (string)$until);
+    }
+
+    private static function pausedUntil(string $key): int
+    {
+        if (\App\Support\SharedState::available()) {
+            try { return \App\Support\SharedState::time($key); } catch (\PDOException $e) {}
+        }
+        $f = sys_get_temp_dir() . '/upscale-' . str_replace(':', '-', $key);
+        return is_file($f) ? (int)@file_get_contents($f) : 0;
     }
 
     /** @return array{0:int,1:string} */
