@@ -55,6 +55,7 @@ find /var/www/html/storage -type f -exec chmod 664 {} \;
 #   a cada 30 minutos ..... reconcile-run (mesma conferência para as últimas 48 h, a cauda longa)
 #   a cada 2 minutos ...... metrics-run (números do painel), alerts-run (alertas), monitor (Saúde)
 #   1x por dia (07:30 UTC)  errors-cleanup
+#   1x por dia (04:00 UTC = 01:00 Brasília)  reconcile-daily (pago × entregue × comissão do dia anterior)
 #   1x por dia (03:00 UTC = 00:00 Brasília)  split-run (fecha como pago o período dos clientes com split; alimenta os parceiros)
 # Cobrança (billing-run, billing-reminders) e repasse de parceiros (partners-run) NÃO rodam
 # sozinhos: mandam mensagem/cobrança para clientes e ficam para ligar quando forem decididos.
@@ -84,6 +85,10 @@ find /var/www/html/storage -type f -exec chmod 664 {} \;
         # Fechamento dos clientes com split à meia-noite de Brasília (03:00 UTC): fecha o dia que acabou; só registra como pago.
         if [ "$(date -u +%H%M)" \> "0259" ] && [ "$(cat $L/.split-run 2>/dev/null)" != "$TODAY" ]; then
             run split-run.php && echo "$TODAY" > $L/.split-run
+        fi
+        # Conciliação diária do dia anterior (Brasília): divergências vão para a Central de erros.
+        if [ "$(date -u +%H%M)" \> "0359" ] && [ "$(cat $L/.reconcile-daily 2>/dev/null)" != "$TODAY" ]; then
+            run reconcile-daily.php && echo "$TODAY" > $L/.reconcile-daily
         fi
         i=$((i + 1))
         sleep 60
