@@ -26,7 +26,7 @@ use PDO;
 final class HealthMonitor
 {
     public const RULE = 'saude';
-    public const PIX_CHARGE_EVERY_MIN = 60;
+    public const PIX_CHARGE_EVERY_MIN = 360; // só quando não houve Pix de comprador na última hora
 
     /** @var callable(string,string,array,int):array{0:int,1:string,2:string} */
     private $http;
@@ -161,7 +161,22 @@ final class HealthMonitor
             $this->add('pix_gateway', 'Pix: conexão com a FastSoft', 'fail', 'Sem resposta da FastSoft: ' . mb_substr($e->getMessage(), 0, 160));
         }
 
-        // Cobrança real de R$ 1 (sem pedido) uma vez por hora: prova que o Pix sai de verdade.
+        // Prova de que o Pix sai de verdade: um Pix real de comprador na última hora já basta (não cria
+        // cobrança). Sem venda recente (madrugada), cria uma cobrança de R$ 1 no máximo a cada 6 h — antes
+        // era toda hora, e essas cobranças nunca pagas derrubavam a taxa de Pix pago vista pelo banco.
+        try {
+            $stReal = $this->pdo->prepare("SELECT MAX(t.created_at) FROM transactions t JOIN orders o ON o.id = t.order_id
+                WHERE o.workspace_id = ? AND t.gateway = ? AND t.gateway_tx_id IS NOT NULL AND t.gateway_tx_id <> '' AND t.created_at >= ?");
+            $stReal->execute([$wsId, FastSoftGateway::PROVIDER, gmdate('Y-m-d H:i:s', time() - 3600)]);
+            $realAt = (string)($stReal->fetchColumn() ?: '');
+        } catch (\Throwable $e) {
+            $realAt = '';
+        }
+        if ($realAt !== '' && !$force) {
+            $this->add('pix_cobranca', 'Pix: cobrança real', 'ok', 'Último Pix de comprador gerado às ' . gmdate('H:i', (strtotime($realAt . ' UTC') ?: time()) - 3 * 3600) . '.');
+            $due = false;
+            $last = null;
+        } else {
         $last = $this->lastCheck($wsId, 'pix_cobranca');
         $due = $force || !$last || (time() - (strtotime((string)$last['checked_at'] . ' UTC') ?: 0)) >= self::PIX_CHARGE_EVERY_MIN * 60 || $last['status'] !== 'ok';
         if ($due) {
@@ -173,6 +188,7 @@ final class HealthMonitor
             }
         } else {
             $this->results[] = ['key' => 'pix_cobranca', 'label' => $last['label'], 'status' => $last['status'], 'message' => $last['message'], 'detail' => [], 'keep_time' => true];
+        }
         }
 
         // Pix das ofertas que falharam para compradores na última hora.

@@ -2461,6 +2461,10 @@
     }
 
     var btn = $('btn-cta');
+    // Clique duplo / toques repetidos: um Pix por vez.
+    if (btn.classList.contains('loading') || btn.dataset.gerando === '1') return;
+    btn.dataset.gerando = '1';
+    setTimeout(function () { btn.dataset.gerando = ''; }, 4000);
     var origLabel = $('cta-label').textContent;
     btn.classList.add('loading');
     $('cta-label').textContent = 'Gerando Pix Seguro...';
