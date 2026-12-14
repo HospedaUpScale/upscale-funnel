@@ -12,6 +12,7 @@
 #   a cada minuto ......... pix-reconcile (Pix da FastSoft pagos sem aviso nas últimas 2 h: libera as cotas)
 #   a cada 30 minutos ..... reconcile-run (mesma conferência para as últimas 48 h, a cauda longa)
 #   a cada 2 minutos ...... metrics-run (números do painel), alerts-run (alertas), monitor (Saúde)
+#   a cada 10 minutos ..... events-rollup (resumo por hora das visitas; limpeza do bruto desligada até decisão, P-11)
 #   1x por dia (07:30 UTC)  errors-cleanup
 #   1x por dia (04:00 UTC = 01:00 Brasília)  reconcile-daily (pago × entregue × comissão do dia anterior)
 #   1x por dia (03:00 UTC = 00:00 Brasília)  split-run (fecha como pago o período dos clientes com split; alimenta os parceiros)
@@ -34,6 +35,9 @@ while true; do
     run pix-reconcile.php   # Pix pagos cujo aviso da FastSoft se perdeu: libera as cotas em até 1 min
     if [ $((i % 30)) -eq 0 ]; then
         run reconcile-run.php   # cauda longa (48 h), pouco frequente para não pressionar a API da FastSoft
+    fi
+    if [ $((i % 10)) -eq 0 ]; then
+        run events-rollup.php --cleanup   # --cleanup só apaga algo com EVENTS_RAW_KEEP_DAYS definido
     fi
     if [ $((i % 2)) -eq 0 ]; then
         run metrics-run.php --quiet
