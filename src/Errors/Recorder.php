@@ -45,6 +45,8 @@ class Recorder
             'O comprador pagou duas vezes a mesma oferta em pouco tempo. As cotas dos dois pagamentos foram liberadas. Decida se devolve um deles.'],
         'reconciliation'  => ['A conciliação do dia encontrou divergência', 'high', 'pix',
             'A conferência diária comparou o que foi pago, o que a rifa confirmou e a comissão, e algo não fechou (aviso à rifa pendente ou recusado, Pix pago com pedido em aberto ou pagamento em análise). O detalhe lista os pedidos.'],
+        'cors_origin'     => ['Um site fora da lista chamou a API', 'low', 'webhook',
+            'Uma página de outro domínio chamou a API do comprador. Hoje isso ainda é liberado (CORS_MODE=report). Se o site for de um cliente ou parceiro, inclua em CORS_EXTRA_ORIGINS antes de ligar CORS_MODE=enforce; se não for, é seguro fechar.'],
         'raffle_notify'   => ['A rifa não recebeu o aviso de cotas pagas', 'critical', 'rifa',
             'O Pix foi pago, mas a plataforma da rifa não confirmou o recebimento das cotas. O comprador pagou e os números podem não aparecer na rifa.'],
         'sale_refused'    => ['A venda da rifa foi recusada pelo sistema', 'high', 'webhook',

@@ -13,7 +13,8 @@ $input = $request->method() === 'POST' ? $request->all() : [];
 $offerId = (int)($request->get('offer_id') ?? ($input['offer_id'] ?? 0));
 $event = (string)($request->get('event') ?? ($input['event'] ?? ''));
 
-if ($offerId > 0 && in_array($event, ['view', 'scratch_win'], true)) {
+// Limite por IP (src/Security/TrackLimit.php): acima dele responde igual, mas não grava.
+if ($offerId > 0 && in_array($event, ['view', 'scratch_win'], true) && \App\Security\TrackLimit::allow('track')) {
     try {
         $stmt = $pdo->prepare("SELECT id, workspace_id, campaign_id FROM upsell_offers WHERE id = ? AND is_active = 1 LIMIT 1");
         $stmt->execute([$offerId]);

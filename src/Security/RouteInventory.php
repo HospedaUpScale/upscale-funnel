@@ -106,8 +106,10 @@ final class RouteInventory
             . "2. As rotas marcadas \"só AdminAuth\" comparam o papel direto no código, sem a matriz de permissões do `Access` "
             . "(gestor de contas, operador). É o alvo da tarefa 2.2.\n"
             . "3. $local rotas dispensam login quando `APP_ENV=local`. Produção nunca pode subir com `APP_ENV=local`.\n"
-            . "4. CORS: `api/admin/*` só aceita o próprio domínio e não abre em iframe (**corrigido**); as rotas do comprador e "
-            . "das integrações seguem com `Access-Control-Allow-Origin: *`, porque as páginas de oferta rodam nos domínios dos clientes.
+            . "4. CORS: `api/admin/*` só aceita o próprio domínio e não abre em iframe (**corrigido**). As rotas do comprador e "
+            . "das integrações usam lista de origens (`src/Security/Cors.php`): o próprio domínio, o domínio base, os domínios "
+            . "dos clientes e `CORS_EXTRA_ORIGINS`. Em `CORS_MODE=report` (padrão) ainda liberam para todos e registram origens "
+            . "desconhecidas na Central de erros; `CORS_MODE=enforce` fecha para a lista.
 "
             . "5. `api/v1/offer.php` aceita `workspace_id` na URL e devolve a oferta ativa de qualquer cliente (dado público da oferta; risco baixo).\n\n"
             . "## Rotas\n\n"
