@@ -18,11 +18,7 @@ if (!$auth && ($config['app_env'] ?? 'production') !== 'local') {
 $targetWsId = (int)($request->get('workspace_id') ?? ($auth['workspace']->id ?? 2));
 if ($targetWsId <= 0) $targetWsId = $auth['workspace']->id ?? 2;
 
-if ($auth && $auth['role'] !== 'super_admin') {
-    $allowedIds = [$auth['workspace']->id];
-    foreach ($wsRepo->findDescendants($auth['workspace']->id) as $descendant) $allowedIds[] = $descendant->id;
-    if (!in_array($targetWsId, $allowedIds, true)) JsonResponse::error('Acesso negado para este workspace.', 403);
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'pages.edit'); // escopo + permissão pela matriz do Access (plano 2.2)
 
 function funnelSlug(string $value): string
 {

@@ -23,15 +23,7 @@ if ($targetWsId === 0) {
     $targetWsId = ($auth && $auth['workspace']) ? $auth['workspace']->id : 1;
 }
 
-if ($auth && $auth['role'] !== 'super_admin') {
-    if ($auth['workspace']->id !== $targetWsId) {
-        $descendants = $wsRepo->findDescendants($auth['workspace']->id);
-        $allowedIds = array_map(fn($w) => $w->id, $descendants);
-        if (!in_array($targetWsId, $allowedIds, true)) {
-            JsonResponse::error('Acesso negado para esta oferta/subconta.', 403);
-        }
-    }
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'pages.edit'); // escopo + permissão pela matriz do Access (plano 2.2)
 
 $targetCampaignId = (int)$request->get('campaign_id', 0);
 $offerRole = (string)$request->get('offer_role', 'upsell');

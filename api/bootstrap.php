@@ -115,9 +115,9 @@ if ($isAdminApi) {
     header('Referrer-Policy: no-referrer');
     header('Cache-Control: no-store');
 } else {
-    header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Api-Token, Token, X-Admin-Token, X-Debug-Workspace, X-Workspace');
+    // Lista de origens (src/Security/Cors.php). Padrão CORS_MODE=report: libera para todos como antes e
+    // registra na Central de erros quem chama de um site fora da lista; enforce fecha para a lista.
+    \App\Security\Cors::apply($pdo, (int)$workspace->id, (string)($config['base_domain'] ?? ''));
 }
 header('X-Content-Type-Options: nosniff');
 $isHttps = (($_SERVER['HTTPS'] ?? '') === 'on') || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';

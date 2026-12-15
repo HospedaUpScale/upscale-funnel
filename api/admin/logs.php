@@ -15,16 +15,7 @@ if (!$auth && ($config['app_env'] ?? 'production') !== 'local') {
 
 // Target workspace
 $targetWsId = (int)($request->get('workspace_id') ?? $workspace->id);
-if ($auth && $auth['role'] !== 'super_admin') {
-    // If not super admin, check if target is self or a descendant
-    if ($auth['workspace']->id !== $targetWsId) {
-        $descendants = $wsRepo->findDescendants($auth['workspace']->id);
-        $allowedIds = array_map(fn($w) => $w->id, $descendants);
-        if (!in_array($targetWsId, $allowedIds, true)) {
-            JsonResponse::error('Forbidden for this workspace', 403);
-        }
-    }
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'finance.read'); // escopo + permissão pela matriz do Access (plano 2.2)
 
 $logFile = \App\Support\LogPath::file($targetWsId . '.pedidos.log');
 $logs = [];

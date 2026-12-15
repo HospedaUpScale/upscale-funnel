@@ -25,12 +25,7 @@ $targetWsId = (int)($request->get('workspace_id') ?? ($input['workspace_id'] ?? 
 if ($targetWsId <= 0) {
     $targetWsId = ($auth && $auth['workspace']) ? $auth['workspace']->id : 2;
 }
-if ($auth && $auth['role'] !== 'super_admin' && $auth['workspace']->id !== $targetWsId) {
-    $allowedIds = array_map(fn($w) => $w->id, $wsRepo->findDescendants($auth['workspace']->id));
-    if (!in_array($targetWsId, $allowedIds, true)) {
-        JsonResponse::error('Acesso negado para este workspace/campanha.', 403);
-    }
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'pages.edit'); // escopo + permissão pela matriz do Access (plano 2.2)
 
 $campaignId = (int)($request->get('campaign_id') ?? ($input['campaign_id'] ?? 0));
 if ($campaignId <= 0) {

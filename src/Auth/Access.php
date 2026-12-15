@@ -133,15 +133,14 @@ final class Access
         if ($wsId <= 0) {
             return [];
         }
-        if ($role === 'partner_admin') {
+        // Cliente: o próprio workspace e as subcontas, se houver (igual às rotas antigas, que sempre
+        // aceitaram próprio + descendentes para quem não é master; ver Guard).
+        if ($role === 'partner_admin' || $role === 'merchant_admin') {
             $ids = [$wsId];
             foreach ((new WorkspaceRepository($pdo))->findDescendants($wsId) as $d) {
                 $ids[] = (int) $d->id;
             }
             return array_values(array_unique($ids));
-        }
-        if ($role === 'merchant_admin') {
-            return [$wsId];
         }
         return [];
     }

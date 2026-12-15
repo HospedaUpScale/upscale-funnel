@@ -16,10 +16,7 @@ if (!$auth) JsonResponse::error('Entre no painel para usar o assistente Claude.'
 if (!in_array($request->method(), ['GET', 'POST'], true)) JsonResponse::error('Método não permitido.', 405);
 $targetWsId = (int)$request->get('workspace_id', $auth['workspace']->id ?? 0);
 if ($targetWsId <= 0 || !$wsRepo->findById($targetWsId)) JsonResponse::error('Selecione um workspace válido.', 422);
-if ($auth['role'] !== 'super_admin' && $auth['workspace']->id !== $targetWsId) {
-    $ids = array_map(fn($w) => $w->id, $wsRepo->findDescendants($auth['workspace']->id));
-    if (!in_array($targetWsId, $ids, true)) JsonResponse::error('Acesso negado a este workspace.', 403);
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'pages.edit'); // escopo + permissão pela matriz do Access (plano 2.2)
 $campaignId = (int)$request->get('campaign_id', 0);
 if ($campaignId > 0 && !CampaignPage::campaign($pdo, $targetWsId, $campaignId)) {
     JsonResponse::error('Campanha não encontrada neste workspace.', 404);

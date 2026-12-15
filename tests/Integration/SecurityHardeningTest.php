@@ -640,6 +640,109 @@ class SecurityHardeningTest extends TestCase
         }
     }
 
+    public function testVisitRoutesAreLimitedPerIpAndOnlyAcceptVisitEvents(): void
+    {
+        $wsId = self::$ws['sec-a']['id'];
+        self::$pdo->prepare("INSERT INTO upsell_offers (workspace_id, title, price, quota_count, slug, is_active, is_published, published_config) VALUES (?, 'Oferta visitas', 9, 5, ?, 1, 1, '{}')")
+            ->execute([$wsId, 'visitas-' . bin2hex(random_bytes(4))]);
+        $offerId = (int)self::$pdo->lastInsertId();
+        $views = fn(string $name = 'view') => (int)self::$pdo->query("SELECT COUNT(*) FROM conversion_events WHERE workspace_id = $wsId AND event_name = '$name'")->fetchColumn();
+        \App\Support\SharedState::usePdo(self::$pdo);
+        $limiter = new \App\Security\RateLimiter();
+        try {
+            $before = $views();
+            [$st] = $this->http('GET', '/api/track.php?offer_id=' . $offerId . '&event=view', null, ['Host: sec-a']);
+            $this->assertEquals(204, $st);
+            $this->assertEquals($before + 1, $views(), 'Dentro do limite: grava a visita.');
+
+            for ($i = 0; $i < 200; $i++) $limiter->hit('track:track:127.0.0.1');
+            [$st] = $this->http('GET', '/api/track.php?offer_id=' . $offerId . '&event=view', null, ['Host: sec-a']);
+            $this->assertEquals(204, $st, 'Acima do limite a página recebe a mesma resposta.');
+            $this->assertEquals($before + 1, $views(), 'Acima do limite: não grava.');
+
+            // Rota antiga: não aceita nomes de evento que entram nos números de Pix.
+            $gen = $views('pix_generated');
+            [$st, $body] = $this->http('GET', '/api/view.php?evento=pix_generated', null, ['Host: sec-a']);
+            $this->assertEquals(200, $st);
+            $this->assertEquals(false, $body['registrado'] ?? null);
+            $this->assertEquals($gen, $views('pix_generated'));
+        } finally {
+            $limiter->clear('track:track:127.0.0.1');
+            \App\Support\SharedState::usePdo(null);
+            self::$pdo->prepare('DELETE FROM upsell_offers WHERE id = ?')->execute([$offerId]);
+        }
+    }
+
+    public function testCorsReportsUnknownOriginsWithoutBlockingYet(): void
+    {
+        $hdr = function (array $h): ?string {
+            foreach ($h as $line) if (stripos($line, 'Access-Control-Allow-Origin:') === 0) return trim(substr($line, 28));
+            return null;
+        };
+        $count = fn() => (int)self::$pdo->query("SELECT COUNT(*) FROM error_groups WHERE kind = 'cors_origin'")->fetchColumn();
+        $before = $count();
+        [$st, , $h] = $this->httpWithHeaders('GET', '/api/order-context.php', null, ['Origin: https://site-estranho.example']);
+        $this->assertEquals('*', $hdr($h), 'Modo report (padrão): ainda libera, como antes.');
+        $this->assertEquals($before + 1, $count(), 'Origem desconhecida vai para a Central de erros.');
+        [, , $h] = $this->httpWithHeaders('GET', '/api/order-context.php', null, ['Origin: http://127.0.0.1']);
+        $this->assertEquals('*', $hdr($h));
+        $this->assertEquals($before + 1, $count(), 'O próprio domínio não é registrado.');
+        // Painel continua sem CORS.
+        [, , $h] = $this->httpWithHeaders('GET', '/api/admin/auth-status.php', null, ['Origin: https://site-estranho.example']);
+        $this->assertEquals(null, $hdr($h));
+    }
+
+    public function testCorsKnownOriginsList(): void
+    {
+        $base = 'vendedorsincero.pro';
+        self::$pdo->exec("INSERT OR IGNORE INTO custom_domains (workspace_id, domain, verification_token) VALUES (" . (int)self::$ws['sec-a']['id'] . ", 'rifadocliente.com.br', 'x')");
+        $k = fn(string $o, string $host = 'api.exemplo.com') => \App\Security\Cors::known(self::$pdo, $o, $host, $base);
+        $this->assertTrue($k('https://api.exemplo.com', 'api.exemplo.com:443'), 'Mesmo domínio.');
+        $this->assertTrue($k('https://loja.vendedorsincero.pro'), 'Subdomínio do domínio base.');
+        $this->assertTrue($k('https://rifadocliente.com.br'), 'Domínio próprio do cliente.');
+        $this->assertTrue($k('https://www.rifadocliente.com.br'), 'Com www.');
+        $this->assertFalse($k('https://vendedorsincero.pro.golpe.com'), 'Sufixo enganoso não passa.');
+        $this->assertFalse($k('https://outro.com'));
+        $this->assertFalse($k('null'));
+        putenv('CORS_EXTRA_ORIGINS=https://parceiro.com, rifa.net');
+        try {
+            $this->assertTrue($k('https://parceiro.com'));
+            $this->assertTrue($k('https://rifa.net'));
+        } finally {
+            putenv('CORS_EXTRA_ORIGINS');
+        }
+    }
+
+    /**
+     * Plano 2.2 / 6.4: acesso cruzado. O cliente A não lê nem altera nada do cliente B em nenhuma rota do
+     * painel que recebe workspace_id; no próprio workspace a mesma rota não barra por acesso.
+     */
+    public function testNoAdminRouteLetsOneClientReachAnother(): void
+    {
+        $a = self::$ws['sec-a'];
+        $b = self::$ws['sec-b'];
+        $tokenA = ['Authorization: Bearer adm_' . $a['api_token']];
+        $routes = ['ai-copy', 'campaign-identity', 'campaigns', 'domains', 'funnels', 'live', 'logs', 'metrics', 'offer-flow',
+            'offer', 'revenue', 'upload', 'visual-editor', 'webhook-info'];
+        $fails = [];
+        foreach ($routes as $r) {
+            [$st] = $this->http('GET', "/api/admin/$r.php?workspace_id=" . $b['id'], null, $tokenA);
+            if ($st !== 403 && $st !== 405) $fails[] = "GET $r (B) = $st"; // 405: rota só POST, conferida abaixo
+            [$st] = $this->http('POST', "/api/admin/$r.php?workspace_id=" . $b['id'], ['workspace_id' => $b['id']], $tokenA);
+            if ($st !== 403) $fails[] = "POST $r (B) = $st";
+            [$st] = $this->http('GET', "/api/admin/$r.php?workspace_id=" . $a['id'], null, $tokenA);
+            if (in_array($st, [401, 403], true)) $fails[] = "GET $r (próprio) = $st";
+        }
+        $this->assertEquals([], $fails, 'Acesso cruzado: ' . implode('; ', $fails));
+
+        // Pedido de outro cliente: 404, como se não existisse.
+        self::$pdo->prepare("INSERT INTO orders (workspace_id, status, total_amount) VALUES (?, 'pending', 9)")->execute([$b['id']]);
+        $orderB = (int)self::$pdo->lastInsertId();
+        [$st] = $this->http('POST', '/api/admin/force-payment.php', ['order_id' => $orderB], $tokenA);
+        $this->assertEquals(404, $st);
+        self::$pdo->prepare('DELETE FROM orders WHERE id = ?')->execute([$orderB]);
+    }
+
     public function testWebhookLogsAreNotPublic(): void
     {
         [, , $body] = $this->http('GET', '/api/webhook.php?action=logs');

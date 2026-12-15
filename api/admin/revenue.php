@@ -15,10 +15,7 @@ $auth = (new AdminAuth($wsRepo, $config['super_admin_token'] ?? ''))->authentica
 if (!$auth && ($config['app_env'] ?? 'production') !== 'local') JsonResponse::error('Unauthorized. Admin token required.', 401);
 
 $targetWsId = (int)($request->get('workspace_id') ?? $workspace->id);
-if ($auth && $auth['role'] !== 'super_admin' && $auth['workspace']->id !== $targetWsId) {
-    $allowed = array_map(fn($w) => $w->id, $wsRepo->findDescendants($auth['workspace']->id));
-    if (!in_array($targetWsId, $allowed, true)) JsonResponse::error('Forbidden for this workspace', 403);
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'finance.read'); // escopo + permissão pela matriz do Access (plano 2.2)
 $ws = $wsRepo->findById($targetWsId);
 if (!$ws) JsonResponse::error('Workspace não encontrado.', 404);
 
