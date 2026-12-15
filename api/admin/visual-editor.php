@@ -40,15 +40,7 @@ $input = $request->all();
 
 // Workspace alvo (com checagem de escopo)
 $targetWsId = (int)($input['workspace_id'] ?? $request->get('workspace_id') ?? ($auth['workspace']->id ?? 0));
-if ($auth && $auth['role'] !== 'super_admin') {
-    $ownId = $auth['workspace']->id;
-    if ($ownId !== $targetWsId) {
-        $allowed = array_map(fn($w) => $w->id, $wsRepo->findDescendants($ownId));
-        if (!in_array($targetWsId, $allowed, true)) {
-            JsonResponse::error('Forbidden for this workspace', 403);
-        }
-    }
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'pages.edit'); // escopo + permissão pela matriz do Access (plano 2.2)
 if ($targetWsId <= 0) {
     JsonResponse::error('workspace_id obrigatorio.', 400);
 }

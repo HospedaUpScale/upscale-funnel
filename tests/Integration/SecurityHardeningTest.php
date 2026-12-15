@@ -713,6 +713,36 @@ class SecurityHardeningTest extends TestCase
         }
     }
 
+    /**
+     * Plano 2.2 / 6.4: acesso cruzado. O cliente A não lê nem altera nada do cliente B em nenhuma rota do
+     * painel que recebe workspace_id; no próprio workspace a mesma rota não barra por acesso.
+     */
+    public function testNoAdminRouteLetsOneClientReachAnother(): void
+    {
+        $a = self::$ws['sec-a'];
+        $b = self::$ws['sec-b'];
+        $tokenA = ['Authorization: Bearer adm_' . $a['api_token']];
+        $routes = ['ai-copy', 'campaign-identity', 'campaigns', 'domains', 'funnels', 'live', 'logs', 'metrics', 'offer-flow',
+            'offer', 'revenue', 'upload', 'visual-editor', 'webhook-info'];
+        $fails = [];
+        foreach ($routes as $r) {
+            [$st] = $this->http('GET', "/api/admin/$r.php?workspace_id=" . $b['id'], null, $tokenA);
+            if ($st !== 403 && $st !== 405) $fails[] = "GET $r (B) = $st"; // 405: rota só POST, conferida abaixo
+            [$st] = $this->http('POST', "/api/admin/$r.php?workspace_id=" . $b['id'], ['workspace_id' => $b['id']], $tokenA);
+            if ($st !== 403) $fails[] = "POST $r (B) = $st";
+            [$st] = $this->http('GET', "/api/admin/$r.php?workspace_id=" . $a['id'], null, $tokenA);
+            if (in_array($st, [401, 403], true)) $fails[] = "GET $r (próprio) = $st";
+        }
+        $this->assertEquals([], $fails, 'Acesso cruzado: ' . implode('; ', $fails));
+
+        // Pedido de outro cliente: 404, como se não existisse.
+        self::$pdo->prepare("INSERT INTO orders (workspace_id, status, total_amount) VALUES (?, 'pending', 9)")->execute([$b['id']]);
+        $orderB = (int)self::$pdo->lastInsertId();
+        [$st] = $this->http('POST', '/api/admin/force-payment.php', ['order_id' => $orderB], $tokenA);
+        $this->assertEquals(404, $st);
+        self::$pdo->prepare('DELETE FROM orders WHERE id = ?')->execute([$orderB]);
+    }
+
     public function testWebhookLogsAreNotPublic(): void
     {
         [, , $body] = $this->http('GET', '/api/webhook.php?action=logs');

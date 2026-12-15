@@ -16,16 +16,8 @@ if (!$auth && ($config['app_env'] ?? 'production') !== 'local') {
 $targetWsId = (int)($request->get('workspace_id') ?? ($auth['workspace']->id ?? 2));
 if ($targetWsId <= 0) $targetWsId = $auth['workspace']->id ?? 2;
 
-$allowedWorkspaceIds = [];
-if ($auth && $auth['role'] !== 'super_admin') {
-    $allowedWorkspaceIds = [$auth['workspace']->id];
-    foreach ($wsRepo->findDescendants($auth['workspace']->id) as $descendant) {
-        $allowedWorkspaceIds[] = $descendant->id;
-    }
-    if (!in_array($targetWsId, $allowedWorkspaceIds, true)) {
-        JsonResponse::error('Acesso negado para este workspace.', 403);
-    }
-}
+$allowedWorkspaceIds = $auth ? (\App\Auth\Access::visibleWorkspaceIds($pdo, $auth) ?? []) : []; // usado na transferência de domínio
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'gateway.edit'); // escopo + permissão pela matriz do Access (plano 2.2)
 
 function normalizeDomain(string $value): string
 {

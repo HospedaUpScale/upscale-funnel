@@ -22,12 +22,7 @@ if ($targetWsId <= 0) {
 
 // Biblioteca de mídia por workspace: cada cliente vê só os próprios arquivos (e os antigos, sem dono).
 $allowedWsIds = null; // null = todos (master)
-if ($auth && $auth['role'] !== 'super_admin') {
-    $allowedWsIds = array_merge([$auth['workspace']->id], array_map(fn($w) => $w->id, $wsRepo->findDescendants($auth['workspace']->id)));
-    if (!in_array($targetWsId, $allowedWsIds, true)) {
-        JsonResponse::error('Acesso negado para este workspace.', 403);
-    }
-}
+\App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'pages.edit'); // escopo + permissão pela matriz do Access (plano 2.2)
 $filePrefix = 'w' . $targetWsId . '_';
 
 $uploadDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads';

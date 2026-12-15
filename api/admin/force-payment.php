@@ -32,12 +32,9 @@ if (!$order) {
 }
 
 // O pedido precisa ser de um workspace que a pessoa logada administra.
-if ($auth && $auth['role'] !== 'super_admin') {
-    $allowed = [$auth['workspace']->id];
-    foreach ($wsRepo->findDescendants($auth['workspace']->id) as $d) $allowed[] = $d->id;
-    if (!in_array((int)$order['workspace_id'], $allowed, true)) {
-        JsonResponse::error('Pedido não encontrado.', 404);
-    }
+// Fora do escopo responde 404 (não revela que o pedido existe). Escopo pela matriz do Access (plano 2.2).
+if ($auth && (!\App\Auth\Access::canSeeWorkspace($pdo, $auth, (int)$order['workspace_id']) || !\App\Auth\Access::can($auth, 'pages.edit'))) {
+    JsonResponse::error('Pedido não encontrado.', 404);
 }
 
 $transaction = (new TransactionRepository($pdo))->findByOrderId((int)$order['id']);

@@ -22,15 +22,7 @@ $isGlobal = ($auth['role'] ?? '') === 'super_admin' && (
     ($campaignId <= 0 && $targetWsId === (new UserRepository($pdo))->adminWorkspaceId())
 );
 
-if (!$isGlobal && $auth && $auth['role'] !== 'super_admin') {
-    if ($auth['workspace']->id !== $targetWsId) {
-        $descendants = $wsRepo->findDescendants($auth['workspace']->id);
-        $allowedIds = array_map(fn($w) => $w->id, $descendants);
-        if (!in_array($targetWsId, $allowedIds, true)) {
-            JsonResponse::error('Forbidden for this workspace', 403);
-        }
-    }
-}
+if (!$isGlobal) \App\Auth\Guard::workspace($pdo, $auth, $targetWsId, 'finance.read'); // escopo + permissão pela matriz do Access (plano 2.2)
 
 // 1. Orders aggregation
 $orderSql = "
