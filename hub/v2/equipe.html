@@ -161,7 +161,7 @@ v2.ready(async function (me) {
 
   function lastAccess(u) {
     if (!u.last_access) return '<span class="st att">Ainda não entrou</span><button class="eq-link" type="button" data-act="link">Reenviar convite</button>';
-    return '<span class="num">' + v2.date(u.last_access, true) + '</span>';
+    return '<span class="num">' + v2.date(u.last_access.replace(' ', 'T') + 'Z', true) + '</span>';
   }
 
   function clientsCell(u) {
