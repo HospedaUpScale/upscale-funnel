@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprovações · upScale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=Urbanist:wght@600;700&display=swap">
+<link rel="stylesheet" href="/hub/v2/app.css">
+<style>
+  .ap-item { display: flex; gap: 16px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--line-2); }
+  .ap-item .main { flex: 1; min-width: 0; }
+  .ap-item .ttl { font-size: 14px; font-weight: 600; }
+  .ap-item .det { font-size: 13px; color: var(--ink-3); margin-top: 3px; }
+  .ap-item .acts { display: flex; gap: 8px; flex: none; }
+  @media (max-width: 700px) { .ap-item { flex-wrap: wrap; } .ap-item .acts { width: 100%; } }
+</style>
+</head>
+<body data-page="aprovacoes" data-crumb="Operação" data-title="Aprovações">
+<main class="v2-main" id="page">
+  <div class="page-head"><div><h1>Aprovações</h1><p id="sub">Apagar cliente sempre pede uma segunda pessoa. Estorno e repasse, acima de R$ 1.000.</p></div></div>
+  <section class="card"><div class="tabs"><button class="on">Aguardando</button></div><div id="open"></div></section>
+  <section class="card"><div class="tabs"><button class="on">Decididas</button></div><div id="done"></div></section>
+</main>
+<script src="/hub/v2/shell.js"></script>
+<script>
+v2.ready(async function (me) {
+  var API = '/api/admin/v2/aprovacoes.php', esc = v2.esc, $ = function (s) { return document.querySelector(s); };
+  if (me.role && me.role !== 'super_admin') { $('#page').innerHTML = '<section class="card"><div class="empty"><b>Área do super admin</b>Só o super admin aprova estas operações.</div></section>'; return; }
+  var ST = { aprovado: ['ok', 'Aprovada'], recusado: ['bad', 'Recusada'], cancelado: ['', 'Desistiu'], vencido: ['', 'Venceu'], falhou: ['bad', 'Não executou'], executando: ['att', 'Executando'] };
+  var rows = [];
+  function item(a) {
+    var st = ST[a.status];
+    var det = 'Pedido por ' + esc(a.requested_name) + ' em ' + v2.date(a.created_at, true) +
+      (a.status === 'pendente' ? ' · vence em ' + v2.date(a.expires_at, true) : (a.decided_name ? ' · decidido por ' + esc(a.decided_name) + ' em ' + v2.date(a.decided_at, true) : '')) + (a.note ? ' · ' + esc(a.note) : '');
+    var acts = a.status !== 'pendente' ? '<span class="st ' + st[0] + '">' + st[1] + '</span>'
+      : (a.can_approve ? '<button class="btn sm" data-no="' + a.id + '">Recusar</button><button class="btn sm pri" data-ok="' + a.id + '">Aprovar</button>'
+        : a.mine ? '<button class="btn sm" data-no="' + a.id + '">Desistir</button>' : '');
+    return '<div class="ap-item"><div class="main"><div class="ttl">' + esc(a.label) + (a.amount != null ? ' · <span class="num">' + v2.brl(a.amount, true) + '</span>' : '') + '</div><div class="det">' + det + '</div></div><div class="acts">' + acts + '</div></div>';
+  }
+  function paint(list) {
+    rows = list;
+    var open = list.filter(function (a) { return a.status === 'pendente'; }), done = list.filter(function (a) { return a.status !== 'pendente'; });
+    $('#open').innerHTML = open.length ? open.map(item).join('') : '<div class="empty"><b>Nada aguardando</b>Quando alguém pedir uma operação sem volta, ela aparece aqui.</div>';
+    $('#done').innerHTML = done.length ? done.map(item).join('') : '<div class="empty"><b>Nenhum pedido decidido ainda</b></div>';
+  }
+  async function load() { try { paint((await v2.api(API)).approvals); } catch (e) { $('#open').innerHTML = '<div class="empty"><b>Não foi possível carregar</b>' + esc(e.message) + '</div>'; } }
+  $('#open').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ok],[data-no]'); if (!b) return;
+    var yes = b.hasAttribute('data-ok'), id = +(b.dataset.ok || b.dataset.no), a = rows.filter(function (x) { return x.id === id; })[0];
+    v2.modal({ title: yes ? 'Aprovar e executar?' : a.mine ? 'Desistir do pedido?' : 'Recusar o pedido?', ok: yes ? 'Aprovar' : a.mine ? 'Desistir do pedido' : 'Recusar', cancel: 'Voltar',
+      body: '<p style="margin:4px 0">' + esc(a.label) + (a.amount != null ? ' · ' + v2.brl(a.amount, true) : '') + (yes ? '. A operação roda agora e não tem volta.' : '. Nada será executado.') + '</p>',
+      onOk: async function () {
+        try { var r = await v2.api(API, { method: 'POST', body: { action: yes ? 'approve' : 'reject', id: id } }); v2.toast(r.message); paint(r.approvals); }
+        catch (err) { v2.toast(err.message); load(); }
+      } });
+  });
+  load();
+});
+</script>
+</body>
+</html>

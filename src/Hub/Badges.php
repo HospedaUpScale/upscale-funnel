@@ -25,6 +25,7 @@ final class Badges
         foreach (self::SOURCES as $key => $src) {
             $out[$key] = self::countOne($pdo, $auth, $src['table'], $src['status']);
         }
+        if (($auth['role'] ?? '') === 'super_admin') $out['approvals'] = \App\Approvals\SecondApproval::countPending($pdo);
         return $out;
     }
 

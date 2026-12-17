@@ -370,8 +370,8 @@ v2.ready(async function (me) {
       onOk: async function (s) {
         var url = val(s, 'receipt_url');
         if (!url) return fail(s, 'Anexe o comprovante antes de marcar como pago.');
-        try { await post({ action: 'pay_batch', payout_id: id, receipt_url: url, note: val(s, 'note') }); } catch (e) { return fail(s, e.message); }
-        v2.toast('Lote pago. Aguardando o parceiro confirmar.'); reload();
+        var r; try { r = await post({ action: 'pay_batch', payout_id: id, receipt_url: url, note: val(s, 'note') }); } catch (e) { return fail(s, e.message); }
+        v2.toast(r.code === 'approval_pending' ? r.message : 'Lote pago. Aguardando o parceiro confirmar.'); reload();
       }
     });
     wireReceipt(m.el);
@@ -399,8 +399,8 @@ v2.ready(async function (me) {
         var r = val(s, 'resolution'), url = val(s, 'receipt_url'), note = val(s, 'note');
         if (r === 'repay' && !url) return fail(s, 'Anexe o novo comprovante.');
         if (r === 'confirm' && !note) return fail(s, 'Escreva como foi resolvido.');
-        try { await post({ action: 'resolve', payout_id: id, resolution: r, note: note, receipt_url: url }); } catch (e) { return fail(s, e.message); }
-        v2.toast('Contestação resolvida.'); reload();
+        var x; try { x = await post({ action: 'resolve', payout_id: id, resolution: r, note: note, receipt_url: url }); } catch (e) { return fail(s, e.message); }
+        v2.toast(x.code === 'approval_pending' ? x.message : 'Contestação resolvida.'); reload();
       }
     });
     wireReceipt(m.el);

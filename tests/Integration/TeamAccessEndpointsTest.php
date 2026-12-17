@@ -250,4 +250,104 @@ class TeamAccessEndpointsTest extends TestCase
         [$s] = $this->http('POST', '/api/admin/v2/equipe.php', ['action' => 'set_role', 'user_id' => $opId, 'role' => 'dono'], self::SUPER_TOKEN);
         $this->assertEquals(400, $s);
     }
+
+    /** Cria um super admin com as 2 etapas já ativas e devolve [id, token]. */
+    private function superAdmin(string $email): array
+    {
+        self::$pdo->prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)')->execute([$email, $email, password_hash(self::PASS, PASSWORD_DEFAULT)]);
+        $id = (int) self::$pdo->lastInsertId();
+        self::$pdo->prepare("INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES (900, ?, 'super_admin')")->execute([$id]);
+        return [$id, $this->login($email)];
+    }
+
+    private function freshCode(string $email): string
+    {
+        self::$pdo->prepare('UPDATE users SET totp_last_step = NULL WHERE email = ?')->execute([$email]);
+        return \App\Auth\Totp::code(self::$totp[$email], \App\Auth\Totp::step());
+    }
+
+    /** D-35: apagar cliente sempre; estorno e repasse acima de R$ 1.000. */
+    public function testIrreversibleOperationsNeedASecondApproval(): void
+    {
+        self::$pdo->exec("DELETE FROM workspace_memberships WHERE role = 'super_admin'");
+        $mkClient = function (int $id, string $name) {
+            self::$pdo->prepare("INSERT INTO workspaces (id, type, name, slug, api_token_hash, admin_token_hash, status) VALUES (?, 'merchant', ?, ?, ?, ?, 'active')")->execute([$id, $name, 's' . $id, 'a' . $id, 'b' . $id]);
+        };
+        $mkInvoice = function (float $amount, string $day): int {
+            self::$pdo->prepare("INSERT INTO billing_invoices (workspace_id, period_start, period_end, amount, status, paid_at) VALUES (940, ?, ?, ?, 'paid', '2026-12-10 10:00:00')")->execute([$day, $day, $amount]);
+            return (int) self::$pdo->lastInsertId();
+        };
+        $exists = fn(int $id) => (bool) self::$pdo->query("SELECT COUNT(*) FROM workspaces WHERE id = {$id}")->fetchColumn();
+        $invStatus = fn(int $id) => self::$pdo->query("SELECT status FROM billing_invoices WHERE id = {$id}")->fetchColumn();
+        $mkClient(961, 'Apagar Um');
+        $mkClient(962, 'Apagar Dois');
+        [$aId, $a] = $this->superAdmin('dono.ap@example.com');
+        $del = fn(int $id, string $name, string $tok, array $more = []) => $this->http('POST', '/api/admin/v2/manutencao.php', ['action' => 'delete_client', 'workspace_id' => $id, 'confirm' => $name] + $more, $tok);
+
+        // Um super admin só: a segunda confirmação é o código dele. O token fixo não serve.
+        [$s, $d] = $del(961, 'Apagar Um', self::SUPER_TOKEN);
+        $this->assertEquals(403, $s);
+        [$s, $d] = $del(961, 'Apagar Um', $a);
+        $this->assertEquals(409, $s);
+        $this->assertEquals('second_factor_required', $d['code']);
+        [$s] = $del(961, 'Apagar Um', $a, ['approval_secret' => '000000']);
+        $this->assertEquals(409, $s);
+        $this->assertTrue($exists(961), 'Sem o código certo nada é apagado.');
+        [$s, , $raw] = $del(961, 'Apagar Um', $a, ['approval_secret' => $this->freshCode('dono.ap@example.com')]);
+        $this->assertEquals(200, $s, $raw);
+        $this->assertFalse($exists(961));
+
+        // Estorno: até R$ 1.000 direto; acima pede o código, também pela tela antiga e ao reabrir.
+        $small = $mkInvoice(1000.00, '2026-12-01');
+        $big = $mkInvoice(1000.01, '2026-12-02');
+        [$s, , $raw] = $this->http('POST', '/api/admin/v2/financeiro.php', ['action' => 'cancel', 'invoice_id' => $small, 'reason' => 'teste'], $a);
+        $this->assertEquals(200, $s, $raw);
+        [$s] = $this->http('POST', '/api/admin/v2/financeiro.php', ['action' => 'cancel', 'invoice_id' => $big, 'reason' => 'teste'], $a);
+        $this->assertEquals(409, $s);
+        foreach (['cancelled', 'refunded', 'open'] as $to) {
+            [$s] = $this->http('POST', '/api/admin/billing.php', ['action' => 'set_status', 'invoice_id' => $big, 'status' => $to], $a);
+            $this->assertEquals(409, $s, $to);
+        }
+        $this->assertEquals('paid', $invStatus($big));
+
+        // Com outro super admin, vira pedido: quem pediu não aprova, o outro aprova e roda uma vez só.
+        [$bId, $b] = $this->superAdmin('socio.ap@example.com');
+        [$s, $d] = $del(962, 'Apagar Dois', $a, ['approval_secret' => $this->freshCode('dono.ap@example.com')]);
+        $this->assertEquals(202, $s, 'Com dois super admins o código próprio não basta.');
+        $req = (int) $d['approval_id'];
+        $this->assertTrue($exists(962));
+        $act = fn(string $action, int $id, string $tok) => $this->http('POST', '/api/admin/v2/aprovacoes.php', ['action' => $action, 'id' => $id], $tok);
+        $this->assertEquals(422, $act('approve', $req, $a)[0]);
+        $this->assertEquals(422, $act('approve', $req, self::SUPER_TOKEN)[0]);
+        [, $d] = $this->http('GET', '/api/admin/v2/badges.php', null, $b);
+        $this->assertEquals(1, $d['approvals']);
+        [$s, , $raw] = $act('approve', $req, $b);
+        $this->assertEquals(200, $s, $raw);
+        $this->assertFalse($exists(962));
+        $this->assertEquals(422, $act('approve', $req, $b)[0]);
+
+        // Recusado não executa; aprovado estorna.
+        $ask = fn() => $this->http('POST', '/api/admin/v2/financeiro.php', ['action' => 'cancel', 'invoice_id' => $big, 'reason' => 'valor errado'], $a);
+        $id1 = (int) $ask()[1]['approval_id'];
+        $this->assertEquals(200, $act('reject', $id1, $b)[0]);
+        $this->assertEquals('paid', $invStatus($big));
+        $id2 = (int) $ask()[1]['approval_id'];
+        $this->assertEquals(200, $act('approve', $id2, $b)[0]);
+        $this->assertEquals('refunded', $invStatus($big));
+
+        // Repasse acima do limite.
+        self::$pdo->exec("INSERT INTO workspaces (id, type, name, slug, api_token_hash, admin_token_hash, status) VALUES (970, 'partner_whitelabel', 'Parceiro Ap', 's970', 'a970', 'b970', 'active')");
+        $now = gmdate('Y-m-d H:i:s');
+        self::$pdo->exec("INSERT INTO partner_payouts (partner_id, total, items_count, status, created_at, updated_at) VALUES (970, 2500, 1, 'agendado', '$now', '$now')");
+        $pay = (int) self::$pdo->lastInsertId();
+        [$s, $d, $raw] = $this->http('POST', '/api/admin/v2/parceiros.php', ['action' => 'pay_batch', 'payout_id' => $pay, 'receipt_url' => '/uploads/comprovante.png'], $a);
+        $this->assertEquals(202, $s, $raw);
+        $this->assertEquals('agendado', self::$pdo->query("SELECT status FROM partner_payouts WHERE id = $pay")->fetchColumn());
+        [$s, , $raw] = $act('approve', (int) $d['approval_id'], $b);
+        $this->assertEquals(200, $s, $raw);
+        $this->assertEquals('pago', self::$pdo->query("SELECT status FROM partner_payouts WHERE id = $pay")->fetchColumn());
+
+        // Equipe não vê as aprovações.
+        $this->assertEquals(403, $this->http('GET', '/api/admin/v2/aprovacoes.php', null, $this->login('gestor.f1@example.com'))[0]);
+    }
 }

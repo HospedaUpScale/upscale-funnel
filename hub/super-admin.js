@@ -194,6 +194,10 @@
 
   function post(corpo, ok) {
     return window.apiFetch('../api/admin/billing.php', { method: 'POST', body: JSON.stringify(corpo) }).then(function (r) {
+      if (r.code === 'second_factor_required') { // estorno acima do limite: código das 2 etapas
+        var c = window.prompt(r.wrong ? r.message : 'Operação sem volta. Digite o código das 2 etapas:');
+        return c ? post(Object.assign({}, corpo, { approval_secret: c.trim() }), ok) : null;
+      }
       if (r.status !== 'success') { U.toast(r.message || 'Não foi possível concluir.', 'error'); return null; }
       if (r.message) U.toast(r.message);
       if (ok) ok(r);

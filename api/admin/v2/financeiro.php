@@ -187,6 +187,14 @@ try {
                 'message' => $ok ? 'Baixa registrada na fatura #' . $invoiceId . '.' : 'Essa fatura já estava paga ou foi cancelada.']);
         case 'cancel':
             $loadInvoice($invoiceId);
+            // Estorno acima do limite pede a segunda aprovação (D-35); cancelar fatura em aberto não.
+            $cur = Billing::invoice($pdo, $invoiceId);
+            if ($cur && $cur['status'] === 'paid' && \App\Approvals\SecondApproval::overLimit((float)$cur['amount'])) {
+                $reason = trim(strip_tags((string)($in['reason'] ?? '')));
+                if (mb_strlen($reason) < 3) JsonResponse::error('Diga o motivo do cancelamento.', 422);
+                \App\Approvals\SecondApproval::gate($pdo, $auth, $in, 'refund_invoice', $invoiceId, 'Estornar a fatura #' . $invoiceId . ' de ' . ($names[$cur['workspace_id']] ?? ''),
+                    (float)$cur['amount'], ['status' => 'refunded', 'reason' => $reason]);
+            }
             $inv = Billing::cancel($pdo, $invoiceId, (string)($in['reason'] ?? ''), $actor);
             JsonResponse::success(['invoice' => $withLinks($inv), 'message' => $inv['status'] === 'refunded' ? 'Fatura #' . $invoiceId . ' estornada.' : 'Fatura #' . $invoiceId . ' cancelada.']);
         case 'send':

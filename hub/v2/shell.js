@@ -21,6 +21,7 @@
     trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 20h7"/>',
     wallet: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M15.5 14.5h2.5"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    check: '<path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
@@ -55,6 +56,7 @@
       { id: 'saude', label: 'Saúde', href: '/hub/v2/saude.html', icon: 'pulse', badge: 'health' },
       { id: 'alertas', label: 'Alertas', href: '/hub/v2/alertas.html', icon: 'bell', badge: 'alerts' },
       { id: 'erros', label: 'Central de erros', href: '/hub/v2/erros.html', icon: 'alert', badge: 'errors' },
+      { id: 'aprovacoes', label: 'Aprovações', href: '/hub/v2/aprovacoes.html', icon: 'check', badge: 'approvals', roles: ['super_admin'] },
       { id: 'equipe', label: 'Equipe', href: '/hub/v2/equipe.html', icon: 'team', roles: ['super_admin'] }
     ]}
   ];
@@ -119,6 +121,8 @@
       return r.text().then(function (txt) {
         var d = null; try { d = txt ? JSON.parse(txt) : null; } catch (e) {}
         if (r.status === 401) { forget(); location.href = '/hub/v2/login.html?next=' + encodeURIComponent(location.pathname); throw new Error('Sessão expirada'); }
+        // Operação sem volta (apagar cliente, estorno ou repasse alto): pede o código das 2 etapas e repete o pedido.
+        if (r.status === 409 && d && d.code === 'second_factor_required' && opt.body && typeof opt.body === 'object') return askCode(d).then(function (c) { return api(url, Object.assign({}, opt, { body: Object.assign({}, opt.body, { approval_secret: c }) })); });
         if (!r.ok || !d) { var err = new Error((d && (d.error || d.message)) || ('HTTP ' + r.status)); err.status = r.status; err.data = d; throw err; }
         return d;
       });
@@ -136,11 +140,19 @@
     var el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = msg;
     document.body.appendChild(el); setTimeout(function () { el.remove(); }, 3200);
   }
+  function askCode(d) {
+    return new Promise(function (ok, no) {
+      var sent = false;
+      modal({ title: 'Confirme com as 2 etapas', ok: 'Confirmar', onClose: function () { if (!sent) no(new Error('Operação não confirmada. Nada foi alterado.')); },
+        body: '<p style="margin:4px 0 12px">' + esc(d.wrong ? d.message : 'Esta operação não tem volta. Digite o código do aplicativo autenticador.') + '</p><label class="field">Código<input id="ap-code" inputmode="numeric" autocomplete="one-time-code" maxlength="20"></label>',
+        onOk: function (s) { var c = s.querySelector('#ap-code').value.trim(); if (!c) { toast('Digite o código.'); return false; } sent = true; ok(c); } });
+    });
+  }
   /* modal({ title, body (html), ok: 'Salvar', onOk: async () => true }) */
   function modal(o) {
     var s = document.createElement('div'); s.className = 'scrim';
     s.innerHTML = '<div class="modal" role="dialog" aria-modal="true"><h3>' + esc(o.title) + '</h3><div class="mb">' + (o.body || '') + '</div><div class="foot"><button class="btn" data-x>' + esc(o.cancel || (o.ok ? 'Cancelar' : 'Fechar')) + '</button>' + (o.ok ? '<button class="btn pri" data-ok>' + esc(o.ok) + '</button>' : '') + '</div></div>';
-    function close() { s.remove(); }
+    function close() { s.remove(); if (o.onClose) o.onClose(); }
     s.addEventListener('click', function (e) { if (e.target === s || e.target.hasAttribute('data-x')) close(); });
     var ok = s.querySelector('[data-ok]');
     if (ok) ok.addEventListener('click', function () { ok.disabled = true; Promise.resolve(o.onOk ? o.onOk(s) : true).then(function (r) { if (r !== false) close(); else ok.disabled = false; }).catch(function (e) { ok.disabled = false; toast(e.message); }); });
