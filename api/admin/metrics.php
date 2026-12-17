@@ -40,14 +40,9 @@ $stmt->execute($isGlobal ? [] : [$targetWsId]);
 $orderStats = $stmt->fetch();
 
 // 2. Funnel conversion events
-$eventSql = "
-    SELECT event_name, COUNT(*) as count
-    FROM conversion_events
-    " . ($isGlobal ? "" : "WHERE workspace_id = ?") . "
-    GROUP BY event_name
-";
-$stmt = $pdo->prepare($eventSql);
-$stmt->execute($isGlobal ? [] : [$targetWsId]);
+[$evSrc, $evParams] = \App\Metrics\EventCounts::source($pdo, $isGlobal ? '1 = 1' : 'workspace_id = ?', $isGlobal ? [] : [$targetWsId]);
+$stmt = $pdo->prepare("SELECT event_name, SUM(n) AS count FROM $evSrc ev GROUP BY event_name");
+$stmt->execute($evParams);
 $eventRows = $stmt->fetchAll();
 $events = [];
 foreach ($eventRows as $r) {
@@ -146,9 +141,10 @@ $stmt->execute(array_merge($params, $campaignParams));
 $orderDays = $stmt->fetchAll();
 
 try {
-    $stmt = $pdo->prepare("SELECT DATE(created_at) AS d, event_name, COUNT(*) AS n
-        FROM conversion_events WHERE {$wsFilter}created_at >= ?{$eventCampaignFilter} GROUP BY DATE(created_at), event_name");
-    $stmt->execute(array_merge($params, $campaignParams));
+    [$evSrc, $evParams] = \App\Metrics\EventCounts::source($pdo, ($isGlobal ? '1 = 1' : 'workspace_id = ?') . $eventCampaignFilter,
+        array_merge($isGlobal ? [] : [$targetWsId], $campaignParams), $prevStart->format('Y-m-d 00:00:00'));
+    $stmt = $pdo->prepare("SELECT DATE(at) AS d, event_name, SUM(n) AS n FROM $evSrc ev GROUP BY DATE(at), event_name");
+    $stmt->execute($evParams);
     $eventDays = $stmt->fetchAll();
 } catch (\PDOException $e) {
     $eventDays = []; // banco ainda sem a migração 0027
@@ -158,10 +154,10 @@ try {
 $pageVisits = [];
 if ($campaignId > 0) {
     try {
-        $stmt = $pdo->prepare("SELECT funnel_id, COUNT(*) AS n FROM conversion_events
-            WHERE workspace_id = ? AND campaign_id = ? AND event_name = 'page_view' AND funnel_id IS NOT NULL AND created_at >= ?
-            GROUP BY funnel_id");
-        $stmt->execute([$targetWsId, $campaignId, $periodStart->format('Y-m-d 00:00:00')]);
+        [$evSrc, $evParams] = \App\Metrics\EventCounts::source($pdo, "workspace_id = ? AND campaign_id = ? AND event_name = 'page_view' AND funnel_id > 0",
+            [$targetWsId, $campaignId], $periodStart->format('Y-m-d 00:00:00'));
+        $stmt = $pdo->prepare("SELECT funnel_id, SUM(n) AS n FROM $evSrc ev GROUP BY funnel_id");
+        $stmt->execute($evParams);
         foreach ($stmt->fetchAll() as $r) $pageVisits[(int)$r['funnel_id']] = (int)$r['n'];
     } catch (\PDOException $e) {
     }

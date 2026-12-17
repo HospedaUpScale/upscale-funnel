@@ -12,7 +12,7 @@
 #   a cada minuto ......... pix-reconcile (Pix da FastSoft pagos sem aviso nas últimas 2 h: libera as cotas)
 #   a cada 30 minutos ..... reconcile-run (mesma conferência para as últimas 48 h, a cauda longa)
 #   a cada 2 minutos ...... metrics-run (números do painel), alerts-run (alertas), monitor (Saúde)
-#   a cada 10 minutos ..... events-rollup (resumo por hora das visitas; limpeza do bruto desligada até decisão, P-11)
+#   a cada 10 minutos ..... events-rollup (resumo por hora das visitas; limpeza do bruto só com EVENTS_RAW_KEEP_DAYS=90, D-36)
 #   1x por dia (07:30 UTC)  errors-cleanup
 #   1x por dia (04:00 UTC = 01:00 Brasília)  reconcile-daily (pago × entregue × comissão do dia anterior)
 #   1x por dia (03:00 UTC = 00:00 Brasília)  split-run (fecha como pago o período dos clientes com split; alimenta os parceiros)

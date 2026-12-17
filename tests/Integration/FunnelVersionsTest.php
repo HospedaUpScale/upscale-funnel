@@ -28,7 +28,7 @@ class FunnelVersionsTest extends TestCase
         }
         $this->pdo->exec("CREATE TABLE upsell_offers (id INTEGER PRIMARY KEY, workspace_id INTEGER, campaign_id INTEGER, title TEXT, offer_role TEXT DEFAULT 'upsell')");
         $this->pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER, offer_id INTEGER, status TEXT, upsell_amount NUMERIC, total_amount NUMERIC, paid_at TEXT, created_at TEXT)");
-        $this->pdo->exec("CREATE TABLE conversion_events (id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER, order_id INTEGER, event_name TEXT, metadata TEXT, offer_id INTEGER, campaign_id INTEGER, created_at TEXT)");
+        $this->pdo->exec("CREATE TABLE conversion_events (id INTEGER PRIMARY KEY AUTOINCREMENT, workspace_id INTEGER, order_id INTEGER, event_name TEXT, metadata TEXT, offer_id INTEGER, campaign_id INTEGER, funnel_id INTEGER, created_at TEXT)");
         $this->pdo->exec("CREATE TABLE order_access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT, workspace_id INTEGER, external_order_id TEXT, base_amount NUMERIC, is_paid INTEGER, raffle_campaign_ref TEXT, created_at TEXT)");
     }
 

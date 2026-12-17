@@ -90,6 +90,7 @@ final class ClientPurge
             ['transactions', $orders, $p],
             ['sale_push_events', $orders, $p],
             ['conversion_events', 'workspace_id = ?', $p],
+            ['conversion_events_hourly', 'workspace_id = ?', $p],
             ['offer_views', 'workspace_id = ?', $p],
             ['order_access_tokens', 'workspace_id = ?', $p],
             ['orders', 'workspace_id = ?', $p],

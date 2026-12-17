@@ -139,10 +139,10 @@ class Aggregator
 
         // 3. Ofertas vistas e Pix gerados, já somados por hora UTC no banco (pode ser muita linha).
         try {
-            $st = $this->pdo->prepare("SELECT workspace_id, event_name, SUBSTR(created_at, 1, 13) AS h, COUNT(*) AS n FROM conversion_events
-                WHERE event_name IN ('view', 'pix_generated') AND created_at >= ? AND created_at < ?
-                GROUP BY workspace_id, event_name, SUBSTR(created_at, 1, 13)");
-            $st->execute([$startUtc, $endUtc]);
+            [$src, $p] = EventCounts::source($this->pdo, "event_name IN ('view', 'pix_generated')", [], $startUtc, $endUtc);
+            $st = $this->pdo->prepare("SELECT workspace_id, event_name, SUBSTR(at, 1, 13) AS h, SUM(n) AS n FROM $src ev
+                GROUP BY workspace_id, event_name, SUBSTR(at, 1, 13)");
+            $st->execute($p);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 [$day, $hour] = $this->local(str_replace('T', ' ', (string)$r['h']) . ':00:00');
                 $add((int)$r['workspace_id'], $day, $hour, $r['event_name'] === 'view' ? 'offer_views' : 'pix_generated', (int)$r['n']);

@@ -20,6 +20,7 @@ class MetricsAggregatorTest extends TestCase
         foreach (['0008_orders', '0010_conversion_events', '0015_order_tokens_and_bonuses', '0041_billing', '0045_metrics'] as $m) {
             $pdo->exec(file_get_contents(__DIR__ . '/../../migrations/' . $m . '.sqlite.sql'));
         }
+        foreach (['offer_id', 'campaign_id', 'funnel_id'] as $c) $pdo->exec("ALTER TABLE conversion_events ADD COLUMN $c INTEGER NULL"); // 0027
         return $pdo;
     }
 
