@@ -47,7 +47,7 @@ if (!$authorized && is_string($cardToken) && $cardToken !== '') {
 // Limite por IP: a página consulta a cada 3 s (20 por minuto por comprador). Consulta sem chave tem limite menor.
 $limiter = new \App\Security\RateLimiter();
 $limitKey = 'pix-status:' . ($authorized ? 'ok:' : 'anon:') . \App\Security\ClientIp::get();
-$limitMax = $authorized ? 300 : 40;
+$limitMax = $authorized ? (int)(getenv('PIX_STATUS_PER_MINUTE') ?: 300) : 40; // variável só para o teste de carga (todos saem do mesmo IP)
 if ($limiter->isTooManyAttempts($limitKey, $limitMax, 60)) {
     header('Retry-After: ' . max(1, $limiter->availableIn($limitKey, 60)));
     JsonResponse::error('Muitas consultas. Tente de novo em instantes.', 429);
