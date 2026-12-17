@@ -117,7 +117,7 @@
     var kpis = '<div class="uf-kpis">' +
       kpi('Faturamento total (rifa + páginas)', U.brlShort(t.total), d.trends.total, '<span>' + t.raffle_count + ' compras na rifa</span>') +
       kpi('<i class="uf-dot" style="background:var(--uf-pages)"></i>Vendas das páginas', U.brlShort(t.upsell), d.trends.upsell, '<span>' + t.upsell_count + ' vendas · ' + U.pct(t.upsell_share) + ' do total</span>') +
-      kpi('💰 Comissão upScale', U.brlShort(t.commission), d.trends.commission, '<span>pela % de cada cliente</span>') +
+      kpi('💰 Comissão estimada', U.brlShort(t.commission), d.trends.commission, '<span>pelo plano de cada cliente</span>') +
       kpi('Ticket médio das páginas', brl(t.ticket), null, '<span>' + U.pct(t.raffle_count ? t.upsell_count / t.raffle_count * 100 : 0) + ' dos compradores levaram oferta</span>') +
       '</div>';
 
@@ -129,12 +129,12 @@
     var rk = d.ranking, lider = rk[0] && rk[0].upsell > 0 ? rk[0].upsell : 1;
     var pod = function (r, cls, n) {
       if (!r) return '<div></div>';
-      return '<div class="uf-pod ' + cls + '" data-cliente="' + r.workspace_id + '"><div class="uf-medal">' + n + '</div><div class="uf-n">' + esc(r.name) + '</div><div class="uf-v uf-num">' + U.brlShort(r.upsell) + '</div><div class="uf-c">' + brl(r.commission) + ' de comissão</div></div>';
+      return '<div class="uf-pod ' + cls + '" data-cliente="' + r.workspace_id + '"><div class="uf-medal">' + n + '</div><div class="uf-n">' + esc(r.name) + '</div><div class="uf-v uf-num">' + U.brlShort(r.upsell) + '</div><div class="uf-c">' + (r.configured ? brl(r.commission) + ' de comissão' : 'sem plano') + '</div></div>';
     };
     var podio = rk.length >= 2 && rk[0].upsell > 0 ? '<div class="uf-podium">' + pod(rk[1], 'p2', 2) + pod(rk[0], 'p1', 1) + pod(rk[2], 'p3', 3) + '</div>' : '';
     var lista = rk.length ? '<ol class="uf-rank">' + rk.map(function (r) {
       return '<li data-cliente="' + r.workspace_id + '" title="Ver só este cliente"><span class="uf-pos">' + r.position + 'º</span><div style="min-width:0"><div class="uf-nm">' + esc(r.name) +
-        (r.configured ? '' : ' <span class="uf-warn">· sem cadastro de cobrança</span>') + '</div><div class="uf-track"><i style="width:' + Math.max(2, r.upsell / lider * 100) + '%"></i></div></div>' +
+        (r.configured ? '' : ' <span class="uf-warn">· sem plano</span>') + '</div><div class="uf-track"><i style="width:' + Math.max(2, r.upsell / lider * 100) + '%"></i></div></div>' +
         '<div class="uf-rv uf-num">' + brl(r.upsell) + '<small>' + U.pct(r.upsell_share) + ' do fat. · ' + U.trend(r.trend) + '</small></div></li>';
     }).join('') + '</ol>' : '<div class="uf-empty">Nenhum cliente ainda.</div>';
     var ranking = '<div class="uf-card"><div class="uf-head"><div><h3>🏆 Ranking de clientes</h3><p class="uf-sub">Por vendas das páginas no período (o que gera comissão)</p></div></div>' + podio + lista + '</div>';
@@ -255,7 +255,7 @@
     var linhas = d.clients.map(function (c) {
       var a = c.account, pv = c.preview;
       return '<tr><td><b>' + esc(c.workspace.name) + '</b>' + (a.configured ? '' : ' <span class="uf-warn">· sem cadastro</span>') + '<div class="uf-muted" style="font-size:12px">' + esc(a.legal_name || '') + '</div></td>' +
-        '<td class="r"><b>' + U.pct(a.commission_pct) + '</b></td><td>' + esc(d.cycles[a.billing_cycle] || a.billing_cycle) + '</td><td>' + (a.whatsapp ? esc(zap(a.whatsapp)) : '<span class="uf-muted">—</span>') + '</td>' +
+        '<td class="r"><b>' + (a.configured ? U.pct(a.commission_pct) : 'sem plano') + '</b></td><td>' + esc(d.cycles[a.billing_cycle] || a.billing_cycle) + '</td><td>' + (a.whatsapp ? esc(zap(a.whatsapp)) : '<span class="uf-muted">—</span>') + '</td>' +
         '<td>' + (pv ? U.data(pv.period_start) + (pv.period_start !== pv.period_end ? ' – ' + U.data(pv.period_end) : '') + '<div class="uf-muted" style="font-size:12px">' + brl(pv.upsell_revenue) + ' em vendas → <b>' + brl(pv.amount) + '</b></div>' : '<span class="uf-muted">Cobra ao fim de cada ação</span>') + '</td>' +
         '<td><div class="uf-actions"><button class="uf-btn sm" data-editar="' + c.workspace.id + '">Editar</button><button class="uf-btn sm" data-cobrar="' + c.workspace.id + '">Cobrar</button></div></td></tr>';
     }).join('');

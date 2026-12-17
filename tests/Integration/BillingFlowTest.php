@@ -178,4 +178,31 @@ class BillingFlowTest extends TestCase
         $scoped = FinanceOverview::overview($this->pdo, '2026-12', $today, [$other]);
         $this->assertEquals(0.0, $scoped['kpis']['received']['amount'], 'Escopo do gestor só vê os clientes dele');
     }
+
+    /** D-31: a estimativa do painel é a conta da fatura; sem plano não há % presumida; faturado e recebido vêm das faturas. */
+    public function testPanelEstimateMatchesTheInvoiceAndNoPlanHasNoDefault(): void
+    {
+        $this->assertFalse(Billing::account($this->pdo, 987654)['configured']);
+        $this->assertEquals('Sem plano', Billing::account($this->pdo, 987654)['plan_label']);
+        $this->assertTrue(null === Billing::estimate(Billing::account($this->pdo, 987654), 1000, 10));
+        $this->assertTrue(null === Billing::estimate(null, 1000, 10));
+        try {
+            Billing::createInvoice($this->pdo, 987654, '2026-01-01', '2026-01-07');
+            $this->assertTrue(false, 'Sem plano não gera fatura.');
+        } catch (\DomainException $e) {
+            $this->assertStringContains('sem plano', $e->getMessage());
+        }
+
+        $plan = Billing::saveAccount($this->pdo, $this->ws, ['commission_pct' => 10, 'per_sale_fee' => 1, 'sales_base' => 'pages', 'fixed_fee' => 500, 'monthly_minimum' => 9000]);
+        $this->assertEquals(110.0, Billing::estimate($plan, 1000, 10, 5000, 50), 'Fixo e mínimo entram só na fatura.');
+        $this->assertEquals(660.0, Billing::estimate(['sales_base' => 'all'] + $plan, 1000, 10, 5000, 50));
+
+        $ins = $this->pdo->prepare("INSERT INTO billing_invoices (workspace_id, period_start, period_end, amount, status, paid_at) VALUES (?, ?, ?, ?, ?, ?)");
+        $ins->execute([$this->ws, '2025-03-01', '2025-03-07', 100, 'paid', '2025-03-11 01:30:00']); // 10/03 em Brasília
+        $ins->execute([$this->ws, '2025-03-08', '2025-03-14', 50, 'sent', null]);
+        $ins->execute([$this->ws, '2025-03-15', '2025-03-21', 70, 'refunded', '2025-03-16 12:00:00']);
+        $m = Billing::billedAndReceived($this->pdo, [$this->ws], '2025-03-08', '2025-03-31')[$this->ws];
+        $this->assertEquals(['invoiced' => 50.0, 'received' => 100.0], $m);
+        $this->assertEquals(0.0, Billing::billedAndReceived($this->pdo, [$this->ws], '2025-03-11', '2025-03-31')[$this->ws]['received']);
+    }
 }

@@ -40,7 +40,7 @@
         out.push('📈 +' + pct(t.uplift) + ' em cima do faturamento da ação');
         out.push('🧾 ' + pct(t.share_of_total) + ' do faturamento total (' + brl(t.total_revenue) + ')');
       }
-      if (opt.agency && t.agency) out.push('🤝 Comissão upScale: ' + brl(t.agency));
+      if (opt.agency && t.agency) out.push('🤝 Comissão upScale (estimada): ' + brl(t.agency));
       var ps = pagesOf(c);
       if (ps.length) {
         out.push('', '*Por página*');
@@ -66,7 +66,7 @@
       return '<section><h2>' + esc(c.title) + '</h2>' +
         (r.purchases ? '<p class="sub">Rifa: ' + int(r.purchases) + ' compras · ' + brl(r.revenue) + '</p>' : '') +
         '<div class="kpis">' + kpi.map(function (k) { return '<div><small>' + k[0] + '</small><b>' + k[1] + '</b><span>' + k[2] + '</span></div>'; }).join('') + '</div>' +
-        (opt.agency && t.agency ? '<p class="sub">Comissão upScale no período: <b>' + brl(t.agency) + '</b></p>' : '') +
+        (opt.agency && t.agency ? '<p class="sub">Comissão upScale estimada no período: <b>' + brl(t.agency) + '</b></p>' : '') +
         '<table><thead><tr><th>Página</th><th class="r">Preço</th><th class="r">Visitas</th><th class="r">Vendas</th><th class="r">Faturamento</th><th class="r">Conversão</th></tr></thead><tbody>' +
         pagesOf(c).map(function (p) {
           return '<tr><td>' + esc(p.title) + '<small>' + esc(p.label || '') + '</small></td><td class="r">' + brl(p.price) + '</td><td class="r">' + int(p.views) + '</td><td class="r">' + int(p.sales) + '</td><td class="r"><b>' + brl(p.revenue) + '</b></td><td class="r">' + pct(p.conversion) + '</td></tr>';

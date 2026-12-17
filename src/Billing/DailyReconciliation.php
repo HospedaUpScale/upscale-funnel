@@ -115,8 +115,7 @@ final class DailyReconciliation
         $acc = Billing::account($pdo, $ws);
         $all = ($acc['sales_base'] ?? 'pages') === 'all';
         $base = $all ? round($paidAmount + $raffleAmount, 2) : $paidAmount;
-        $count = count($orders) + ($all ? count($d['raffle'] ?? []) : 0);
-        $commission = round(Billing::commission($base, (float)($acc['commission_pct'] ?? 0)) + $count * (float)($acc['per_sale_fee'] ?? 0), 2);
+        $commission = Billing::estimate($acc, $paidAmount, count($orders), $raffleAmount, count($d['raffle'] ?? [])) ?? 0.0;
 
         $issues = [];
         foreach (['retrying', 'gave_up', 'no_url', 'no_row'] as $k) {
