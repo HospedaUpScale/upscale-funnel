@@ -41,7 +41,7 @@ $prev = SalesLedger::byWorkspace($prevLedger);
 $commissionOf = function (array $byWs) use ($accounts): float {
     $sum = 0.0;
     foreach ($byWs as $wsId => $w) {
-        $sum += Billing::commission($w['upsell'], $accounts[$wsId]['commission_pct'] ?? 10.0);
+        $sum += Billing::estimate($accounts[$wsId] ?? null, (float)$w['upsell'], (int)$w['upsell_count'], (float)$w['raffle'], (int)$w['raffle_count']) ?? 0.0; // mesma conta da fatura (D-31)
     }
     return round($sum, 2);
 };
@@ -65,7 +65,6 @@ $ranking = [];
 foreach ($wsIds as $id) {
     if (!isset($clients[$id])) continue;
     $w = $now[$id] ?? ['raffle' => 0, 'upsell' => 0, 'total' => 0, 'upsell_count' => 0, 'raffle_count' => 0, 'upsell_share' => 0];
-    $pct = $accounts[$id]['commission_pct'] ?? 10.0;
     $ranking[] = [
         'workspace_id'  => $id,
         'name'          => $clients[$id]['name'],
@@ -74,8 +73,8 @@ foreach ($wsIds as $id) {
         'total'         => $w['total'],
         'sales'         => $w['upsell_count'],
         'upsell_share'  => $w['upsell_share'],
-        'commission_pct'=> $pct,
-        'commission'    => Billing::commission((float)$w['upsell'], $pct),
+        'commission_pct'=> $accounts[$id]['commission_pct'] ?? null,
+        'commission'    => Billing::estimate($accounts[$id] ?? null, (float)$w['upsell'], (int)$w['upsell_count'], (float)$w['raffle'], (int)$w['raffle_count']),
         'trend'         => $trend((float)$w['upsell'], (float)($prev[$id]['upsell'] ?? 0)),
         'configured'    => isset($accounts[$id]),
     ];

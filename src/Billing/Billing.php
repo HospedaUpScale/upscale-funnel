@@ -53,8 +53,8 @@ class Billing
     {
         return [
             'workspace_id' => $workspaceId, 'legal_name' => '', 'document' => '', 'contact_name' => '',
-            'whatsapp' => '', 'email' => '', 'commission_pct' => 10.0, 'billing_cycle' => 'weekly',
-            'notes' => '', 'is_active' => 1, 'configured' => false,
+            'whatsapp' => '', 'email' => '', 'commission_pct' => 0.0, 'billing_cycle' => 'weekly',
+            'notes' => '', 'is_active' => 1, 'configured' => false, 'plan_label' => 'Sem plano', // sem % presumida (D-31)
             'plan_name' => '', 'fixed_fee' => 0.0, 'per_sale_fee' => 0.0, 'monthly_minimum' => 0.0, 'sales_base' => 'pages', 'collection_method' => 'invoice',
         ];
     }
@@ -94,7 +94,7 @@ class Billing
     /** Valida e normaliza o cadastro + plano vindo do painel. */
     public static function normalizeAccount(array $in): array
     {
-        $pct = self::money($in['commission_pct'] ?? 10);
+        $pct = self::money($in['commission_pct'] ?? 0);
         if ($pct < 0 || $pct > 100) throw new \InvalidArgumentException('A % de comissão precisa ficar entre 0 e 100.');
         $cycle = (string)($in['billing_cycle'] ?? 'weekly');
         if (!isset(self::CYCLES[$cycle])) throw new \InvalidArgumentException('Ciclo de cobrança inválido.');
@@ -321,6 +321,42 @@ class Billing
     }
 
     /**
+     * Comissão ESTIMADA de um movimento, com a mesma conta da fatura (D-31): % e valor por venda sobre a base
+     * do plano (páginas ou tudo). O valor fixo e o mínimo do mês não dependem da venda: entram só na fatura.
+     * Sem plano cadastrado devolve null (a tela mostra "sem plano", nunca uma % presumida).
+     */
+    public static function estimate(?array $plan, float $pagesRevenue, int $pagesCount, float $raffleRevenue = 0.0, int $raffleCount = 0): ?float
+    {
+        if (!$plan || empty($plan['configured'])) return null;
+        $all = ($plan['sales_base'] ?? 'pages') === 'all';
+        $variable = ['fixed_fee' => 0, 'monthly_minimum' => 0] + $plan;
+        return self::computeLines($variable, $all ? round($pagesRevenue + $raffleRevenue, 2) : $pagesRevenue, $pagesCount + ($all ? $raffleCount : 0))['total'];
+    }
+
+    /**
+     * FATURADO (faturas cujo período termina no intervalo) e RECEBIDO (pagas no intervalo, dia de Brasília).
+     * Split: o fechamento diário já nasce pago, então o recebido é o que caiu no split.
+     * @param int[] $workspaceIds
+     * @return array<int,array{invoiced:float,received:float}>
+     */
+    public static function billedAndReceived(PDO $pdo, array $workspaceIds, string $from, string $to): array
+    {
+        $out = [];
+        if (!$workspaceIds) return $out;
+        [$startUtc, $endUtc] = SalesLedger::utcBounds($from, $to);
+        $in = implode(',', array_fill(0, count($workspaceIds), '?'));
+        $st = $pdo->prepare("SELECT workspace_id,
+                SUM(CASE WHEN period_end >= ? AND period_end <= ? THEN amount ELSE 0 END) AS invoiced,
+                SUM(CASE WHEN status = 'paid' AND paid_at >= ? AND paid_at < ? THEN amount ELSE 0 END) AS received
+            FROM billing_invoices WHERE workspace_id IN ($in) AND status NOT IN ('cancelled', 'refunded') GROUP BY workspace_id");
+        $st->execute(array_merge([$from, $to, $startUtc, $endUtc], array_values($workspaceIds)));
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(int)$r['workspace_id']] = ['invoiced' => round((float)$r['invoiced'], 2), 'received' => round((float)$r['received'], 2)];
+        }
+        return $out;
+    }
+
+    /**
      * Mês cujo mínimo é conferido nesta fatura: a fatura cujo período contém o último dia
      * do mês fecha o mínimo daquele mês. O "já faturado" soma o subtotal (sem mínimo) das
      * outras faturas do cliente com início no mesmo mês (não canceladas nem estornadas).
@@ -403,6 +439,7 @@ class Billing
         $key = self::dedupeKey($workspaceId, $from, $to, $campaignId);
         if ($id = self::invoiceIdByKey($pdo, $key)) throw new \DomainException('Já existe a fatura #' . $id . ' para esse período.');
 
+        if (!self::account($pdo, $workspaceId)['configured']) throw new \DomainException('Cliente sem plano de cobrança. Cadastre o plano antes de gerar a fatura.');
         $p = self::preview($pdo, $workspaceId, $from, $to, $campaignId);
         $settings = self::settings($pdo);
         $due = self::today()->modify('+' . (int)$settings['due_days'] . ' days')->format('Y-m-d');

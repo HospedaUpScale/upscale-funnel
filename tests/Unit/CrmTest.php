@@ -27,7 +27,7 @@ class CrmTest extends TestCase
         $pdo->exec('CREATE TABLE workspace_memberships (id INTEGER PRIMARY KEY, workspace_id INTEGER, user_id INTEGER, role TEXT)');
         $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, workspace_id INTEGER, customer_id INTEGER NULL, offer_id INTEGER NULL, status TEXT,
             upsell_amount REAL DEFAULT 0, total_amount REAL DEFAULT 0, paid_at TEXT NULL, created_at TEXT)");
-        $pdo->exec('CREATE TABLE conversion_events (id INTEGER PRIMARY KEY, workspace_id INTEGER, order_id INTEGER NULL, event_name TEXT, metadata TEXT NULL, created_at TEXT)');
+        $pdo->exec('CREATE TABLE conversion_events (id INTEGER PRIMARY KEY, workspace_id INTEGER, order_id INTEGER NULL, event_name TEXT, metadata TEXT NULL, offer_id INTEGER NULL, campaign_id INTEGER NULL, funnel_id INTEGER NULL, created_at TEXT)');
         $pdo->exec('CREATE TABLE order_access_tokens (id INTEGER PRIMARY KEY, workspace_id INTEGER, is_paid INTEGER DEFAULT 1, upsell_converted INTEGER DEFAULT 0, created_at TEXT)');
         $pdo->exec('CREATE TABLE custom_domains (id INTEGER PRIMARY KEY, workspace_id INTEGER, domain TEXT, status TEXT, is_primary INTEGER DEFAULT 0)');
         $pdo->exec('CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at TEXT, updated_at TEXT, repeat_count INTEGER DEFAULT 1, actor_name TEXT, actor_email TEXT,

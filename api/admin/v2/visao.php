@@ -76,6 +76,16 @@ $baseFrom = (new DateTimeImmutable($from))->modify('-' . $baseDays . ' days')->f
 $sparkFrom = $day(-14);   // minigráficos: 14 dias completos, até ontem (hoje ainda está pela metade)
 $sparkTo = $day(-1);
 
+// Comissão em três rótulos (D-31): estimado (mesma conta da fatura), faturado e recebido.
+$plans = [];
+$money = [];
+if ($showAgency && $ids) {
+    try {
+        $plans = \App\Billing\Billing::accounts($pdo);
+        $money = \App\Billing\Billing::billedAndReceived($pdo, $ids, $from, $end);
+    } catch (\PDOException $e) { } // banco sem o financeiro
+}
+
 $trend = fn(float $a, float $b) => $b > 0 ? round(($a - $b) / $b * 100, 1) : ($a > 0 ? 100.0 : 0.0);
 
 // Uma leitura de metrics_daily cobre tudo: período, comparação, média e minigráficos.
@@ -196,7 +206,10 @@ foreach ($clients as $id => $c) {
         'name'           => $c['name'],
         'status'         => $c['status'],
         'revenue'        => $s['pages_revenue'],
-        'agency_revenue' => $showAgency ? $s['agency_revenue'] : null,
+        'agency_revenue' => $showAgency && isset($plans[$id]) ? $s['agency_revenue'] : null,
+        'plan_label'     => $showAgency ? ($plans[$id]['plan_label'] ?? null) : null,
+        'invoiced'       => $showAgency ? ($money[$id]['invoiced'] ?? 0.0) : null,
+        'received'       => $showAgency ? ($money[$id]['received'] ?? 0.0) : null,
         'raffle_revenue' => $s['raffle_revenue'],
         'raffle_sales'   => $s['raffle_sales'],
         'offer_views'    => $s['offer_views'],
@@ -256,7 +269,11 @@ JsonResponse::success([
     'show_agency'  => $showAgency,
     'kpis'         => [
         'pages_revenue'  => $kpi('pages_revenue'),
-        'agency_revenue' => $showAgency ? $kpi('agency_revenue') : null,
+        'agency_revenue' => $showAgency ? $kpi('agency_revenue') + [
+            'invoiced' => round(array_sum(array_column($money, 'invoiced')), 2),
+            'received' => round(array_sum(array_column($money, 'received')), 2),
+            'no_plan'  => count(array_filter($rows, fn($r) => $r['plan_label'] === null && $r['revenue'] > 0)),
+        ] : null,
         'pix'            => [
             'paid'          => $cur['pix_paid'],
             'generated'     => $cur['pix_generated'],

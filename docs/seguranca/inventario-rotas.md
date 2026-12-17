@@ -2,7 +2,7 @@
 
 Gerado por `php scripts/routes-inventory.php` a partir do código (heurística, sem executar nada). Serve de base para a tarefa 2.2 do plano (um único guard por rota). Regere depois de mudar rotas.
 
-Resumo: 80 rotas · 58 ok · 8 com papel conferido no código · 0 só AdminAuth · 14 públicas · 0 do admin sem autenticação.
+Resumo: 81 rotas · 59 ok · 8 com papel conferido no código · 0 só AdminAuth · 14 públicas · 0 do admin sem autenticação.
 
 Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão** = permissões do `Access` conferidas (papel = compara o papel direto no código) · **Escopo** = limita ao cliente de quem chama · **Local** = sem login quando `APP_ENV=local` · **Escreve** = aceita POST/corpo.
 
@@ -44,6 +44,7 @@ Colunas: **Autenticação** = como a rota reconhece quem chama · **Permissão**
 | `api/admin/upload.php` | token admin (AdminAuth) | `pages.edit` | sim | sim | sim | ok |
 | `api/admin/users.php` | token admin (AdminAuth) | papel | sim | sim | sim | ok: papel conferido no código (cliente recusado; parceiro só nas subcontas) |
 | `api/admin/v2/alertas.php` | login do painel (Access), token admin (AdminAuth) | `alerts.manage` | sim | sim | sim | ok |
+| `api/admin/v2/aprovacoes.php` | login do painel (Access) | papel | — | — | sim | ok |
 | `api/admin/v2/badges.php` | login do painel (Access) | — | — | — | — | ok |
 | `api/admin/v2/clientes.php` | login do painel (Access), token admin (AdminAuth) | papel | sim | — | sim | ok |
 | `api/admin/v2/dados.php` | login do painel (Access), token do card do comprador | `finance.read` | sim | — | — | ok |

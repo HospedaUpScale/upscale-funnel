@@ -204,7 +204,7 @@
   function renderKpis(d) {
     var k = d.kpis, cmp = esc(d.compare_label);
     var second = d.show_agency && k.agency_revenue
-      ? { lbl: 'Receita da agência', val: v2.brl(k.agency_revenue.value, true), sub: deltaHtml(k.agency_revenue.delta) + ' ' + cmp, sp: k.agency_revenue.spark }
+      ? { lbl: 'Comissão estimada', val: v2.brl(k.agency_revenue.value, true), sub: 'Faturado ' + v2.brl(k.agency_revenue.invoiced) + ' · Recebido ' + v2.brl(k.agency_revenue.received) + (k.agency_revenue.no_plan ? ' · ' + v2.int(k.agency_revenue.no_plan) + ' sem plano' : ''), sp: k.agency_revenue.spark }
       : { lbl: 'Vendas da rifa', val: v2.brl(k.raffle_revenue.value), sub: deltaHtml(k.raffle_revenue.delta) + ' ' + cmp, sp: k.raffle_revenue.spark };
     var cards = [
       { lbl: 'Faturamento das páginas', val: v2.brl(k.pages_revenue.value), sub: deltaHtml(k.pages_revenue.delta) + ' ' + cmp, sp: k.pages_revenue.spark },

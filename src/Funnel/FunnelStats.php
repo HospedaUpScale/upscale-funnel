@@ -3,6 +3,7 @@
 namespace App\Funnel;
 
 use App\Billing\SalesLedger;
+use App\Metrics\EventCounts;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -38,10 +39,9 @@ final class FunnelStats
         [$start, $end] = SalesLedger::utcBounds($from, $to);
         try {
             $in = implode(',', array_fill(0, count($offerIds), '?'));
-            $st = $pdo->prepare("SELECT offer_id, event_name, COUNT(*) AS n FROM conversion_events
-                WHERE workspace_id = ? AND event_name IN ('view', 'pix_generated') AND offer_id IN ($in) AND created_at >= ? AND created_at < ?
-                GROUP BY offer_id, event_name");
-            $st->execute(array_merge([$workspaceId], $offerIds, [$start, $end]));
+            [$src, $p] = EventCounts::source($pdo, "workspace_id = ? AND event_name IN ('view', 'pix_generated') AND offer_id IN ($in)", array_merge([$workspaceId], $offerIds), $start, $end);
+            $st = $pdo->prepare("SELECT offer_id, event_name, SUM(n) AS n FROM $src ev GROUP BY offer_id, event_name");
+            $st->execute($p);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 $id = (int)$r['offer_id'];
                 if (!isset($out[$id])) continue;

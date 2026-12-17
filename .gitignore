@@ -41,3 +41,6 @@ uploads/
 storage/cache/
 storage/*.lock
 storage/logs/
+
+# Teste de carga: tokens dos clientes de teste e resultados
+scripts/load/*.json

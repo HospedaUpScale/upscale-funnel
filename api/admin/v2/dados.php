@@ -32,7 +32,7 @@ $P = \App\Support\Period::resolve(['period' => $request->get('period'), 'month' 
 [$startUtc, $endUtc] = SalesLedger::utcBounds($from, $to);
 $pct = fn(float $a, float $b): ?float => $b > 0 ? round($a / $b * 100, 1) : null;
 $showAgency = Access::can($auth, 'finance.read');
-$commission = (float)(Billing::account($pdo, $wsId)['commission_pct'] ?? 10);
+$plan = Billing::account($pdo, $wsId);
 
 $st = $pdo->prepare('SELECT * FROM campaigns WHERE workspace_id = ? ORDER BY id DESC');
 $st->execute([$wsId]);
@@ -120,10 +120,10 @@ foreach ($campaigns as $c) {
             'per_buyer' => $raffleN ? round($pagesRev / $raffleN, 2) : null,
             'total_revenue' => round($raffleRev + $pagesRev, 2),
             'share_of_total' => $pct($pagesRev, $raffleRev + $pagesRev), // quanto do faturamento total da ação veio das páginas
-            'agency' => $showAgency ? round($pagesRev * $commission / 100, 2) : null,
+            'agency' => $showAgency ? Billing::estimate($plan, $pagesRev, $pagesSales, $raffleRev, $raffleN) : null,
         ],
     ];
 }
 
 JsonResponse::send(['status' => 'success', 'ws' => $wsId, 'period' => $P['key'], 'period_label' => $P['label'], 'from' => $from, 'to' => $to,
-    'commission_pct' => $showAgency ? $commission : null, 'campaigns' => $out]);
+    'plan_label' => $showAgency ? $plan['plan_label'] : null, 'has_plan' => $showAgency ? $plan['configured'] : null, 'campaigns' => $out]);

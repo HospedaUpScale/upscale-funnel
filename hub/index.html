@@ -3254,7 +3254,11 @@
               <h3 class="card-title-clean">Token de API do workspace</h3>
               <button type="button" class="btn-secondary" onclick="rotacionarTokenApi()">Gerar novo token</button>
             </div>
-            <p class="card-subtitle-clean" style="margin-bottom:12px;">Este token autentica os webhooks das plataformas. Por segurança ele não fica salvo em texto: gere um novo e cole nos webhooks abaixo. Gerar um novo invalida o anterior.</p>
+            <p class="card-subtitle-clean" style="margin-bottom:12px;">Este token autentica os webhooks das plataformas. Por segurança ele não fica salvo em texto: gere um novo e cole nos webhooks abaixo. Ao gerar um novo, o anterior ainda vale por 24 horas.</p>
+            <div class="aviso-dominio" id="aviso-token-anterior" hidden>
+              <span id="aviso-token-anterior-txt"></span>
+              <button type="button" class="btn-secondary" onclick="encerrarTokenAnterior()">Encerrar agora</button>
+            </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <input type="text" class="form-input" id="api-token-display" readonly placeholder="Clique em “Gerar novo token” para exibir" style="font-family:var(--font-mono); flex:1; min-width:220px;" onclick="this.select()">
               <button type="button" class="btn-secondary" onclick="copiarValor(document.getElementById('api-token-display').value)">Copiar</button>
@@ -7021,6 +7025,7 @@
       var sb = document.getElementById('postback-sign-badge');
       if (sb) { sb.textContent = data.postback_signed ? 'Assinado (POSTBACK_SECRET)' : 'Retorno automático pela venda'; sb.className = 'badge ' + (data.postback_signed ? 'badge-success' : 'badge-neutral'); }
       mostrarPixTeste(data.pix_test_until || null, data.pix_test_auto || 0);
+      mostrarTokenAnterior(data.previous_token_until);
       box.innerHTML = (data.endpoints || []).map(function(ep) {
         var queryUrl = ep.auth_query || '';
         var copyQuery = queryUrl ? `<button type="button" class="btn-secondary" style="font-size:12px; padding:6px 10px;" onclick="copiarUrlComToken('${queryUrl.replace(/'/g, "\\'")}')">Copiar URL com ?token=</button>` : '';
@@ -7109,8 +7114,30 @@
     copiarValor(modelo.replace('<TOKEN_DE_API>', encodeURIComponent(tokenAtual)));
   }
 
+  // Depois da troca, o token anterior vale por 24 horas: avisa até quando.
+  function mostrarTokenAnterior(ate) {
+    var box = document.getElementById('aviso-token-anterior');
+    if (!box) return;
+    box.hidden = !ate;
+    if (ate) document.getElementById('aviso-token-anterior-txt').textContent = 'O token anterior ainda vale até '
+      + new Date(ate).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '. Atualize as plataformas antes disso. ';
+  }
+
+  function encerrarTokenAnterior() {
+    if (!confirm('Encerrar o token anterior agora? A plataforma que ainda usa o antigo para de registrar vendas.')) return;
+    apiFetch('../api/admin/webhook-info.php?workspace_id=' + (currentWsId || 1), {
+      method: 'POST',
+      body: JSON.stringify({ action: 'revoke_previous_token', workspace_id: currentWsId || 1 })
+    })
+    .then(function(d) {
+      showToast(d.message || 'Pronto.', d.status === 'success' ? 'success' : 'error');
+      if (d.status === 'success') mostrarTokenAnterior(null);
+    })
+    .catch(function(e) { showToast('Erro: ' + e.message, 'error'); });
+  }
+
   function rotacionarTokenApi() {
-    if (!confirm('Gerar um novo token de API? O token anterior deixará de funcionar e você precisará atualizar os webhooks das plataformas.')) return;
+    if (!confirm('Gerar um novo token de API? O token anterior ainda vale por 24 horas: atualize os webhooks das plataformas antes disso.')) return;
     apiFetch('../api/admin/webhook-info.php?workspace_id=' + (currentWsId || 1) + '&action=rotate_token', {
       method: 'POST',
       body: JSON.stringify({ action: 'rotate_token', workspace_id: currentWsId || 1 })
@@ -7119,6 +7146,7 @@
       if (data && data.status === 'success' && data.api_token) {
         var el = document.getElementById('api-token-display');
         if (el) el.value = data.api_token;
+        mostrarTokenAnterior(data.previous_token_until);
         showToast('Novo token gerado. Copie e atualize os webhooks.', 'success');
       } else {
         showToast('Não foi possível gerar o token.', 'error');

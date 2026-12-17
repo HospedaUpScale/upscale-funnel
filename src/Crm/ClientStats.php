@@ -3,6 +3,7 @@
 namespace App\Crm;
 
 use App\Billing\SalesLedger;
+use App\Metrics\EventCounts;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -145,7 +146,7 @@ class ClientStats
     public function funnelToday(int $workspaceId): array
     {
         [$s, $e] = SalesLedger::utcBounds($this->today(), $this->today());
-        $views = $this->scalar("SELECT COUNT(*) FROM conversion_events WHERE workspace_id = ? AND event_name = 'view' AND created_at >= ? AND created_at < ?", [$workspaceId, $s, $e]);
+        $views = $this->views($workspaceId, $s, $e);
         $notTest = $this->notTestSql('o');
         $gen = $this->scalar("SELECT COUNT(*) FROM orders o WHERE o.workspace_id = ? AND o.created_at >= ? AND o.created_at < ? $notTest", [$workspaceId, $s, $e]);
         $paid = $this->scalar("SELECT COUNT(*) FROM orders o WHERE o.workspace_id = ? AND o.status = 'paid' AND COALESCE(o.paid_at, o.created_at) >= ? AND COALESCE(o.paid_at, o.created_at) < ? $notTest", [$workspaceId, $s, $e]);
@@ -203,7 +204,7 @@ class ClientStats
         $nowUtc = $this->now->setTimezone(new DateTimeZone('UTC'))->modify('+1 minute')->format('Y-m-d H:i:s');
         $notTest = $this->notTestSql('o');
         $rate = function (string $from, string $to) use ($workspaceId, $notTest): array {
-            $v = $this->scalar("SELECT COUNT(*) FROM conversion_events WHERE workspace_id = ? AND event_name = 'view' AND created_at >= ? AND created_at < ?", [$workspaceId, $from, $to]);
+            $v = $this->views($workspaceId, $from, $to);
             $p = $this->scalar("SELECT COUNT(*) FROM orders o WHERE o.workspace_id = ? AND o.status = 'paid' AND COALESCE(o.paid_at, o.created_at) >= ? AND COALESCE(o.paid_at, o.created_at) < ? $notTest", [$workspaceId, $from, $to]);
             return [$v, $v > 0 ? $p / $v * 100 : null];
         };
@@ -290,6 +291,15 @@ class ClientStats
             }
         }
         return $this->tables[$table];
+    }
+
+    private function views(int $workspaceId, string $from, string $to): int
+    {
+        try {
+            return EventCounts::total($this->pdo, $workspaceId, 'view', $from, $to);
+        } catch (\PDOException $e) {
+            return 0;
+        }
     }
 
     private function scalar(string $sql, array $args, ?int $default = 0): ?int

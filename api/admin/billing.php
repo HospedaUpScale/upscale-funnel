@@ -9,6 +9,7 @@
 
 require_once __DIR__ . '/../bootstrap.php';
 
+use App\Approvals\SecondApproval;
 use App\Auth\AdminAuth;
 use App\Billing\Billing;
 use App\Billing\SalesLedger;
@@ -116,7 +117,14 @@ try {
             JsonResponse::success(['created' => $created, 'skipped' => $skipped,
                 'message' => count($created) ? count($created) . ' fatura(s) criada(s).' : 'Nenhuma fatura nova: os períodos fechados já foram cobrados.']);
         case 'set_status':
-            $inv = Billing::setStatus($pdo, (int)($in['invoice_id'] ?? 0), (string)($in['status'] ?? ''), $actor);
+            // Estornar ou reabrir fatura paga acima do limite pede a segunda aprovação (D-35).
+            $cur = Billing::invoice($pdo, (int)($in['invoice_id'] ?? 0));
+            $to = (string)($in['status'] ?? '');
+            if ($auth && $cur && $cur['status'] === 'paid' && in_array($to, ['cancelled', 'refunded', 'open'], true) && SecondApproval::overLimit((float)$cur['amount'])) {
+                SecondApproval::gate($pdo, $auth, $in, 'refund_invoice', (int)$cur['id'], ($to === 'open' ? 'Reabrir' : 'Estornar') . ' a fatura paga #' . $cur['id'] . ' de ' . ($clients[$cur['workspace_id']]['name'] ?? ''),
+                    (float)$cur['amount'], ['status' => $to === 'open' ? 'open' : 'refunded', 'reason' => 'Cancelada pelo painel']);
+            }
+            $inv = Billing::setStatus($pdo, (int)($in['invoice_id'] ?? 0), $to, $actor);
             JsonResponse::success(['invoice' => $withLinks($inv)]);
         case 'save_settings':
             JsonResponse::success(['settings' => Billing::saveSettings($pdo, array_intersect_key($in, array_flip(Billing::SETTINGS)), $actor), 'message' => 'Configurações de cobrança salvas.']);

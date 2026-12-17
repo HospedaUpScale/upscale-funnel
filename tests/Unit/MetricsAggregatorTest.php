@@ -20,6 +20,7 @@ class MetricsAggregatorTest extends TestCase
         foreach (['0008_orders', '0010_conversion_events', '0015_order_tokens_and_bonuses', '0041_billing', '0045_metrics'] as $m) {
             $pdo->exec(file_get_contents(__DIR__ . '/../../migrations/' . $m . '.sqlite.sql'));
         }
+        foreach (['offer_id', 'campaign_id', 'funnel_id'] as $c) $pdo->exec("ALTER TABLE conversion_events ADD COLUMN $c INTEGER NULL"); // 0027
         return $pdo;
     }
 
@@ -64,7 +65,7 @@ class MetricsAggregatorTest extends TestCase
         foreach (['13:02', '17:31', '17:32', '17:33'] as $t) $this->event($pdo, 4, 'pix_generated', "2026-12-10 $t:00");
         // 02:30 UTC de 10/12 = 23h30 de 09/12 em Brasília.
         $this->order($pdo, 4, 20, '2026-12-10 02:30:00');
-        // Cliente 7 (sem cadastro: 10%), ontem.
+        // Cliente 7 (sem plano cadastrado), ontem.
         $this->order($pdo, 7, 200, '2026-12-09 20:00:00');
         $this->raffle($pdo, 7, 'B1', 25, '2026-12-09 20:01:00');
     }
@@ -93,7 +94,7 @@ class MetricsAggregatorTest extends TestCase
         $this->assertEquals(23, (int)$h);
 
         $c7 = $pdo->query("SELECT agency_revenue FROM metrics_daily WHERE workspace_id = 7 AND day = '2026-12-09'")->fetchColumn();
-        $this->assertEquals(20.0, (float)$c7, 'Sem cadastro no financeiro: 10%');
+        $this->assertEquals(0.0, (float)$c7, 'Sem plano no financeiro: nenhuma % presumida (D-31)');
 
         $hours = Metrics::hourly($pdo, [4], '2026-12-10');
         $this->assertEquals(24, count($hours['hours']));
@@ -144,7 +145,7 @@ class MetricsAggregatorTest extends TestCase
 
         $p = Metrics::portfolio($pdo, null, '2026-12-09', '2026-12-10');
         $this->assertEquals(360.0, $p['totals']['pages_revenue'], '140 + 20 (cliente 4) + 200 (cliente 7)');
-        $this->assertEquals(16.8 + 2.4 + 20.0, $p['totals']['agency_revenue']);
+        $this->assertEquals(16.8 + 2.4, $p['totals']['agency_revenue']);
         $this->assertEquals(4, $p['totals']['pix_paid']);
         $this->assertEquals(100.0, $p['totals']['pix_rate'], 'Pix pagos limitados a 100% dos gerados');
         $this->assertEquals([4, 7], array_keys($p['by_workspace']));

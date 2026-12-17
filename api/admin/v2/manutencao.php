@@ -8,11 +8,13 @@
  * POST {action:"delete_client", workspace_id, confirm:"<nome do cliente>"} → apaga o cliente inteiro
  * POST {action:"remove_users",  confirm:"APAGAR USUARIOS"}                → apaga os logins, menos o seu e o master
  *
+ * Apagar cliente pede sempre a segunda aprovação (D-35): outro super admin ou, se só houver um, o código das 2 etapas.
  * A confirmação com o nome exato evita apagar o cliente errado. Nada aqui tem desfazer.
  */
 
 require_once __DIR__ . '/../../bootstrap.php';
 
+use App\Approvals\SecondApproval;
 use App\Auth\AdminAuth;
 use App\Http\JsonResponse;
 use App\Maintenance\ClientPurge;
@@ -68,6 +70,9 @@ if (!$ws) JsonResponse::error('Cliente não encontrado.', 404);
 if ($ws['type'] === 'super_admin') JsonResponse::error('O workspace administrativo não pode ser apagado.', 422);
 if ($confirm !== (string)$ws['name']) JsonResponse::error('Para confirmar, digite o nome exato do cliente: ' . $ws['name'], 422);
 
+if ($action === 'delete_client') {
+    SecondApproval::gate($pdo, $auth, $input, 'delete_client', $wsId, 'Apagar o cliente ' . $ws['name'], null, ['name' => (string)$ws['name']]);
+}
 $done = $action === 'reset_data' ? $purge->resetData($wsId) : $purge->deleteClient($wsId);
 JsonResponse::send([
     'status'  => 'success',

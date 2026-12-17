@@ -19,6 +19,7 @@
 
 require_once __DIR__ . '/../../bootstrap.php';
 
+use App\Approvals\SecondApproval;
 use App\Auth\AdminAuth;
 use App\Auth\PasswordLinks;
 use App\Http\JsonResponse;
@@ -47,6 +48,17 @@ $labels = [
     'cycles' => array_map(fn($k, $v) => ['id' => $k, 'label' => $v], array_keys(Payouts::CYCLES), Payouts::CYCLES),
     'weekdays' => array_map(fn($k, $v) => ['id' => $k, 'label' => $v], array_keys(Payouts::WEEKDAYS), Payouts::WEEKDAYS),
 ];
+
+/** Repasse acima do limite pede a segunda aprovação (D-35). Confere comprovante e situação antes de pedir. */
+function partner_payout_gate(PDO $pdo, array $auth, array $in): void
+{
+    $b = Payouts::get($pdo, (int)($in['payout_id'] ?? 0));
+    $receipt = trim((string)($in['receipt_url'] ?? ''));
+    if (!$b || !in_array($b['status'], ['agendado', 'contestado'], true) || !SecondApproval::overLimit($b['total']) || !Payouts::validReceipt($receipt)) return;
+    $partner = Partners::get($pdo, $b['partner_id']);
+    SecondApproval::gate($pdo, $auth, $in, 'pay_payout', $b['id'], 'Pagar o lote #' . $b['id'] . ' de ' . ($partner['name'] ?? 'parceiro'), $b['total'],
+        ['receipt_url' => $receipt, 'note' => (string)($in['note'] ?? '')]);
+}
 
 /** Dá acesso partner_admin ao parceiro sem nunca mostrar ou trocar senha de quem já existe. */
 function partner_grant_access(PDO $pdo, int $partnerId, string $email, string $name): array
@@ -151,10 +163,12 @@ try {
             JsonResponse::send(['status' => 'success', 'message' => 'Lote montado.', 'payout' => Payouts::build($pdo, $pid, $userId)]);
 
         case 'pay_batch':
+            partner_payout_gate($pdo, $auth, $in);
             $p = Payouts::markPaid($pdo, (int)($in['payout_id'] ?? 0), (string)($in['receipt_url'] ?? ''), $userId, (string)($in['note'] ?? ''));
             JsonResponse::send(['status' => 'success', 'message' => 'Lote marcado como pago. O parceiro já pode confirmar o recebimento.', 'payout' => $p]);
 
         case 'resolve':
+            if (($in['resolution'] ?? '') === 'repay') partner_payout_gate($pdo, $auth, $in);
             $p = Payouts::resolve($pdo, (int)($in['payout_id'] ?? 0), (string)($in['resolution'] ?? ''), (string)($in['note'] ?? ''), (string)($in['receipt_url'] ?? ''), $userId);
             JsonResponse::send(['status' => 'success', 'message' => 'Contestação resolvida.', 'payout' => $p]);
 

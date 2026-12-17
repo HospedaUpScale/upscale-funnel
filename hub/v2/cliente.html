@@ -409,7 +409,7 @@ v2.ready(function (me) {
         '<div class="kpi"><div class="lbl">Pix pago</div><div class="val">' + v2.int(r.pix_paid || 0) + '</div><div class="sub">' + (r.pix_generated ? v2.pct(r.pix_rate || 0) + ' de ' + v2.int(r.pix_generated) + ' gerados' : 'Nenhum Pix gerado') + '</div></div>' +
         '<div class="kpi"><div class="lbl">Aceite das ofertas</div><div class="val">' + v2.pct(r.accept_rate || 0) + '</div><div class="sub">' + v2.int(r.offer_views || 0) + ' visitas nas páginas</div></div>' +
         '<div class="kpi"><div class="lbl">Vendas da rifa</div><div class="val">' + v2.brl(r.raffle_revenue || 0) + '</div><div class="sub">' + v2.int(r.raffle_sales || 0) + ' compras</div></div>' +
-        (d.show_agency && r.agency_revenue != null ? '<div class="kpi"><div class="lbl">Receita da agência</div><div class="val">' + v2.brl(r.agency_revenue) + '</div><div class="sub">comissão no período</div></div>' : '');
+        (d.show_agency ? '<div class="kpi"><div class="lbl">Comissão estimada</div><div class="val">' + (r.plan_label ? v2.brl(r.agency_revenue) : 'Sem plano') + '</div><div class="sub">' + (r.plan_label ? 'Faturado ' + v2.brl(r.invoiced) + ' · Recebido ' + v2.brl(r.received) : '<a href="/hub/v2/financeiro.html">Cadastre o plano</a> para calcular') + '</div></div>' : '');
       var c = d.chart || { labels: [], current: [] }, cur = c.current || [], days = [];
       for (var i = 0; i < cur.length; i++) days.push({ day: '', label: c.labels[i], value: Math.max(0, +(cur[i] - (i ? cur[i - 1] : 0)).toFixed(2)) });
       var nPrev = (c.previous || []).length || days.length || 1;
@@ -441,7 +441,7 @@ v2.ready(function (me) {
           '<div><div class="l">Participação no faturamento</div><div class="v pos">' + dpPct(t.share_of_total) + '</div><div class="s">do total da ação (' + v2.brl(t.total_revenue, true) + ') veio das páginas</div></div>' +
           '<div><div class="l">Aumento no faturamento</div><div class="v pos">' + (t.uplift == null ? '—' : '+' + v2.pct(t.uplift)) + '</div><div class="s">sobre o faturamento da rifa</div></div>' +
           '<div><div class="l">Receita extra por comprador</div><div class="v">' + dpBrl(t.per_buyer) + '</div><div class="s">por compra da rifa</div></div>' +
-          (t.agency != null ? '<div><div class="l">Comissão da agência</div><div class="v">' + v2.brl(t.agency, true) + '</div><div class="s">' + (d.commission_pct || 0) + '% das vendas das páginas</div></div>' : '') +
+          (d.has_plan != null ? '<div><div class="l">Comissão estimada</div><div class="v">' + (t.agency != null ? v2.brl(t.agency, true) : '—') + '</div><div class="s">' + esc(d.plan_label) + '</div></div>' : '') +
           '</div>';
         var rows = a.pages.map(function (p) {
           return '<tr' + (p.published ? '' : ' class="off"') + '><td><b>' + esc(p.label) + ' · ' + esc(p.title) + '</b><small>' + v2.brl(p.price, true) + ' · ' + v2.int(p.quotas) + ' cotas' + (p.in_funnel ? '' : ' · fora do funil') + (p.published ? '' : ' · despublicada') + '</small></td>' +

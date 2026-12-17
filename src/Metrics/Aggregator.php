@@ -70,10 +70,10 @@ class Aggregator
         $runId = $this->startRun($mode, $from, $to);
         $totals = ['rows_daily' => 0, 'rows_hourly' => 0, 'last_raffle_at' => null, 'last_page_sale_at' => null];
         try {
-            $commission = $this->commissionByWorkspace();
+            $plans = $this->plansByWorkspace();
             for ($d = new DateTimeImmutable($from); $d->format('Y-m-d') <= $to; $d = $d->modify('+' . self::CHUNK_DAYS . ' days')) {
                 $chunkTo = min($to, $d->modify('+' . (self::CHUNK_DAYS - 1) . ' days')->format('Y-m-d'));
-                $r = $this->runChunk($d->format('Y-m-d'), $chunkTo, $commission);
+                $r = $this->runChunk($d->format('Y-m-d'), $chunkTo, $plans);
                 $totals['rows_daily'] += $r['rows_daily'];
                 $totals['rows_hourly'] += $r['rows_hourly'];
                 foreach (['last_raffle_at', 'last_page_sale_at'] as $k) {
@@ -91,7 +91,7 @@ class Aggregator
     }
 
     /** Calcula os números em memória (sem gravar). Público para os testes. */
-    public function compute(string $from, string $to, array $commissionPct = []): array
+    public function compute(string $from, string $to, array $plans = []): array
     {
         [$startUtc, $endUtc] = SalesLedger::utcBounds($from, $to);
         $hourly = [];   // [ws][day][hour] => fields
@@ -139,10 +139,10 @@ class Aggregator
 
         // 3. Ofertas vistas e Pix gerados, já somados por hora UTC no banco (pode ser muita linha).
         try {
-            $st = $this->pdo->prepare("SELECT workspace_id, event_name, SUBSTR(created_at, 1, 13) AS h, COUNT(*) AS n FROM conversion_events
-                WHERE event_name IN ('view', 'pix_generated') AND created_at >= ? AND created_at < ?
-                GROUP BY workspace_id, event_name, SUBSTR(created_at, 1, 13)");
-            $st->execute([$startUtc, $endUtc]);
+            [$src, $p] = EventCounts::source($this->pdo, "event_name IN ('view', 'pix_generated')", [], $startUtc, $endUtc);
+            $st = $this->pdo->prepare("SELECT workspace_id, event_name, SUBSTR(at, 1, 13) AS h, SUM(n) AS n FROM $src ev
+                GROUP BY workspace_id, event_name, SUBSTR(at, 1, 13)");
+            $st->execute($p);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 [$day, $hour] = $this->local(str_replace('T', ' ', (string)$r['h']) . ':00:00');
                 $add((int)$r['workspace_id'], $day, $hour, $r['event_name'] === 'view' ? 'offer_views' : 'pix_generated', (int)$r['n']);
@@ -153,7 +153,9 @@ class Aggregator
         // 4. Comissão da agência por hora e total por dia.
         $daily = [];
         foreach ($hourly as $ws => &$days) {
-            $pct = (float)($commissionPct[$ws] ?? 10.0);
+            $plan = $plans[$ws] ?? null; // sem plano cadastrado: estimativa 0, a tela mostra "sem plano" (D-31)
+            $pct = (float)($plan['commission_pct'] ?? 0);
+            $estimate = fn(array $f): float => Billing::estimate($plan, (float)$f['pages_revenue'], (int)$f['pix_paid'], (float)$f['raffle_revenue'], (int)$f['raffle_sales']) ?? 0.0;
             ksort($days);
             foreach ($days as $day => &$hours) {
                 ksort($hours);
@@ -161,14 +163,14 @@ class Aggregator
                 foreach ($hours as &$h) {
                     $h['raffle_revenue'] = round($h['raffle_revenue'], 2);
                     $h['pages_revenue'] = round($h['pages_revenue'], 2);
-                    $h['agency_revenue'] = Billing::commission($h['pages_revenue'], $pct);
+                    $h['agency_revenue'] = $estimate($h);
                     foreach (self::FIELDS as $f) $sum[$f] += $h[$f];
                 }
                 unset($h);
                 $sum['raffle_revenue'] = round($sum['raffle_revenue'], 2);
                 $sum['pages_revenue'] = round($sum['pages_revenue'], 2);
                 // A comissão do dia é calculada sobre o total do dia (como a fatura), não somando as horas.
-                $sum['agency_revenue'] = Billing::commission($sum['pages_revenue'], $pct);
+                $sum['agency_revenue'] = $estimate($sum);
                 $sum['commission_pct'] = $pct;
                 $sum['accept_rate'] = SalesLedger::pct((float)$sum['pix_paid'], (float)$sum['raffle_sales']);
                 $daily[$ws][$day] = $sum;
@@ -179,9 +181,9 @@ class Aggregator
         return ['daily' => $daily, 'hourly' => $hourly] + $last;
     }
 
-    private function runChunk(string $from, string $to, array $commission): array
+    private function runChunk(string $from, string $to, array $plans): array
     {
-        $data = $this->compute($from, $to, $commission);
+        $data = $this->compute($from, $to, $plans);
         $nowUtc = (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
         $rowsD = 0;
         $rowsH = 0;
@@ -214,11 +216,11 @@ class Aggregator
         return ['rows_daily' => $rowsD, 'rows_hourly' => $rowsH, 'last_raffle_at' => $data['last_raffle_at'], 'last_page_sale_at' => $data['last_page_sale_at']];
     }
 
-    /** % de comissão de cada cliente (cadastro do financeiro); sem cadastro = 10%. */
-    private function commissionByWorkspace(): array
+    /** Plano de cobrança de cada cliente (cadastro do financeiro); sem cadastro não entra na lista. */
+    private function plansByWorkspace(): array
     {
         try {
-            return array_map(fn($a) => (float)$a['commission_pct'], Billing::accounts($this->pdo));
+            return Billing::accounts($this->pdo);
         } catch (\PDOException $e) {
             return [];
         }
