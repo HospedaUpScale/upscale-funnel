@@ -743,6 +743,46 @@ class SecurityHardeningTest extends TestCase
         self::$pdo->prepare('DELETE FROM orders WHERE id = ?')->execute([$orderB]);
     }
 
+    public function testOldApiTokenKeepsWorkingFor24HoursAfterRotation(): void
+    {
+        // Cliente só deste teste: a troca não pode mexer no token dos outros.
+        $old = 'api_rot_' . bin2hex(random_bytes(6));
+        self::$pdo->prepare("INSERT INTO workspaces (type, name, slug, api_token_hash, admin_token_hash, status, pix_test_until) VALUES ('merchant', 'sec-rot', 'sec-rot', ?, ?, 'active', ?)")
+            ->execute([hash('sha256', $old), hash('sha256', 'adm_' . $old), self::CHECKOUT_ON]);
+        $ws = (int)self::$pdo->lastInsertId();
+        $adm = ['Authorization: Bearer adm_' . $old];
+        $sell = function (string $token): array {
+            return $this->http('POST', '/api/v1/webhook.php', ['order_id' => 'rot_' . bin2hex(random_bytes(4)), 'amount' => 20, 'status' => 'paid',
+                'customer' => ['name' => 'Ana Troca', 'phone' => '11911112222', 'cpf' => '12345678909']], ['Authorization: Bearer ' . $token]);
+        };
+
+        [$st, $d] = $this->http('POST', "/api/admin/webhook-info.php?workspace_id=$ws", ['action' => 'rotate_token', 'workspace_id' => $ws], $adm);
+        $this->assertEquals(200, $st);
+        $new = (string)$d['api_token'];
+        $left = strtotime((string)$d['previous_token_until']) - time();
+        $this->assertTrue($left > 86400 - 60 && $left <= 86400, 'O painel mostra o prazo de 24 h.');
+
+        [$st, $sale] = $sell($old);
+        $this->assertEquals(200, $st, 'O token antigo ainda registra vendas.');
+        $this->assertFalse(array_key_exists('cpf', $sale['buyer']), 'A resposta da venda não devolve o CPF (D-33).');
+        $this->assertEquals('Ana Troca', $sale['buyer']['name']);
+        $this->assertEquals(200, $sell($new)[0]);
+
+        self::$pdo->prepare('UPDATE workspaces SET api_token_prev_until = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s', time() - 1), $ws]);
+        $this->assertEquals(401, $sell($old)[0], 'Passadas as 24 h, o antigo para.');
+        $this->assertEquals(200, $sell($new)[0]);
+
+        // Token vazado: dá para encerrar o anterior na hora.
+        [, $d] = $this->http('POST', "/api/admin/webhook-info.php?workspace_id=$ws", ['action' => 'rotate_token', 'workspace_id' => $ws], $adm);
+        $this->assertEquals(200, $sell($new)[0]);
+        [$st] = $this->http('POST', "/api/admin/webhook-info.php?workspace_id=$ws", ['action' => 'revoke_previous_token', 'workspace_id' => $ws], $adm);
+        $this->assertEquals(200, $st);
+        $this->assertEquals(401, $sell($new)[0]);
+        $this->assertEquals(200, $sell((string)$d['api_token'])[0]);
+        [, $info] = $this->http('GET', "/api/admin/webhook-info.php?workspace_id=$ws", null, $adm);
+        $this->assertTrue(array_key_exists('previous_token_until', $info) && $info['previous_token_until'] === null);
+    }
+
     public function testWebhookLogsAreNotPublic(): void
     {
         [, , $body] = $this->http('GET', '/api/webhook.php?action=logs');

@@ -117,11 +117,11 @@ final class ClientOnboarding
         return ['workspace_id' => $wsId, 'api_token' => $token, 'offer_domain' => $offer];
     }
 
-    /** Token novo (o anterior para de funcionar). */
+    /** Token novo (o anterior segue valendo por 24 h, D-34). */
     public static function rotateToken(PDO $pdo, int $wsId): string
     {
         $token = bin2hex(random_bytes(20));
-        $pdo->prepare('UPDATE workspaces SET api_token_hash = ? WHERE id = ?')->execute([hash('sha256', $token), $wsId]);
+        (new \App\Repositories\WorkspaceRepository($pdo))->replaceApiTokenHash($wsId, hash('sha256', $token));
         self::saveToken($pdo, $wsId, $token);
         return $token;
     }
@@ -312,6 +312,7 @@ final class ClientOnboarding
             'workspace_id' => $wsId, 'name' => (string)$w['name'], 'platform' => $platformKey, 'platform_label' => self::PLATFORMS[$platformKey],
             'offer_domain' => $offer, 'campaign_id' => $camp ? (int)$camp['id'] : null, 'campaign_title' => $camp['title'] ?? null,
             'api_token' => $token, 'token_available' => $token !== null,
+            'previous_token_until' => (new \App\Repositories\WorkspaceRepository($pdo))->previousApiTokenUntil($wsId),
             'plan' => ['pct' => (float)($acc['commission_pct'] ?? 0), 'collection_method' => $acc['collection_method'] ?? 'invoice', 'cycle' => $acc['billing_cycle'] ?? ''],
             'partner' => $partner,
             'steps' => $steps, 'done' => count(array_filter($steps, fn($s) => $s['ok'])), 'total' => count($steps),

@@ -89,6 +89,10 @@ if ($request->method() === 'POST') {
                 : 'Pix de teste ligado por ' . \App\Support\PixTestMode::HOURS . ' horas. A janela do Pix da oferta mostra "Simular pagamento aprovado".'),
         ]);
     }
+    if ($action === 'revoke_previous_token') {
+        $wsRepo->revokePreviousApiToken($targetWsId);
+        JsonResponse::send(['status' => 'success', 'previous_token_until' => null, 'message' => 'Token anterior encerrado.']);
+    }
     if ($action !== 'rotate_token') {
         JsonResponse::error('Ação inválida.', 400);
     }
@@ -96,7 +100,8 @@ if ($request->method() === 'POST') {
     JsonResponse::send([
         'status'     => 'success',
         'api_token'  => $raw,
-        'message'    => 'Novo token de API gerado. Guarde-o: ele não será mostrado de novo. Atualize os webhooks das plataformas com este token.',
+        'message'    => 'Novo token de API gerado. Guarde-o: ele não será mostrado de novo. Atualize os webhooks das plataformas em até 24 horas: depois disso o token anterior para de funcionar.',
+        'previous_token_until' => $wsRepo->previousApiTokenUntil($targetWsId),
         'rotated_at' => date('c'),
     ]);
 }
@@ -114,6 +119,7 @@ JsonResponse::send([
     'workspace_id' => $targetWsId,
     'postback_url' => $postbackUrl,
     'has_own_domain' => $ownDomain !== null,
+    'previous_token_until' => $wsRepo->previousApiTokenUntil($targetWsId),
     'postback_signed' => (string)($config['postback_secret'] ?? '') !== '',
     'pix_test_until' => \App\Support\PixTestMode::untilIso($pdo, $targetWsId),
     'pix_test_auto' => \App\Support\PixTestMode::autoSeconds($pdo, $targetWsId),

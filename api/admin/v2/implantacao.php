@@ -4,7 +4,8 @@
 // GET  ?id=WS                       → kit: mensagem pronta para a plataforma + etapas conferidas agora
 // GET  ?options=1                   → plataformas e parceiros para o formulário
 // POST {action:'create', name, platform, site|offer_domain, commission_pct, collection_method, billing_cycle, partner_id?, contact_name?, contact_whatsapp?}
-// POST {action:'rotate_token', workspace_id}  → token novo (o antigo para de funcionar)
+// POST {action:'rotate_token', workspace_id}  → token novo (o antigo vale por mais 24 h)
+// POST {action:'revoke_previous_token', workspace_id} → encerra o token antigo na hora
 
 require_once __DIR__ . '/../../bootstrap.php';
 
@@ -42,7 +43,12 @@ try {
             $ws = (int)($in['workspace_id'] ?? 0);
             ClientOnboarding::kit($pdo, $ws, false); // confere que existe
             ClientOnboarding::rotateToken($pdo, $ws);
-            JsonResponse::send(['status' => 'success', 'kit' => ClientOnboarding::kit($pdo, $ws, false), 'message' => 'Token novo gerado. O anterior parou de funcionar.']);
+            JsonResponse::send(['status' => 'success', 'kit' => ClientOnboarding::kit($pdo, $ws, false), 'message' => 'Token novo gerado. O anterior vale por mais 24 horas.']);
+        case 'revoke_previous_token':
+            $ws = (int)($in['workspace_id'] ?? 0);
+            ClientOnboarding::kit($pdo, $ws, false); // confere que existe
+            $wsRepo->revokePreviousApiToken($ws);
+            JsonResponse::send(['status' => 'success', 'kit' => ClientOnboarding::kit($pdo, $ws, false), 'message' => 'Token anterior encerrado.']);
         default:
             JsonResponse::error('Ação desconhecida.', 400);
     }

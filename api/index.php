@@ -48,7 +48,8 @@ if (preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
 $tokenValid = false;
 if (!empty($token)) {
     $tokenHash = hash('sha256', $token);
-    $tokenValid = hash_equals($workspace->apiTokenHash, $tokenHash);
+    $tokenValid = hash_equals($workspace->apiTokenHash, $tokenHash)
+        || $wsRepo->findByApiTokenHash($tokenHash)?->id === $workspace->id; // token anterior, 24 h após a troca (D-34)
 }
 
 // Enforce se configurado

@@ -88,6 +88,15 @@ class WorkspaceRepository
         $stmt = $this->pdo->prepare("SELECT * FROM workspaces WHERE api_token_hash = ?");
         $stmt->execute([$hash]);
         $row = $stmt->fetch();
+        if ($row) return Workspace::fromRow($row);
+        // Token anterior: vale por 24 h depois da troca (D-34), para a plataforma da rifa não parar de vender.
+        try {
+            $stmt = $this->pdo->prepare('SELECT * FROM workspaces WHERE api_token_prev_hash = ? AND api_token_prev_until > ?');
+            $stmt->execute([$hash, gmdate('Y-m-d H:i:s')]);
+            $row = $stmt->fetch();
+        } catch (\PDOException $e) {
+            return null; // banco ainda sem a migration 0069
+        }
         return $row ? Workspace::fromRow($row) : null;
     }
 
@@ -162,8 +171,41 @@ class WorkspaceRepository
     public function rotateApiToken(int $workspaceId): string
     {
         $raw = 'ups_api_' . bin2hex(random_bytes(20));
-        $stmt = $this->pdo->prepare("UPDATE workspaces SET api_token_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?");
-        $stmt->execute([hash('sha256', $raw), $workspaceId]);
+        $this->replaceApiTokenHash($workspaceId, hash('sha256', $raw));
         return $raw;
+    }
+
+    /** Por quantas horas o token anterior continua valendo depois da troca (decisão D-34, 17/12/2026). */
+    public const PREVIOUS_TOKEN_HOURS = 24;
+
+    /**
+     * Troca o hash do token de API; o atual vira o anterior por PREVIOUS_TOKEN_HOURS. Só existe um anterior:
+     * trocar de novo dentro da janela encerra na hora o mais antigo.
+     */
+    public function replaceApiTokenHash(int $workspaceId, string $newHash): void
+    {
+        $until = gmdate('Y-m-d H:i:s', time() + self::PREVIOUS_TOKEN_HOURS * 3600);
+        // O anterior é gravado primeiro: no MySQL, o SET enxerga os valores já alterados na mesma instrução.
+        $this->pdo->prepare('UPDATE workspaces SET api_token_prev_hash = api_token_hash, api_token_prev_until = ?, api_token_hash = ?,
+            updated_at = CURRENT_TIMESTAMP WHERE id = ?')->execute([$until, $newHash, $workspaceId]);
+    }
+
+    /** Até quando o token anterior ainda vale (ISO 8601, UTC), ou null se não há anterior valendo. */
+    public function previousApiTokenUntil(int $workspaceId): ?string
+    {
+        try {
+            $st = $this->pdo->prepare('SELECT api_token_prev_until FROM workspaces WHERE id = ? AND api_token_prev_hash IS NOT NULL AND api_token_prev_until > ?');
+            $st->execute([$workspaceId, gmdate('Y-m-d H:i:s')]);
+            $until = $st->fetchColumn();
+        } catch (\PDOException $e) {
+            return null;
+        }
+        return $until ? gmdate('c', strtotime($until . ' UTC')) : null;
+    }
+
+    /** Encerra o token anterior na hora (ex.: o token vazou). */
+    public function revokePreviousApiToken(int $workspaceId): void
+    {
+        $this->pdo->prepare('UPDATE workspaces SET api_token_prev_hash = NULL, api_token_prev_until = NULL WHERE id = ?')->execute([$workspaceId]);
     }
 }

@@ -88,6 +88,7 @@
     <section class="card">
       <div class="card-h"><h2>Integração no painel da rifa</h2><button class="btn sm" type="button" id="k-token">Gerar token novo</button></div>
       <p class="im-hint" style="padding:0 20px 10px;margin:0">Você configura no painel do cliente na plataforma da rifa (Integrações → UPSCALE). Não mande para a plataforma.</p>
+      <div id="k-prev" hidden style="margin:0 20px 12px;padding:12px 14px;border:1px solid var(--att,#d97706);border-radius:10px;display:flex;gap:12px;align-items:center"><div style="flex:1;min-width:0" id="k-prev-txt"></div><button class="btn sm" type="button" id="k-prev-off">Encerrar agora</button></div>
       <div class="im-facts" id="k-int" style="grid-template-columns:1fr"></div>
     </section>
     <section class="card">
@@ -160,6 +161,9 @@ v2.ready(async (me) => {
     $('#k-msg').textContent = k.message;
     $('#k-wa').href = 'https://wa.me/?text=' + encodeURIComponent(k.message);
     $('#k-token').textContent = k.token_available ? 'Gerar token novo' : 'Gerar token';
+    const pv = k.previous_token_until ? new Date(k.previous_token_until) : null;
+    $('#k-prev').style.display = pv ? 'flex' : 'none'; $('#k-prev').hidden = !pv;
+    if (pv) $('#k-prev-txt').textContent = 'O token anterior ainda vale até ' + pv.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '. Atualize o token no painel da rifa antes disso.';
     $('#k-int').innerHTML = (k.integration || []).map(i => '<div style="display:flex;gap:12px;align-items:center"><div style="flex:1;min-width:0"><small>' + esc(i.label) + '</small><b style="font-family:var(--mono,monospace)">' + esc(i.value || '— (gere o token)') + '</b></div>' + (i.value ? '<button class="btn sm" type="button" data-cp="' + esc(i.value) + '">Copiar</button>' : '') + '</div>').join('');
     document.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); v2.toast('Copiado.'); } catch (e) { v2.toast('Selecione e copie.'); } });
     $('#k-ficha').href = '/hub/v2/cliente.html?id=' + k.workspace_id;
@@ -177,8 +181,13 @@ v2.ready(async (me) => {
   $('#k-check').onclick = check;
   $('#k-copy').onclick = async () => { try { await navigator.clipboard.writeText(kit.message); v2.toast('Mensagem copiada.'); } catch (e) { v2.toast('Selecione e copie a mensagem.'); } };
   $('#k-token').onclick = async () => {
-    if (kit.token_available && !confirm('Gerar um token novo? O token atual para de funcionar e a plataforma vai precisar do novo.')) return;
+    if (kit.token_available && !confirm('Gerar um token novo? O token atual vale por mais 24 horas; troque no painel da rifa antes disso.')) return;
     try { const d = await v2.api(API, { method: 'POST', body: { action: 'rotate_token', workspace_id: ws } }); show(d.kit); v2.toast(d.message); } catch (e) { v2.toast(e.message); }
+  };
+
+  $('#k-prev-off').onclick = async () => {
+    if (!confirm('Encerrar o token anterior agora? Se a rifa ainda usa o antigo, as vendas param de chegar.')) return;
+    try { const d = await v2.api(API, { method: 'POST', body: { action: 'revoke_previous_token', workspace_id: ws } }); show(d.kit); v2.toast(d.message); } catch (e) { v2.toast(e.message); }
   };
 
   if (ws) { $('#kit').hidden = false; check(); } else form();
