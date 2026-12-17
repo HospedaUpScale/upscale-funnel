@@ -370,7 +370,7 @@ JsonResponse::send([
         'name'       => $fullName,
         'first_name' => $firstName,
         'phone'      => $phone,
-        'cpf'        => $cpf,
+        // Sem CPF: a rifa já tem o dado (decisão D-33, 17/12/2026).
     ],
     'bonus'          => [
         'carro_a'      => $carroA,
